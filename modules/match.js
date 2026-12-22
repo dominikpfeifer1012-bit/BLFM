@@ -75,7 +75,7 @@ function getTeamStrength(gameState, teamName){
 }
 
 function getActiveTactic(gameState){
-  const key = gameState && gameState.tactic;
+  const key = activePitch ? activePitch.tactic : gameState && gameState.tactic;
   return TACTICS[key] || TACTICS[DEFAULT_TACTIC];
 }
 
@@ -98,7 +98,8 @@ function getTeamFormBonus(gameState, teamName){
   return getFormBonus(row);
 }
 
-function getTeamSides(gameState, teamName){
+// ohneForm: im Europapokal zaehlt die Form der Liga nicht.
+function getTeamSides(gameState, teamName, ohneForm){
   if(teamName === gameState.clubName){
     const ad = getTeamAttackDefence(gameState.squad, gameState.matchday + 1);
     // Der Trainingsschwerpunkt wirkt sofort auf die Spielweise, nicht nur
@@ -106,7 +107,7 @@ function getTeamSides(gameState, teamName){
     const training = getActiveTraining();
     const effekt = (training && training.match) || { att: 0, def: 0 };
     const lager = getCampBoost(gameState);
-    const form = getTeamFormBonus(gameState, teamName);
+    const form = ohneForm ? 0 : getTeamFormBonus(gameState, teamName);
     // Die Formation gibt der Mannschaft ihre Spielweise.
     const stil = getActiveFormation().style || { att: 0, def: 0 };
     // Fuehrungsspieler und Standardschuetzen der Startelf.
@@ -120,8 +121,8 @@ function getTeamSides(gameState, teamName){
   return { attack: strength, defence: strength };
 }
 
-// Torerwartung beider Teams. Getrennt vom Wuerfeln, damit sich ein Spiel
-// auch halbzeitweise berechnen laesst (Taktikwechsel zur Pause).
+// Torerwartung beider Teams. Getrennt vom Wuerfeln: Das eigene Spiel rechnet
+// sie waehrend der Partie immer wieder neu.
 function getMatchLambdas(gameState, home, away){
   let h = getTeamSides(gameState, home);
   let a = getTeamSides(gameState, away);
@@ -186,99 +187,55 @@ function getResultForClub(clubName, home, away, homeGoals, awayGoals){
   return "draw";
 }
 
-// incidents: im Spiel geplante Verletzungen der Startelf (mit Minute). Dann
-// wuerfelt hier nur noch die Bank (Training).
-function processInjuries(gameState, matchdayJustPlayed, chanceFactor, incidents){
-  const startingIds = getStartingXIIds(gameState.squad, matchdayJustPlayed);
+// Verletzungen verbuchen: aus dem Spiel mit Minute, dazu Trainings-
+// verletzungen bei allen ohne Einsatz. spiel: Ergebnis aus own-match.js.
+function processInjuries(gameState, matchdayJustPlayed, faktor, spiel){
   const newlyInjured = [];
-  const factor = chanceFactor != null ? chanceFactor : 1;
-
-  if(incidents){
-    incidents.filter(i => i.type === "injury" && i.side === "own").forEach(i => {
-      const player = gameState.squad.find(p => p.id === i.playerId);
-      if(!player) return;
-      player.injuredUntilMatchday = matchdayJustPlayed + i.duration;
-      newlyInjured.push({ player, duration: i.duration, wasStarter: true, minute: i.minute });
-    });
-  }
-
-  gameState.squad.forEach(player => {
-    if(isInjured(player, matchdayJustPlayed)) return;
-
-    const isStarter = startingIds.has(player.id);
-    if(incidents && isStarter) return;
-    const training = getActiveTraining().injury;
-    const medizin = getMedicalInjuryFactor(gameState);
-    const stil = isStarter ? getPhilosophy(gameState).injury : 1;
-    const chance = (isStarter ? INJURY_CHANCE_STARTER : INJURY_CHANCE_BENCH) * factor * training * medizin * stil
-      * getTraitInjuryFactor(player);
-
-    if(Math.random() < chance){
-      const duration = randInt(INJURY_MIN_DURATION, INJURY_MAX_DURATION);
-      player.injuredUntilMatchday = matchdayJustPlayed + duration;
-      newlyInjured.push({ player, duration, wasStarter: isStarter });
-    }
+  const eintragen = (player, duration, extra) => {
+    player.injuredUntilMatchday = matchdayJustPlayed + duration;
+    newlyInjured.push(Object.assign({ player, duration }, extra));
+  };
+  spiel.incidents.filter(i => i.type === "injury" && i.side === "own").forEach(i => {
+    const player = gameState.squad.find(p => p.id === i.playerId);
+    if(player) eintragen(player, i.duration, { wasStarter: spiel.starters.includes(player.id), minute: i.minute });
   });
 
+  const chance = INJURY_CHANCE_BENCH * faktor * getActiveTraining().injury * getMedicalInjuryFactor(gameState);
+  gameState.squad.forEach(player => {
+    if(isInjured(player, matchdayJustPlayed) || spiel.minutes[player.id] != null) return;
+    if(Math.random() < chance * getTraitInjuryFactor(player)){
+      eintragen(player, randInt(INJURY_MIN_DURATION, INJURY_MAX_DURATION), { wasStarter: false });
+    }
+  });
   return newlyInjured;
 }
 
-// incidents: Platzverweise stehen dann schon fest (mit Minute).
-function processCards(startingXI, matchdayJustPlayed, incidents){
-  const cardEvents = [];
-  const rote = new Set();
-  if(incidents){
-    incidents.filter(i => i.type === "red" && i.side === "own").forEach(i => {
-      const player = startingXI.find(p => p.id === i.playerId);
-      if(!player) return;
-      player.suspendedUntilMatchday = matchdayJustPlayed + RED_CARD_BAN_MATCHES;
-      cardEvents.push({ player, type: "red", minute: i.minute });
-      rote.add(player.id);
-    });
-  }
-
-  startingXI.forEach(player => {
-    if(rote.has(player.id)) return;
-    if(!incidents && Math.random() < RED_CARD_CHANCE){
-      player.suspendedUntilMatchday = matchdayJustPlayed + RED_CARD_BAN_MATCHES;
-      cardEvents.push({ player, type: "red" });
-      return;
-    }
-
-    if(Math.random() < YELLOW_CARD_CHANCE_STARTER){
+// Karten verbuchen. In der Liga zaehlen Gelbe fuer die Sperre nach der
+// fuenften; Rot sperrt zwei Spiele, Gelb-Rot eins. In Pokal und Europapokal
+// kostet ein Platzverweis das naechste Spiel, Gelbe bleiben ohne Folge.
+function processCards(gameState, matchdayJustPlayed, spiel){
+  const liga = spiel.comp === "league";
+  const ereignisse = [];
+  const vomPlatz = new Set(spiel.cards.filter(c => c.type !== "yellow").map(c => c.playerId));
+  spiel.cards.forEach(c => {
+    const player = gameState.squad.find(p => p.id === c.playerId);
+    if(!player || (c.type === "yellow" && vomPlatz.has(c.playerId))) return;
+    if(c.type !== "yellow"){
+      const sperre = liga && c.type === "red" ? RED_CARD_BAN_MATCHES : 1;
+      player.suspendedUntilMatchday = Math.max(player.suspendedUntilMatchday || 0, matchdayJustPlayed + sperre);
+      ereignisse.push({ player, type: c.type, minute: c.minute, ban: sperre });
+    } else if(liga){
       player.yellowCards = (player.yellowCards || 0) + 1;
-      if(player.yellowCards >= YELLOW_CARDS_FOR_BAN){
-        player.yellowCards = 0;
-        player.suspendedUntilMatchday = matchdayJustPlayed + YELLOW_ACCUMULATION_BAN_MATCHES;
-        cardEvents.push({ player, type: "banAccumulated" });
-      } else {
-        cardEvents.push({ player, type: "yellow" });
-      }
+      if(player.yellowCards < YELLOW_CARDS_FOR_BAN){ ereignisse.push({ player, type: "yellow", minute: c.minute }); return; }
+      player.yellowCards = 0;
+      player.suspendedUntilMatchday = matchdayJustPlayed + YELLOW_ACCUMULATION_BAN_MATCHES;
+      ereignisse.push({ player, type: "banAccumulated", minute: c.minute, ban: YELLOW_ACCUMULATION_BAN_MATCHES });
     }
   });
-
-  return cardEvents;
+  return ereignisse;
 }
 
-function assignScorers(startingXI, goalCount){
-  if(goalCount <= 0) return [];
-  const feld = startingXI.filter(p => getScorerWeight(p) > 0);
-  if(feld.length === 0) return [];
-  const rollen = gameState ? gameState.roles : null;
-
-  const scorers = [];
-  for(let i = 0; i < goalCount; i++){
-    const tor = pickGoalScorerWithType(feld, rollen);
-    if(!tor.player) continue;
-    tor.player.goalsSeason = (tor.player.goalsSeason || 0) + 1;
-    scorers.push(tor.player.name + (tor.type ? ` (${tor.type})` : ""));
-  }
-  return scorers;
-}
-
-// override: vorab ausgespieltes eigenes Spiel (Halbzeit-Eingriff im Live-
-// Modus) mit Toren und den Spieler-IDs der Torschuetzen.
-// Vorab bestimmte Torschuetzen gutschreiben (Halbzeit-Eingriff).
+// Torschuetzen aus dem Spielverlauf gutschreiben.
 function creditScorersById(spieler, ids){
   return ids.map(id => {
     const p = spieler.find(x => x.id === id);
@@ -289,16 +246,19 @@ function creditScorersById(spieler, ids){
 }
 
 // Gewichteter Torschuetze aus einer Spielerliste (ohne Zaehlung).
-function pickScorer(spieler){
-  const liste = (spieler || []).filter(p => getScorerWeight(p) > 0);
-  const summe = liste.reduce((s, p) => s + getScorerWeight(p), 0);
+function pickScorer(spieler, faktor){
+  const gewicht = p => getScorerWeight(p) * (faktor ? faktor(p) : 1);
+  const liste = (spieler || []).filter(p => gewicht(p) > 0);
+  const summe = liste.reduce((s, p) => s + gewicht(p), 0);
   if(!summe) return null;
   let r = Math.random() * summe;
-  for(const p of liste){ r -= getScorerWeight(p); if(r <= 0) return p; }
+  for(const p of liste){ r -= gewicht(p); if(r <= 0) return p; }
   return liste[liste.length - 1];
 }
 
-function simulateMatchday(gameState, override){
+// spiel: Ergebnis des eigenen Spiels (own-match.js), wenn es schon live
+// gespielt ist. Sonst laeuft es hier.
+function simulateMatchday(gameState, spiel){
   const day = gameState.matchday;
   const roundFixtures = getRoundFixtures(gameState.fixtures, gameState.teams.length, day)
     .filter(f => !f.played);
@@ -312,79 +272,49 @@ function simulateMatchday(gameState, override){
   let cards = [];
 
   roundFixtures.forEach(f => {
-    const eigenes = f.home === gameState.clubName || f.away === gameState.clubName;
-    // Das eigene Spiel laeuft immer mit Ereignissen (Rote Karte, Verletzung
-    // ab ihrer Minute). Im Live-Modus kommt es fertig aus der Halbzeit.
-    if(eigenes && !(override && override.home === f.home && override.away === f.away)){
-      override = playOwnLeagueMatch(gameState, f.home, f.away);
+    const isHome = f.home === gameState.clubName;
+    const eigenes = isHome || f.away === gameState.clubName;
+    if(eigenes && !(spiel && spiel.home === f.home && spiel.away === f.away)){
+      spiel = playOwnMatch(gameState, { comp: "league", home: f.home, away: f.away });
     }
-    const vorgegeben = override && override.home === f.home && override.away === f.away;
-    const { homeGoals, awayGoals } = vorgegeben ? override : simulateMatch(gameState, f.home, f.away);
+    const { homeGoals, awayGoals } = eigenes ? spiel : simulateMatch(gameState, f.home, f.away);
     updateStandings(gameState.teams, f.home, f.away, homeGoals, awayGoals);
     f.played = true;
     // Ergebnis am Spiel festhalten: Grundlage fuer Formkurve und Spielplanansicht.
     f.homeGoals = homeGoals;
     f.awayGoals = awayGoals;
 
-    // Tore der KI-Vereine ihren Spielern zuordnen — Grundlage fuer die
-    // ligaweite Torschuetzenliste.
-    let gegnerTorschuetzen = [];
-    if(vorgegeben){
-      gegnerTorschuetzen = creditScorersById(gameState.pool ? gameState.pool.players : [], override.oppScorerIds || []);
-    } else if(f.home !== gameState.clubName){
-      const namen = assignPoolScorers(gameState, f.home, homeGoals);
-      if(f.away === gameState.clubName) gegnerTorschuetzen = namen;
-    }
-    if(f.away !== gameState.clubName){
-      const namen = assignPoolScorers(gameState, f.away, awayGoals);
-      if(f.home === gameState.clubName) gegnerTorschuetzen = namen;
+    if(!eigenes){
+      // Tore den Spielern zuordnen: Grundlage der ligaweiten Torschuetzenliste.
+      assignPoolScorers(gameState, f.home, homeGoals);
+      assignPoolScorers(gameState, f.away, awayGoals);
+      return;
     }
 
-    if(f.home === gameState.clubName || f.away === gameState.clubName){
-      const isHome = f.home === gameState.clubName;
-      const ownGoals = isHome ? homeGoals : awayGoals;
-      const result = getResultForClub(gameState.clubName, f.home, f.away, homeGoals, awayGoals);
-      const opponentName = isHome ? f.away : f.home;
-      const startingInfo = getStartingXIInfo(gameState.squad, day + 1);
-      const ownStrength = teamRating(gameState.squad, day + 1);
-      const opponentStrength = getTeamStrength(gameState, opponentName);
-      // Vorab ausgespielte Spiele: Namen samt Tor-Art (Elfmeter, Freistoss) aus dem Verlauf.
-      const scorers = vorgegeben
-        ? (() => {
-            const namen = creditScorersById(gameState.squad, override.ownScorerIds || []);
-            const mitArt = (override.goals || []).filter(g => g.side === "own" && g.scorerId).map(g => g.scorer);
-            return mitArt.length === namen.length ? mitArt : namen;
-          })()
-        : assignScorers(startingInfo.xi, ownGoals);
+    const opponentName = isHome ? f.away : f.home;
+    const ownStrength = teamRating(gameState.squad, day + 1);
+    creditScorersById(gameState.squad, spiel.ownScorerIds);
+    creditScorersById(gameState.pool ? gameState.pool.players : [], spiel.oppScorerIds);
+    injuries = processInjuries(gameState, day + 1, 1, spiel);
+    cards = processCards(gameState, day + 1, spiel);
+    const grades = rateOwnPlayers(gameState.squad, spiel, ownStrength);
+    recordGrades(gameState.squad, grades);
 
-      const ownIncidents = vorgegeben ? (override.incidents || null) : null;
-      injuries = processInjuries(gameState, day + 1, null, ownIncidents);
-      cards = processCards(startingInfo.xi, day + 1, ownIncidents);
-      const goals = vorgegeben ? (override.goals || []) : [];
-      const bewertung = rateOwnPlayers(startingInfo.xi, {
-        ownGoals, oppGoals: isHome ? awayGoals : homeGoals, goals,
-        incidents: ownIncidents, teamRatingValue: ownStrength });
-      recordGrades(gameState.squad, bewertung);
+    events.push({
+      match: spiel, grades,
+      matchday: day + 1,
+      home: f.home,
+      away: f.away,
+      homeGoals,
+      awayGoals,
+      result: getResultForClub(gameState.clubName, f.home, f.away, homeGoals, awayGoals),
+      ownStrength,
+      opponentStrength: getTeamStrength(gameState, opponentName),
+      scorers: spiel.goals.filter(g => g.side === "own" && g.scorer).map(g => g.scorer)
+    });
 
-      events.push({
-        goals, incidents: ownIncidents, grades: bewertung,
-        matchday: day + 1,
-        home: f.home,
-        away: f.away,
-        homeGoals,
-        awayGoals,
-        result,
-        ownStrength,
-        opponentStrength,
-        scorers,
-        opponentScorers: gegnerTorschuetzen
-      });
-
-
-      const startingIds = new Set(startingInfo.xi.map(p => p.id));
-      updateFatigue(gameState.squad, startingIds);
-      developSquad(gameState.squad, day + 1, gameState.pendingYouthAppearances);
-    }
+    updateFatigue(gameState.squad, spiel.minutes);
+    developSquad(gameState.squad, day + 1, gameState.pendingYouthAppearances, spiel.minutes);
   });
 
   gameState.matchday++;
@@ -426,137 +356,6 @@ function getNextOpponentInfo(gameState){
 }
 
 // ============================================
-// Spielbericht mit Zeitachse
-// ============================================
-
-// Verteilt Ereignisse ueber die Spielzeit. Die leichte Gewichtung zur zweiten
-// Halbzeit bildet ab, dass in echten Spielen spaeter mehr passiert.
-function drawMinute(bias){
-  const r = Math.random();
-  const secondHalf = Math.random() < (bias != null ? bias : 0.5);
-  const base = secondHalf ? 46 : 1;
-  const span = secondHalf ? MATCH_MINUTES - 45 : 45;
-  return Math.max(1, Math.min(MATCH_MINUTES, base + Math.floor(r * span)));
-}
-
-function drawDistinctMinutes(count, bias, used){
-  const taken = used || new Set();
-  const result = [];
-  for(let i = 0; i < count; i++){
-    let minute = drawMinute(bias), guard = 0;
-    while(taken.has(minute) && guard++ < 60) minute = drawMinute(bias);
-    taken.add(minute);
-    result.push(minute);
-  }
-  return result.sort((a, b) => a - b);
-}
-
-// Baut die vollstaendige Zeitachse eines Spiels: Tore mit Torschuetzen,
-// Karten und Verletzungen, chronologisch sortiert.
-// Torchancen, Paraden und Aluminium: damit ein 0:0 im Ticker nicht leer
-// bleibt. Die Zahl richtet sich nach den Toren — wer trifft, hatte meist
-// auch sonst mehr vom Spiel. Namen kommen aus der eigenen Startelf bzw.
-// dem Kader des Gegners im Weltbestand.
-function addChanceEvents(input, ownIsHome, ownGoals, oppGoals, used, events){
-  const gs = gameState;
-  const eigene = gs && gs.squad ? getStartingXI(gs.squad, gs.matchday) : [];
-  const gegnerName = ownIsHome ? input.away : input.home;
-  const gegner = gs && gs.pool ? getClubRoster(gs.pool, gegnerName) : [];
-
-  const schuetze = kader => {
-    const feld = kader.filter(p => p.pos !== "TW");
-    if(feld.length === 0) return null;
-    const gewichtet = [];
-    feld.forEach(p => { for(let i = 0; i < (SCORER_WEIGHTS[p.pos] || 1); i++) gewichtet.push(p); });
-    return randChoice(gewichtet).name;
-  };
-  const torwart = kader => { const tw = kader.find(p => p.pos === "TW"); return tw ? tw.name : null; };
-
-  const anzahl = tore => Math.min(5, randInt(1, 3) + Math.round(tore * 0.6));
-  [["own", anzahl(ownGoals), eigene, gegner], ["opp", anzahl(oppGoals), gegner, eigene]].forEach(([seite, n, angreifer, verteidiger]) => {
-    drawDistinctMinutes(n, 0.5, used).forEach(minute => {
-      const r = Math.random();
-      const type = r < 0.45 ? "chance" : r < 0.85 ? "save" : "post";
-      events.push({ minute, type, side: seite, player: schuetze(angreifer), keeper: torwart(verteidiger) });
-    });
-  });
-}
-
-function buildMatchTimeline(input){
-  const used = new Set();
-  const events = [];
-
-  const ownIsHome = input.home === input.clubName;
-  const ko = input.knockout || null;
-  const etOwn = ko ? (ownIsHome ? ko.etHome : ko.etAway) || 0 : 0;
-  const etOpp = ko ? (ownIsHome ? ko.etAway : ko.etHome) || 0 : 0;
-  const ownGoals = (ownIsHome ? input.homeGoals : input.awayGoals) - etOwn;
-  const oppGoals = (ownIsHome ? input.awayGoals : input.homeGoals) - etOpp;
-
-  if(input.goals && input.goals.length === ownGoals + oppGoals){
-    // Tore mit echter Minute aus dem Spielverlauf.
-    input.goals.forEach(g => { used.add(g.minute); events.push({ minute: g.minute, type: "goal", side: g.side, scorer: g.scorer || null }); });
-  } else {
-    const scorers = (input.scorers || []).slice();
-    drawDistinctMinutes(ownGoals, GOAL_MINUTE_SECOND_HALF_BIAS, used).forEach((minute, i) => {
-      events.push({ minute, type: "goal", side: "own", scorer: scorers[i] || null });
-    });
-    const oppScorers = (input.opponentScorers || []).slice();
-    drawDistinctMinutes(oppGoals, GOAL_MINUTE_SECOND_HALF_BIAS, used).forEach((minute, i) => {
-      events.push({ minute, type: "goal", side: "opp", scorer: oppScorers[i] || null });
-    });
-  }
-
-  addChanceEvents(input, ownIsHome, ownGoals, oppGoals, used, events);
-
-  (input.cards || []).forEach(c => {
-    const minute = c.minute || drawDistinctMinutes(1, 0.55, used)[0];
-    events.push({ minute, type: c.type === "red" ? "red" : c.type === "banAccumulated" ? "yellowRed" : "yellow",
-      side: "own", player: c.player.name, count: c.player.yellowCards });
-  });
-  (input.incidents || []).filter(i => i.type === "red" && i.side === "opp").forEach(i => {
-    events.push({ minute: i.minute, type: "red", side: "opp", player: i.player, opponent: true });
-  });
-
-  (input.injuries || []).forEach(inj => {
-    // Verletzungen ohne Minute stammen aus dem Training, nicht aus dem Spiel.
-    if(input.goals && !inj.minute) return;
-    const minute = inj.minute || drawDistinctMinutes(1, 0.5, used)[0];
-    events.push({ minute, type: "injury", player: inj.player.name, duration: inj.duration });
-  });
-
-  events.push({ minute: 45, type: "half", order: 1 });
-  let schluss = MATCH_MINUTES;
-  if(ko && ko.extraTime){
-    events.push({ minute: 90, type: "extraTime", order: 1 });
-    const belegt = new Set();
-    for(let i = 0; i < etOwn; i++) events.push({ minute: drawMinutesInRange(1, 91, 120, belegt)[0], type: "goal", side: "own", scorer: null });
-    for(let i = 0; i < etOpp; i++) events.push({ minute: drawMinutesInRange(1, 91, 120, belegt)[0], type: "goal", side: "opp", scorer: null });
-    schluss = 120;
-  }
-  if(ko && ko.pens){
-    events.push({ minute: schluss, type: "pens", order: 2,
-      ownPens: ownIsHome ? ko.pens.home : ko.pens.away, oppPens: ownIsHome ? ko.pens.away : ko.pens.home,
-      ownSeq: ownIsHome ? ko.pens.seqHome : ko.pens.seqAway, oppSeq: ownIsHome ? ko.pens.seqAway : ko.pens.seqHome });
-  }
-  events.push({ minute: schluss, type: "end", order: 3 });
-  events.sort((a, b) => a.minute - b.minute || (a.order || 0) - (b.order || 0));
-
-  // Zwischenstand nach jedem Ereignis mitfuehren, damit die Anzeige beim
-  // Abspielen nicht nachrechnen muss.
-  let h = 0, a = 0;
-  events.forEach(e => {
-    if(e.type === "goal"){
-      if((e.side === "own") === ownIsHome) h++; else a++;
-    }
-    e.homeScore = h;
-    e.awayScore = a;
-  });
-
-  return events;
-}
-
-// ============================================
 // Ausrichtung der KI-Vereine und taktische Konter
 // ============================================
 
@@ -588,6 +387,7 @@ function getTacticMatchup(eigene, gegnerische){
 
 // Ausrichtung einer Mannschaft in einem konkreten Spiel.
 function getTeamTactic(gameState, teamName, gegnerName, ownStrength, oppStrength){
-  if(teamName === gameState.clubName) return gameState.tactic || DEFAULT_TACTIC;
+  if(teamName === gameState.clubName) return (activePitch ? activePitch.tactic : gameState.tactic) || DEFAULT_TACTIC;
+  if(activePitch) return activePitch.oppTactic;
   return getAiTactic(ownStrength, oppStrength, gameState.matchday, teamName, gegnerName);
 }

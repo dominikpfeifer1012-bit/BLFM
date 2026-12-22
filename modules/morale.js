@@ -55,12 +55,20 @@ function getMoraleLabel(player){
   return { text: "Will unbedingt weg", tone: "loss", icon: "🤬" };
 }
 
-// Einmal pro Spieltag: Einsatzrolle, Ergebnis und Vertragslage verrechnen.
+// Wirkung der Einsatzzeit fuer alle, die gespielt haben.
+function getPlayingMorale(minuten, istStarter){
+  if(istStarter) return minuten >= FULL_LOAD_MINUTES ? MORALE_XI : MORALE_EARLY_OFF;
+  return minuten >= APPEARANCE_MIN_MINUTES ? MORALE_SUB : MORALE_SHORT_SUB;
+}
+
+// Einmal pro Spieltag: Einsatz, Ergebnis und Vertragslage verrechnen.
+// context.match: eigenes Spiel mit Startelf und Einsatzminuten.
 function updateSquadMorale(gameState, context){
   context = context || {};
   const day = gameState.matchday;
   const info = getStartingXIInfo(gameState.squad, day);
-  const xiIds = new Set(info.xi.map(p => p.id));
+  const xiIds = new Set(context.match ? context.match.starters : info.xi.map(p => p.id));
+  const minuten = context.match ? context.match.minutes : {};
   const rollen = classifySquad(gameState.squad, day, info).roles;
   const youthIds = context.youthAppearances || new Set();
   const ergebnis = context.result ? (MORALE_RESULT[context.result] || 0) : 0;
@@ -71,6 +79,8 @@ function updateSquadMorale(gameState, context){
 
     if(isUnavailable(player, day)){
       delta += MORALE_INJURED;
+    } else if(minuten[player.id] != null){
+      delta += getPlayingMorale(minuten[player.id], xiIds.has(player.id));
     } else if(xiIds.has(player.id)){
       delta += MORALE_XI;
     } else if(youthIds.has(player.id)){

@@ -57,6 +57,7 @@ function startCareer(){
     clubAmbition: clubBase.strength,
     clubReserve: 0,
     liveMatches: true,
+    autoSubs: true,          // Co-Trainer wechselt im Spiel
     formation: DEFAULT_FORMATION,
     tactic: DEFAULT_TACTIC,
     training: DEFAULT_TRAINING,

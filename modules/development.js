@@ -2,16 +2,14 @@
 // DEVELOPMENT.JS - Spielerentwicklung ueber die Saison
 // ============================================
 
-// playLevel: "starter" (Profi-Startelf), "youth" (Jugendmannschaft) oder
-// "bench" (kein Einsatz). Der alte boolesche Aufruf bleibt gueltig.
+// playLevel: Anteil des Spiels, den ein Profi auf dem Platz stand (0 bis 1),
+// oder "youth" fuer einen Einsatz in der Jugendmannschaft.
 function getPlayMultiplier(playLevel, growing){
-  if(playLevel === true || playLevel === "starter"){
-    return growing ? DEV_STARTER_GROWTH_MULTIPLIER : DEV_STARTER_DECLINE_MULTIPLIER;
-  }
   if(playLevel === "youth"){
     return growing ? YOUTH_DEV_MULTIPLIER : (1 + DEV_STARTER_DECLINE_MULTIPLIER) / 2;
   }
-  return 1;
+  const voll = growing ? DEV_STARTER_GROWTH_MULTIPLIER : DEV_STARTER_DECLINE_MULTIPLIER;
+  return 1 + (voll - 1) * (playLevel || 0);
 }
 
 function getDevelopmentRate(age, playLevel){
@@ -66,8 +64,8 @@ function applyAttributeChange(player, rate){
   syncPlayerStrength(player);
 }
 
-function developSquad(squad, currentMatchday1Based, youthAppearances){
-  const startingIds = getStartingXIIds(squad, currentMatchday1Based);
+// minuten: Einsatzminuten je Spieler-ID.
+function developSquad(squad, currentMatchday1Based, youthAppearances, minuten){
   const youthIds = youthAppearances || new Set();
 
   squad.forEach(player => {
@@ -77,11 +75,11 @@ function developSquad(squad, currentMatchday1Based, youthAppearances){
       return;
     }
 
-    const level = startingIds.has(player.id) ? "starter"
-                : youthIds.has(player.id) ? "youth" : "bench";
+    const anteil = Math.min(1, ((minuten || {})[player.id] || 0) / MATCH_MINUTES);
+    const level = youthIds.has(player.id) && anteil < 0.6 ? "youth" : anteil;
     if(player.retrain){
       const pos = player.retrain.pos;
-      if(advanceRetraining(player, level === "starter")){
+      if(advanceRetraining(player, anteil >= 0.5)){
         addLogEntry(gameState, `🔄 Umschulung abgeschlossen: ${player.name} spielt jetzt auch ${pos}.`, "win");
       }
     }
@@ -145,13 +143,13 @@ function ageSquadOneYear(squad){
   });
 }
 
-function updateFatigue(squad, startingIds){
+// Spiele in Folge: Wer frueh ausgewechselt wird, sammelt keine Ermuedung; ein
+// Kurzeinsatz zaehlt als Pause.
+function updateFatigue(squad, minuten){
   squad.forEach(player => {
-    if(startingIds.has(player.id)){
-      player.consecutiveStarts = (player.consecutiveStarts || 0) + 1;
-    } else {
-      player.consecutiveStarts = 0;
-    }
+    const min = minuten[player.id] || 0;
+    if(min >= FULL_LOAD_MINUTES) player.consecutiveStarts = (player.consecutiveStarts || 0) + 1;
+    else if(min < REST_MINUTES) player.consecutiveStarts = 0;
   });
 }
 
@@ -279,7 +277,7 @@ function developYouthSquad(gameState, currentMatchday1Based, youthAppearances){
       refreshPlayerValue(player);
       return;
     }
-    const level = eingesetzt.has(player.id) ? "youth" : "bench";
+    const level = eingesetzt.has(player.id) ? "youth" : 0;
     const moral = getMoraleDevMultiplier(player);
     const trainer = getCoachingDevBonus(gameState);
     // Akademie (Infrastruktur, Jugendtrainer) und persoenliches Tempo, Mentor.

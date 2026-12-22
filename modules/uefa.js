@@ -382,16 +382,15 @@ function setupOwnUefaCampaign(gameState){
 // ---------- Spiele ----------
 
 function uefaSides(gameState, name){
-  if(name === gameState.clubName){
-    const ad = getTeamAttackDefence(gameState.squad, gameState.matchday + 1);
-    return { attack: ad.attack, defence: ad.defence };
-  }
+  if(name === gameState.clubName) return getTeamSides(gameState, name, true);
   const s = uefaClubStrength(gameState, name);
   return { attack: s, defence: s };
 }
 
 function uefaLambdas(gameState, home, away, neutral){
-  const h = uefaSides(gameState, home), a = uefaSides(gameState, away);
+  let h = uefaSides(gameState, home), a = uefaSides(gameState, away);
+  if(home === gameState.clubName) h = applyPhilosophy(gameState, h, a);
+  else if(away === gameState.clubName) a = applyPhilosophy(gameState, a, h);
   const basis = getBaseLambdas(h, a, neutral);
   let lh = basis.home, la = basis.away;
   if(home === gameState.clubName){ const t = applyTactic(gameState, lh, la); lh = t.own; la = t.opp; }
@@ -417,11 +416,16 @@ function getUefaLeagueTable(comp){
     || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || b.coeff - a.coeff);
 }
 
-function playUefaLeagueRound(gameState, comp, r){
+// Eigenes Spiel aus own-match.js, wenn es zu dieser Paarung gehoert.
+function pickOwnResult(spiel, home, away){
+  return spiel && spiel.home === home && spiel.away === away ? spiel : null;
+}
+
+function playUefaLeagueRound(gameState, comp, r, spiel){
   const spiele = [];
   comp.fixtures.filter(f => f.round === r && !f.played).forEach(f => {
     const l = uefaLambdas(gameState, f.home, f.away, false);
-    const e = rollScore(l.home, l.away);
+    const e = pickOwnResult(spiel, f.home, f.away) || rollScore(l.home, l.away);
     f.homeGoals = e.homeGoals; f.awayGoals = e.awayGoals; f.played = true;
     updateStandings(comp.teams, f.home, f.away, e.homeGoals, e.awayGoals);
     creditUefaResult(gameState, comp, f.home, f.away, e.homeGoals, e.awayGoals);
@@ -494,44 +498,40 @@ function drawUefaKnockout(gameState, comp, stufe){
 }
 
 // Ein Termin einer K.o.-Runde: Hinspiel (leg 0), Rueckspiel (leg 1) oder Finale.
-function playUefaKnockoutLeg(gameState, comp, leg){
+function playUefaKnockoutLeg(gameState, comp, leg, spiel){
   const spiele = [];
   comp.ties.forEach(t => {
-    if(t.final){
-      const l = uefaLambdas(gameState, t.a, t.b, true);
-      const e = rollScore(l.home, l.away);
-      const spiel = { home: t.a, away: t.b, homeGoals: e.homeGoals, awayGoals: e.awayGoals, neutral: true };
-      if(e.homeGoals === e.awayGoals){
-        const ko = resolveKnockoutDraw(l.home, l.away, uefaClubStrength(gameState, t.a), uefaClubStrength(gameState, t.b));
-        Object.assign(spiel, { extraTime: true, etHome: ko.etHome, etAway: ko.etAway, pens: ko.pens });
-        spiel.homeGoals += ko.etHome; spiel.awayGoals += ko.etAway;
-        t.winner = ko.homeWins ? t.a : t.b;
-      } else t.winner = e.homeGoals > e.awayGoals ? t.a : t.b;
-      creditUefaResult(gameState, comp, t.a, t.b, e.homeGoals, e.awayGoals);
-      t.legs.push(spiel);
-      spiele.push(Object.assign({ tie: t }, spiel));
-      return;
-    }
-    const home = leg === 0 ? t.a : t.b, away = leg === 0 ? t.b : t.a;
-    const l = uefaLambdas(gameState, home, away, false);
-    const e = rollScore(l.home, l.away);
-    const spiel = { home, away, homeGoals: e.homeGoals, awayGoals: e.awayGoals };
+    const home = t.final || leg === 0 ? t.a : t.b, away = home === t.a ? t.b : t.a;
+    const l = uefaLambdas(gameState, home, away, !!t.final);
+    const eigenes = pickOwnResult(spiel, home, away);
+    // Fuer Wertung und Praemien zaehlt der Stand nach 90 Minuten.
+    const e = eigenes ? { homeGoals: eigenes.homeGoals - eigenes.etHome, awayGoals: eigenes.awayGoals - eigenes.etAway }
+      : rollScore(l.home, l.away);
+    const partie = { home, away, homeGoals: e.homeGoals, awayGoals: e.awayGoals };
+    if(t.final) partie.neutral = true;
     creditUefaResult(gameState, comp, home, away, e.homeGoals, e.awayGoals);
-    if(leg === 1){
-      const hin = t.legs[0];
-      const toreA = hin.homeGoals + spiel.awayGoals, toreB = hin.awayGoals + spiel.homeGoals;
-      if(toreA === toreB){
-        // Gleichstand nach Hin- und Rueckspiel: Verlaengerung, dann Elfmeter.
-        const ko = resolveKnockoutDraw(l.home, l.away, uefaClubStrength(gameState, home), uefaClubStrength(gameState, away));
-        Object.assign(spiel, { extraTime: true, etHome: ko.etHome, etAway: ko.etAway, pens: ko.pens });
-        spiel.homeGoals += ko.etHome; spiel.awayGoals += ko.etAway;
-        t.winner = ko.homeWins ? home : away;
-      } else t.winner = toreA > toreB ? t.a : t.b;
-      t.aggA = hin.homeGoals + spiel.awayGoals;
-      t.aggB = hin.awayGoals + spiel.homeGoals;
+
+    if(t.final || leg === 1){
+      const hin = t.final ? { homeGoals: 0, awayGoals: 0 } : t.legs[0];
+      // Vorsprung des heutigen Heimteams, im Rueckspiel samt Hinspiel.
+      const vorsprung = e.homeGoals - e.awayGoals + hin.awayGoals - hin.homeGoals;
+      let heimWeiter = vorsprung > 0;
+      if(vorsprung === 0){
+        // Gleichstand: Verlaengerung, dann Elfmeter.
+        const ko = eigenes ? Object.assign({}, eigenes, { homeWins: eigenes.ownWins === (home === gameState.clubName) })
+          : resolveKnockoutDraw(l.home, l.away, uefaClubStrength(gameState, home), uefaClubStrength(gameState, away));
+        Object.assign(partie, { extraTime: true, etHome: ko.etHome, etAway: ko.etAway, pens: ko.pens });
+        partie.homeGoals += ko.etHome; partie.awayGoals += ko.etAway;
+        heimWeiter = ko.homeWins;
+      }
+      t.winner = heimWeiter ? home : away;
+      if(!t.final){
+        t.aggA = hin.homeGoals + partie.awayGoals;
+        t.aggB = hin.awayGoals + partie.homeGoals;
+      }
     }
-    t.legs.push(spiel);
-    spiele.push(Object.assign({ tie: t }, spiel));
+    t.legs.push(partie);
+    spiele.push(Object.assign({ tie: t }, partie));
   });
   if(leg === 1 || comp.ties.some(t => t.final)) resolveUefaStage(gameState, comp);
   return spiele;
@@ -656,7 +656,8 @@ function getUefaEvent(gameState){
 }
 
 // Einen Termin in allen drei Wettbewerben spielen. Liefert das eigene Spiel.
-function playUefaDate(gameState){
+// spiel: dessen Ergebnis aus own-match.js.
+function playUefaDate(gameState, spiel){
   const uefa = gameState.uefa;
   if(!uefa) return null;
   const d = uefa.dateIdx;
@@ -667,7 +668,7 @@ function playUefaDate(gameState){
     const st = getUefaDateStage(comp, d);
     if(!st) return;
     const label = getUefaDateLabel(comp, d);
-    const spiele = st.type === "league" ? playUefaLeagueRound(gameState, comp, st.round) : playUefaKnockoutLeg(gameState, comp, st.leg);
+    const spiele = st.type === "league" ? playUefaLeagueRound(gameState, comp, st.round, spiel) : playUefaKnockoutLeg(gameState, comp, st.leg, spiel);
     if(k !== uefa.own) return;
     const mein = spiele.find(s => s.home === gameState.clubName || s.away === gameState.clubName);
     if(!mein) return;
@@ -753,13 +754,13 @@ function getPendingOwnSupercup(gameState){
   return sc.list.find(s => !s.played && (s.a === gameState.clubName || s.b === gameState.clubName)) || null;
 }
 
-function playSupercup(gameState, sc){
+function playSupercup(gameState, sc, spiel){
   const l = uefaLambdas(gameState, sc.a, sc.b, true);
-  const e = rollScore(l.home, l.away);
+  const e = pickOwnResult(spiel, sc.a, sc.b) || rollScore(l.home, l.away);
   sc.homeGoals = e.homeGoals; sc.awayGoals = e.awayGoals;
   if(e.homeGoals === e.awayGoals){
     // Supercups gehen ohne Verlaengerung direkt ins Elfmeterschiessen.
-    sc.pens = penaltyShootout(uefaClubStrength(gameState, sc.a), uefaClubStrength(gameState, sc.b));
+    sc.pens = e.pens || penaltyShootout(uefaClubStrength(gameState, sc.a), uefaClubStrength(gameState, sc.b));
     sc.winner = sc.pens.home > sc.pens.away ? sc.a : sc.b;
   } else sc.winner = e.homeGoals > e.awayGoals ? sc.a : sc.b;
   sc.played = true;

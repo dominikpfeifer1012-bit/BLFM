@@ -229,7 +229,12 @@ function getCupSchedule(gameState){
   getCupTriggerMatchdays(gameState).forEach((md, i) => {
     const runde = (cup.history || []).find(h => h.round === i + 1);
     const basis = { wettbewerb: `🏆 ${getCupName(gameState)}`, titel: CUP_ROUND_LABELS[i] || `Runde ${i + 1}` };
-    if(!runde){ if(!cup.eliminated && cup.active) plan[md] = basis; return; }
+    if(!runde){
+      if(cup.eliminated || !cup.active) return;
+      const paar = i === cup.round ? getOwnCupPair(gameState) : null;
+      plan[md] = paar ? { ...basis, spiel: paar, offen: true } : basis;
+      return;
+    }
     const spiel = runde.matches.find(m => m.home === me || m.away === me);
     if(spiel) plan[md] = { ...basis, spiel, weiter: spiel.winner === me };
     else if(runde.byeTeam === me) plan[md] = { ...basis, gegner: "Freilos" };

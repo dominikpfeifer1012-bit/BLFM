@@ -51,7 +51,7 @@ function simulateForeignCup(gameState, country){
 }
 
 function createFreshCup(gameState){
-  return {
+  const cup = {
     active: true,
     round: 0,
     teamsRemaining: drawCupField(gameState),
@@ -59,6 +59,39 @@ function createFreshCup(gameState){
     champion: null,
     history: []
   };
+  drawCupRound(gameState, cup);
+  return cup;
+}
+
+// Paarungen der naechsten Runde. Sie stehen nach der Auslosung fest, damit der
+// Gegner vor dem Anpfiff bekannt ist.
+function drawCupRound(gameState, cup){
+  const teams = shuffleArray(cup.teamsRemaining);
+  const bye = teams.length % 2 === 1 ? teams.pop() : null;
+  const pairs = [];
+  for(let i = 0; i < teams.length; i += 2){
+    let home = teams[i], away = teams[i + 1];
+    // Wie im echten Pokal: der klassentiefere Verein hat Heimrecht.
+    if(getCupDivisionRank(gameState, away) > getCupDivisionRank(gameState, home)) [home, away] = [away, home];
+    pairs.push({ home, away });
+  }
+  cup.draw = { round: cup.round, pairs, bye };
+  return cup.draw;
+}
+
+// Gueltige Auslosung der anstehenden Runde; aeltere Spielstaende haben keine.
+function getCupDraw(gameState){
+  const cup = gameState.cup;
+  if(!cup || !cup.active || cup.champion || cup.teamsRemaining.length < 2) return null;
+  const d = cup.draw;
+  if(d && d.round === cup.round && d.pairs.length * 2 + (d.bye ? 1 : 0) === cup.teamsRemaining.length
+    && d.pairs.every(x => cup.teamsRemaining.includes(x.home) && cup.teamsRemaining.includes(x.away))) return d;
+  return drawCupRound(gameState, cup);
+}
+
+function getOwnCupPair(gameState){
+  const d = getCupDraw(gameState);
+  return d ? d.pairs.find(x => x.home === gameState.clubName || x.away === gameState.clubName) || null : null;
 }
 
 // Spielklasse im eigenen Land (1 = oberste Liga).
@@ -67,37 +100,30 @@ function getCupDivisionRank(gameState, name){
   return nr ? (getDivisionConfig(nr).tier || nr) : 2;
 }
 
-function simulateCupRound(gameState){
+// spiel: Ergebnis des eigenen Spiels aus own-match.js.
+function simulateCupRound(gameState, spiel){
   const cup = gameState.cup;
   if(!cup || !cup.active || cup.champion) return null;
 
-  let teams = shuffleArray(cup.teamsRemaining);
-  if(teams.length <= 1){
-    if(teams.length === 1) cup.champion = teams[0];
+  if(cup.teamsRemaining.length <= 1){
+    if(cup.teamsRemaining.length === 1) cup.champion = cup.teamsRemaining[0];
     cup.active = false;
     return null;
   }
 
-  let byeTeam = null;
-  if(teams.length % 2 === 1){
-    byeTeam = teams.pop();
-  }
-
+  const auslosung = getCupDraw(gameState);
+  const byeTeam = auslosung.bye;
   const matches = [];
   const winners = [];
 
-  for(let i = 0; i < teams.length; i += 2){
-    let home = teams[i], away = teams[i + 1];
-
-    // Wie im echten Pokal: der klassentiefere Verein hat Heimrecht.
-    if(getCupDivisionRank(gameState, away) > getCupDivisionRank(gameState, home)){
-      const tmp = home; home = away; away = tmp;
-    }
-
-    const nach90 = simulateMatch(gameState, home, away);
-    let homeGoals = nach90.homeGoals, awayGoals = nach90.awayGoals;
+  auslosung.pairs.forEach(({ home, away }) => {
+    const eigenes = spiel && spiel.home === home && spiel.away === away ? spiel : null;
+    let { homeGoals, awayGoals } = eigenes || simulateMatch(gameState, home, away);
     let winner, ko = null;
-    if(homeGoals === awayGoals){
+    if(eigenes){
+      ko = eigenes.extraTime ? eigenes : null;
+      winner = eigenes.ownWins ? gameState.clubName : home === gameState.clubName ? away : home;
+    } else if(homeGoals === awayGoals){
       // Verlaengerung und, wenn noetig, Elfmeterschiessen.
       const l = getMatchLambdas(gameState, home, away);
       ko = resolveKnockoutDraw(l.home, l.away, getTeamStrength(gameState, home), getTeamStrength(gameState, away));
@@ -114,7 +140,7 @@ function simulateCupRound(gameState){
       upset: getCupDivisionRank(gameState, winner) > getCupDivisionRank(gameState, loser)
     });
     winners.push(winner);
-  }
+  });
 
   if(byeTeam) winners.push(byeTeam);
 
@@ -125,7 +151,8 @@ function simulateCupRound(gameState){
   if(winners.length === 1){
     cup.champion = winners[0];
     cup.active = false;
-  }
+    cup.draw = null;
+  } else drawCupRound(gameState, cup);
 
   const ownMatch = matches.find(m => m.home === gameState.clubName || m.away === gameState.clubName);
   if(ownMatch && ownMatch.winner !== gameState.clubName){

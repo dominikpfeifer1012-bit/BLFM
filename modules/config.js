@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "20";
+const GAME_BUILD = "21";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -169,13 +169,12 @@ const CONTRACT_RAISE_MAX = 0.6;   // Erinnerung an auslaufende Vertraege
 // --- Belastung durch Pokalspiele ---
 const CUP_INJURY_FACTOR = 0.8;   // etwas geringer als im Ligaspiel
 
-const YELLOW_CARD_CHANCE_STARTER = 0.12;
+const YELLOW_CARD_CHANCE_STARTER = 0.12;   // je Spieler ueber 90 Minuten
 const RED_CARD_CHANCE = 0.0045;   // je Spieler und Spiel: rund jedes 20. Spiel ein Platzverweis pro Team
-// Wirkung eines Platzverweises ab seiner Minute: eigene Tore seltener,
-// Gegentore haeufiger. Eine Verletzung (Auswechslung) kostet etwas Angriff.
+// Wirkung eines Platzverweises beim Gegner: eigene Tore haeufiger, Gegentore
+// seltener. Beim eigenen Team zaehlt, welche Position frei bleibt (SHORTHANDED).
 const RED_CARD_ATTACK_FACTOR = 0.68;
 const RED_CARD_CONCEDE_FACTOR = 1.3;
-const INJURY_MATCH_FACTOR = 0.95;
 
 // Formkurve: Schnitt der letzten Spiele gegenueber ~1,4 Punkten.
 const FORM_WINDOW = 5;
@@ -676,13 +675,74 @@ const ATTRIBUTE_MAX = 99;
 const ATTRIBUTE_LOSS_FACTOR = 0.55;
 const FAMILIARITY_FACTOR = 0.45;
 
-// --- Live-Simulation ---
+// --- Eigenes Spiel ---
+// Laeuft Minute fuer Minute (own-match.js), mit und ohne Live-Fenster.
 const MATCH_MINUTES = 90;
-const HALFTIME_FIRST_SHARE = 0.44;      // Anteil der Torerwartung in Halbzeit 1 (spaete Tore sind haeufiger)
-const LIVE_TICK_MS = 55;              // Zeit je Spielminute
-const LIVE_EVENT_PAUSE_MS = 950;      // Pause bei einem Ereignis
-// Tore fallen im echten Fussball haeufiger in der zweiten Halbzeit.
-const GOAL_MINUTE_SECOND_HALF_BIAS = 0.58;
+const HALFTIME_FIRST_SHARE = 0.44;     // Anteil der Torerwartung in Halbzeit 1 (spaete Tore sind haeufiger)
+const LIVE_TICK_MS = 55;               // Zeit je Spielminute
+
+const SUBS_MAX = 5;                    // Wechsel je Spiel ...
+const SUBS_WINDOWS = 3;                // ... in hoechstens drei Unterbrechungen, Pausen zaehlen nicht
+const SUBS_EXTRA_TIME = 1;             // Verlaengerung: ein Wechsel und eine Unterbrechung mehr
+const MATCH_BENCH_SIZE = 9;            // die sieben besten Ersatzspieler, ein Torwart, Talente
+
+// Frische: 100 beim Anpfiff. Unter FRESH_LIMIT kostet sie Staerke, und zwar
+// quadratisch: bis zur 60. Minute kaum, in der Schlussphase deutlich. So lohnt
+// sich ein Wechsel ab gut einer Stunde, nicht schon zur Pause.
+const FRESH_DRAIN = 0.55;              // Verlust eines Feldspielers je Minute
+const FRESH_LIMIT = 75;
+const FRESH_COST = 0.02;
+const FRESH_POSITION = { TW:0.15, IV:0.88, LV:1.06, RV:1.06, DM:1.0, ZM:1.07, LM:1.1, RM:1.1, OM:1.02, ST:1.0 };
+const FRESH_AGE_START = 29;            // ab hier ermuedet ein Spieler schneller
+const FRESH_AGE_STEP = 0.03;
+const FRESH_ROBUST = 0.85;
+const FRESH_TIRED = 55;                // rot in der Anzeige, hoeheres Verletzungsrisiko
+const FRESH_TIRED_INJURY = 1.3;
+// Muede Beine stoeren das ganze Teamspiel: In der Teambewertung zaehlt die
+// Ermuedung einer Elf deshalb doppelt.
+const FRESH_TEAM_WEIGHT = 2;
+// So viel verliert eine Mannschaft im Schnitt, wenn der Co-Trainer wechselt.
+// Der Gegner ermuedet genauso; nur die Abweichung davon zaehlt.
+const FRESH_REFERENCE = [[40, 0], [45, 0.15], [52, 0.95], [60, 3], [75, 6.85], [90, 10.75], [105, 15.8], [120, 24]];
+
+// Unterzahl beim eigenen Team, je nach Linie des freien Platzes: Faktor fuer
+// eigene Tore und Gegentore.
+const SHORTHANDED = { 1:[0.72, 1.35], 2:[0.70, 1.32], 3:[0.66, 1.27], 4:[0.62, 1.22], 5:[0.58, 1.18] };
+
+// Ein kleiner Teil der Tore faellt paarweise (MATCH_ENGINE.sharedGoals): Auf den
+// Treffer der einen folgt binnen weniger Minuten die Antwort der anderen Seite.
+const ANSWER_GOAL_MINUTES = 6;
+
+const JOKER_FACTOR = 1.3;              // Eingewechselte treffen haeufiger
+
+// Torschuesse je Spiel: Grundwert plus Anteil der Torerwartung.
+const SHOTS_BASE = 5;
+const SHOTS_PER_GOAL = 4.5;
+const SHOT_SHOW_XG = 0.13;             // ab dieser Torchance erscheint der Schuss im Ticker
+const FOULS_PER_TEAM = 10.5;
+const FOUL_WEIGHTS = { TW:0.15, IV:1.2, LV:1.15, RV:1.15, DM:1.4, ZM:1.1, LM:0.85, RM:0.85, OM:0.8, ST:0.9 };
+const SECOND_YELLOW_FACTOR = 0.35;     // Verwarnte halten sich zurueck
+const STRAIGHT_RED_SHARE = 0.5;        // Rest der Platzverweise ist Gelb-Rot
+
+// Co-Trainer: wechselt ab Minute 58 von allein, solange der Trainer nicht selbst wechselt.
+const COACH_SUB_WINDOWS = [[58, 65], [67, 74], [76, 83]];
+const COACH_MIN_GAIN = 0;              // Gewinn fuer die Teambewertung, ab dem er wechselt
+const COACH_TIP_GAIN = 0.2;            // auf Nachfrage nur, was deutlich hilft
+const COACH_BOOKED_BONUS = 0.1;        // Verwarnte gehen eher runter
+
+// Gegner: reagiert ab dieser Minute auf den Spielstand.
+const OPPONENT_REACT_FROM = 65;
+const OPPONENT_REACT_CHANCE = 0.25;    // je Minute
+const OPPONENT_SHIFT = {               // Wirkung auf eigene Tore und Tore des Gegners
+  offensive: { own: 1.12, opp: 1.14 },
+  balanced:  { own: 1, opp: 1 },
+  defensive: { own: 0.88, opp: 0.84 }
+};
+
+// Einsatzzeit: ab wann ein Einsatz zaehlt.
+const APPEARANCE_MIN_MINUTES = 20;     // Note, Einsatz in der Statistik
+const FULL_LOAD_MINUTES = 60;          // darunter waechst die Ermuedung nicht
+const REST_MINUTES = 30;               // darunter zaehlt das Spiel als Pause
 
 // ============================================
 // Weltpool
@@ -887,6 +947,9 @@ const MORALE_XI = 0.6;               // pendelt sich bei ~75 ein
 const MORALE_YOUTH_YOUNG = 0.4;      // fuer Talente ist die Jugend ein Angebot
 const MORALE_YOUTH_OLD = -2.5;       // ein Routinier gehoert nicht dorthin
 const MORALE_BENCH = -0.8;           // ~63
+const MORALE_SUB = 0.1;              // eingewechselt
+const MORALE_SHORT_SUB = -0.3;       // nur wenige Minuten
+const MORALE_EARLY_OFF = 0;          // Startelf, aber vor der 60. Minute draussen
 const MORALE_RESERVE = -4.5;         // ~33, also unter der Unzufriedenheitsgrenze
 const MORALE_INJURED = -0.3;
 

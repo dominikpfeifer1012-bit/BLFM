@@ -1,275 +1,179 @@
 // ============================================
-// UI-MATCH.JS - Spielbericht: Live-Ansicht und Ergebnisdarstellung
+// UI-MATCH.JS - Spielbericht: Verlauf, Statistik, Noten
 // ============================================
-// Teil der aufgeteilten Oberflaeche. Alle Funktionen bleiben global,
-// damit die Ladereihenfolge unkritisch bleibt.
+// Zeichnet das Spielfenster. Der Bericht nach dem Abpfiff ist mit und ohne
+// Live-Ansicht derselbe; das laufende Spiel steuert ui-live.js.
 
-let liveState = { timer: null, onDone: null, running: false };
+// Laufendes oder zuletzt gezeigtes Spiel. match: Zustand aus own-match.js,
+// solange gespielt wird; queue: noch nicht gezeigte Ereignisse.
+let liveState = { timer: null, running: false, match: null, onEnd: null, queue: [], pause: 0, plan: null, pick: null };
 
 const LIVE_EVENT_ICONS = {
-  goal: "⚽", yellow: "🟨", yellowRed: "🟨🟥", red: "🟥", injury: "🩹",
-  chance: "💨", save: "🧤", post: "🥅", half: "⏸", end: "🏁",
-  extraTime: "⏱", pens: "🎯"
+  goal: "⚽", yellow: "🟨", yellowRed: "🟥", red: "🟥", injury: "🩹", sub: "🔁",
+  chance: "💨", save: "🧤", post: "🥅", block: "🧱", penMiss: "❌", tactic: "📋", formation: "📐",
+  half: "⏸", extraTime: "⏱", shootout: "🎯", pens: "🎯", end: "🏁"
 };
 
-// Tempo des Live-Tickers: 1x, 2x, 4x. Bleibt im Spielstand gespeichert.
-const LIVE_SPEEDS = [1, 2, 4];
-function getLiveSpeed(){
-  const v = gameState && gameState.liveSpeed;
-  return LIVE_SPEEDS.includes(v) ? v : 1;
-}
-function getLiveTickMs(){ return LIVE_TICK_MS / getLiveSpeed(); }
-function getLivePauseMs(){ return LIVE_EVENT_PAUSE_MS / getLiveSpeed(); }
-function cycleLiveSpeed(){
-  const i = LIVE_SPEEDS.indexOf(getLiveSpeed());
-  gameState.liveSpeed = LIVE_SPEEDS[(i + 1) % LIVE_SPEEDS.length];
-  const btn = document.getElementById("liveSpeedBtn");
-  if(btn) btn.textContent = `⏩ ${gameState.liveSpeed}x`;
-  // Laufenden Ticker mit neuem Takt fortsetzen.
-  if(liveState.restart) liveState.restart();
-}
-function liveSpeedButton(){
-  return `<button class="ghost" id="liveSpeedBtn" onclick="cycleLiveSpeed()" title="Tempo">⏩ ${getLiveSpeed()}x</button>`;
-}
-function getMatchEndMinute(match){
-  const ende = (match.timeline || []).find(e => e.type === "end");
-  return ende ? ende.minute : MATCH_MINUTES;
-}
+// {p} Spieler, {k} Torwart. evt.v waehlt die Variante, damit derselbe Vorfall
+// im Bericht genauso heisst wie im Ticker.
+const LIVE_EVENT_TEXTS = {
+  goal: ["{p} trifft", "{p} schiebt ein", "{p} köpft ein", "{p} trifft aus der Distanz", "{p} staubt ab",
+    "{p} schließt einen Konter ab", "{p} verwandelt nach einer Ecke", "{p} trifft ins lange Eck"],
+  chance: ["{p} verzieht knapp", "{p} köpft drüber", "{p} trifft nur das Außennetz", "{p} schießt am langen Eck vorbei"],
+  bigChance: ["{p} vergibt freistehend", "{p} schießt aus kurzer Distanz drüber"],
+  save: ["{p} zieht ab, {k} pariert", "{k} hält gegen {p}", "{k} lenkt den Schuss von {p} zur Ecke", "{p} köpft, {k} ist zur Stelle"],
+  post: ["{p} trifft den Pfosten", "{p} trifft die Latte"],
+  block: ["Schuss von {p} geblockt", "{p} zieht ab, ein Abwehrspieler wirft sich dazwischen"]
+};
 
-function isLiveEnabled(){
-  if(isBatchRunning()) return false;
-  return gameState && gameState.liveMatches !== false;
-}
-
-function toggleLiveMatches(){
-  gameState.liveMatches = !isLiveEnabled();
-  showToast(isLiveEnabled() ? "Live-Spiele an" : "Live-Spiele aus", "info");
-  renderHeader(gameState);
-}
-
-// match: { competition, label, home, away, homeGoals, awayGoals, timeline,
-//          clubName, revenueLine, extraLines }
-function showLiveMatch(match, onDone){
-  const overlay = document.getElementById("liveOverlay");
-  if(!overlay){ if(onDone) onDone(); return; }
-
-  stopLiveTimer();
-  liveState.onDone = onDone || null;
-  liveState.running = true;
-
-  const ownIsHome = match.home === match.clubName;
-  document.getElementById("liveCompetition").textContent = match.label || "Ligaspiel";
-  document.getElementById("liveHome").textContent = match.home;
-  document.getElementById("liveAway").textContent = match.away;
-  document.getElementById("liveHome").className = ownIsHome ? "liveTeam own" : "liveTeam";
-  document.getElementById("liveAway").className = ownIsHome ? "liveTeam" : "liveTeam own";
-  document.getElementById("liveScore").textContent = "0 : 0";
-  document.getElementById("liveClock").textContent = "0'";
-  document.getElementById("liveProgress").style.width = "0%";
-  document.getElementById("liveFeed").innerHTML = "";
-  document.getElementById("liveFooter").innerHTML =
-    `<button class="ghost" onclick="skipLiveMatch()">Überspringen</button> ${liveSpeedButton()}`;
-
-  overlay.classList.add("show");
-
-  const events = match.timeline || [];
-  const ende = getMatchEndMinute(match);
-  let minute = 0, index = 0, pause = 0;
-
-  const tick = () => {
-    if(pause > 0){ pause -= getLiveTickMs(); return; }
-
-    minute++;
-    if(minute > ende){ finishLiveMatch(match); return; }
-
-    document.getElementById("liveClock").textContent = minute + "'";
-    document.getElementById("liveProgress").style.width = (minute / ende * 100) + "%";
-
-    while(index < events.length && events[index].minute === minute){
-      appendLiveEvent(events[index], match, ownIsHome);
-      index++;
-      pause = getLivePauseMs();
-    }
+function describeLiveEvent(evt, m){
+  const team = evt.side === "own" ? m.clubName : m.home === m.clubName ? m.away : m.home;
+  // Beim Gegner steht der Verein dabei, eigene Spieler kennt man.
+  const club = evt.side === "opp" ? ` <span class="liveClub">(${team})</span>` : "";
+  const p = evt.player ? `<b>${evt.player}</b>${club}` : team;
+  const stand = `${evt.homeScore}:${evt.awayScore}`;
+  const satz = art => {
+    const liste = LIVE_EVENT_TEXTS[art];
+    return liste[evt.v % liste.length].replace("{p}", p).replace("{k}", evt.keeper ? `<b>${evt.keeper}</b>` : "der Torwart");
   };
-  liveState.restart = () => { stopLiveTimer(); liveState.timer = setInterval(tick, getLiveTickMs()); };
-  liveState.restart();
-}
-
-function appendLiveEvent(evt, match, ownIsHome){
-  const feed = document.getElementById("liveFeed");
-  const scoreEl = document.getElementById("liveScore");
-
-  if(evt.type === "goal"){
-    scoreEl.textContent = `${evt.homeScore} : ${evt.awayScore}`;
-    scoreEl.style.transform = "scale(1.14)";
-    setTimeout(() => { scoreEl.style.transform = "scale(1)"; }, 220);
+  switch(evt.type){
+    case "goal": return `<b class="num">${stand}</b> · ` + (evt.kind === "Elfmeter" ? `${p} verwandelt den Elfmeter`
+      : evt.kind === "Freistoß" ? `${p} trifft per Freistoß` : satz("goal"));
+    case "chance": return satz(evt.big ? "bigChance" : "chance");
+    case "save": case "post": case "block": return satz(evt.type);
+    case "penMiss": return evt.saved && evt.keeper ? `<b>${evt.keeper}</b> hält den Elfmeter von ${p}` : `${p} verschießt den Elfmeter`;
+    case "yellow": return `${p} sieht Gelb${evt.count >= YELLOW_CARDS_FOR_BAN ? ` · ${evt.count}. Gelbe, nächstes Spiel gesperrt` : evt.count ? ` (${evt.count}.)` : ""}`;
+    case "yellowRed": return `${p} sieht Gelb-Rot`;
+    case "red": return `${p} sieht Rot`;
+    case "injury": return `${p} muss verletzt raus${evt.duration ? ` (${evt.duration} Spiele)` : ""}`;
+    case "sub": return evt.pairs.map(x => `<b>${x.in}</b>${x.out ? ` für ${x.out}` : ""}`).join(", ") + club;
+    case "tactic": return evt.side === "own" ? `Umstellung: <b>${TACTICS[evt.tactic].label}</b>`
+      : `${team} ${evt.tactic === "offensive" ? "wirft alles nach vorn" : evt.tactic === "defensive" ? "zieht sich zurück" : "ordnet sich neu"}`;
+    case "formation": return `Formation: <b>${evt.formation}</b>`;
+    case "half": return `<b>Halbzeit</b> · ${stand}`;
+    case "extraTime": return `<b>Verlängerung</b> · ${stand} nach 90 Minuten`;
+    case "shootout": return "<b>Elfmeterschießen</b>";
+    case "penShot": return `<b class="num">${m.home === m.clubName ? `${evt.ownPens}:${evt.oppPens}` : `${evt.oppPens}:${evt.ownPens}`}</b> · ${p} ${evt.scored ? "trifft" : "vergibt"}`;
+    case "pens": return `<b>Elfmeterschießen ${evt.ownPens}:${evt.oppPens}</b> · ${evt.ownPens > evt.oppPens ? "gewonnen" : "verloren"}<br>
+      <span class="num">${fmtPenSeq(evt.ownSeq)}</span> ${m.clubName}<br><span class="num">${fmtPenSeq(evt.oppSeq)}</span> ${m.home === m.clubName ? m.away : m.home}`;
+    case "end": return `<b>Abpfiff</b> · ${stand}`;
   }
-
-  const teamOf = seite => (seite === "own") === ownIsHome ? match.home : match.away;
-  const wer = evt.player ? `<b>${evt.player}</b>` : teamOf(evt.side);
-  let text;
-  if(evt.type === "half"){
-    text = `<b>Halbzeit</b> · ${evt.homeScore}:${evt.awayScore}`;
-  } else if(evt.type === "extraTime"){
-    text = `<b>Verlängerung</b> · ${evt.homeScore}:${evt.awayScore} nach 90 Minuten`;
-  } else if(evt.type === "pens"){
-    const sieg = evt.ownPens > evt.oppPens;
-    text = `<b>Elfmeterschießen ${evt.ownPens}:${evt.oppPens}</b> · ${sieg ? "weiter" : "ausgeschieden"}<br>
-      <span class="num">${fmtPenSeq(evt.ownSeq)}</span> ${match.clubName}<br>
-      <span class="num">${fmtPenSeq(evt.oppSeq)}</span> ${ownIsHome ? match.away : match.home}`;
-  } else if(evt.type === "end"){
-    text = `<b>Abpfiff</b> · ${evt.homeScore}:${evt.awayScore}`;
-  } else if(evt.type === "chance"){
-    text = `${wer} (${teamOf(evt.side)}) verzieht knapp`;
-  } else if(evt.type === "save"){
-    text = `${wer} zieht ab — ${evt.keeper ? `<b>${evt.keeper}</b> pariert` : "der Torwart pariert"}`;
-  } else if(evt.type === "post"){
-    text = `${wer} (${teamOf(evt.side)}) trifft den Pfosten`;
-  } else if(evt.type === "goal"){
-    const team = (evt.side === "own") === ownIsHome ? match.home : match.away;
-    text = evt.scorer ? `<b>${evt.scorer}</b> trifft für ${team}` : `Tor für ${team}`;
-  } else if(evt.type === "yellow"){
-    text = `<b>${evt.player}</b> sieht Gelb${evt.count ? ` (${evt.count}.)` : ""}`;
-  } else if(evt.type === "yellowRed"){
-    text = `<b>${evt.player}</b> sieht Gelb-Rot`;
-  } else if(evt.type === "red" && evt.opponent){
-    text = `${evt.player ? `<b>${evt.player}</b>` : "Ein Spieler"} (${teamOf("opp")}) sieht Rot`;
-  } else if(evt.type === "red"){
-    text = `<b>${evt.player}</b> sieht Rot`;
-  } else {
-    text = `<b>${evt.player}</b> muss verletzt raus (${evt.duration} Spiele)`;
-  }
-
-  const row = document.createElement("div");
-  row.className = "liveEvent" + (evt.type === "goal" && evt.side === "own" ? " own" : "")
-    + (evt.type === "red" || evt.type === "pens" ? " big" : "");
-  row.innerHTML = `<span class="liveMinute num">${evt.minute}'</span>
-    <span class="liveIcon">${LIVE_EVENT_ICONS[evt.type] || "•"}</span>
-    <span>${text}</span>`;
-  feed.appendChild(row);
-  feed.scrollTop = feed.scrollHeight;
+  return "";
 }
 
-function skipLiveMatch(){
-  const overlay = document.getElementById("liveOverlay");
-  if(!overlay || !liveState.running) return;
-  stopLiveTimer();
-  const match = liveState.currentMatch;
-  if(match) renderFullTimeline(match);
-  finishLiveMatch(match, true);
+function renderLiveEvent(evt, m){
+  const klasse = evt.side ? ` ${evt.side}` : " neutral";
+  const gross = evt.type === "goal" ? " goal" : evt.type === "red" || evt.type === "yellowRed" ? " big" : "";
+  const icon = evt.type === "penShot" ? (evt.scored ? "✅" : "❌") : LIVE_EVENT_ICONS[evt.type] || "•";
+  return `<div class="liveEvent${klasse}${gross}"><span class="liveMinute num">${evt.minute}'</span>
+    <span class="liveIcon">${icon}</span><span>${describeLiveEvent(evt, m)}</span></div>`;
 }
 
-// Beim Überspringen wird die komplette Zeitachse auf einmal gezeigt.
-function renderFullTimeline(match){
-  const ownIsHome = match.home === match.clubName;
-  const feed = document.getElementById("liveFeed");
-  feed.innerHTML = "";
-  (match.timeline || []).forEach(evt => appendLiveEvent(evt, match, ownIsHome));
+// ---------- Kopf ----------
+
+function renderLiveHead(m){
+  const ownIsHome = m.home === m.clubName;
+  document.getElementById("liveCompetition").textContent = (m.label || "") + (m.note ? ` · ${m.note}` : "");
+  const heim = document.getElementById("liveHome"), gast = document.getElementById("liveAway");
+  heim.textContent = m.home; gast.textContent = m.away;
+  heim.className = ownIsHome ? "liveTeam own" : "liveTeam";
+  gast.className = ownIsHome ? "liveTeam" : "liveTeam own";
 }
 
-function finishLiveMatch(match, skipped){
-  stopLiveTimer();
-  const m = match || liveState.currentMatch;
-  if(!m) return;
-
-  document.getElementById("liveClock").textContent = "Ende";
-  document.getElementById("liveProgress").style.width = "100%";
-  document.getElementById("liveScore").textContent = `${m.homeGoals} : ${m.awayGoals}`;
-
-  if(!skipped && (m.timeline || []).length === 0){
-    document.getElementById("liveFeed").innerHTML =
-      `<p class="muted" style="text-align:center; margin:12px 0;">Keine Tore.</p>`;
-  }
-
-  const result = getResultForClub(m.clubName, m.home, m.away, m.homeGoals, m.awayGoals);
-  const titel = { win: "Sieg", draw: "Remis", loss: "Niederlage" }[result];
-
-  const feed = document.getElementById("liveFeed");
-  const extra = renderMatchExtras(m);
-  if(extra){
-    const box = document.createElement("div");
-    box.className = "liveExtras";
-    box.innerHTML = extra;
-    feed.appendChild(box);
-  }
-
-  document.getElementById("liveFooter").innerHTML = `
-    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;">
-      <span class="badge ${result}">${titel}</span>
-      <span class="muted">${m.summaryLine || ""}</span>
-      <button onclick="closeLiveMatch()">Weiter</button>
-    </div>`;
+// Torschuetzen unter dem Ergebnis, je Verein auf seiner Seite.
+function renderLiveGoals(m, events){
+  const seite = (side) => {
+    const spieler = new Map();
+    events.filter(e => e.type === "goal" && e.side === side).forEach(e => {
+      const name = e.player ? e.player.split(" ").slice(-1)[0] : "Tor";
+      spieler.set(name, (spieler.get(name) || []).concat(`${e.minute}'${e.kind === "Elfmeter" ? " (E)" : ""}`));
+    });
+    return [...spieler].map(([name, min]) => `<span>${name} ${min.join(", ")}</span>`).join("");
+  };
+  const eigen = seite("own"), fremd = seite("opp"), heim = m.home === m.clubName;
+  document.getElementById("liveGoals").innerHTML = eigen || fremd
+    ? `<div>${heim ? eigen : fremd}</div><div>${heim ? fremd : eigen}</div>` : "";
 }
 
-// Nach dem Abpfiff: Spieler des Spiels, Noten und die Konferenz (alle
-// anderen Ergebnisse des Spieltags samt Tabellenplatz).
+// ---------- Statistik ----------
+
+// Heimteam links, Gast rechts; der eigene Balken ist golden.
+// kurz: nur die drei wichtigsten Zeilen (im Eingriffsfenster).
+function renderMatchStats(m, stats, kurz){
+  const heim = m.home === m.clubName, o = stats.own, g = stats.opp;
+  const zeile = (label, own, opp, text) => {
+    const f = text || (x => x);
+    const [l, r] = heim ? [own, opp] : [opp, own], anteil = l + r > 0 ? l / (l + r) * 100 : 50;
+    return `<div class="statRow"><b class="num">${heim ? f(own, o) : f(opp, g)}</b><span>${label}</span><b class="num">${heim ? f(opp, g) : f(own, o)}</b>
+      <div class="statBar"><i class="${heim ? "own" : ""}" style="width:${anteil}%"></i><i class="${heim ? "" : "own"}" style="width:${100 - anteil}%"></i></div></div>`;
+  };
+  const wichtig = zeile("Ballbesitz", stats.possession, 100 - stats.possession, x => `${x} %`)
+    + zeile("Schüsse (aufs Tor)", o.shots, g.shots, (x, s) => `${x} (${s.onTarget})`)
+    + zeile("Torerwartung", o.xg, g.xg, x => x.toFixed(1).replace(".", ","));
+  return kurz ? wichtig : wichtig + zeile("Ecken", o.corners, g.corners)
+    + zeile("Fouls", o.fouls, g.fouls)
+    + zeile("Gelb / Rot", o.yellow + o.red * 2, g.yellow + g.red * 2, (x, s) => `${s.yellow} / ${s.red}`);
+}
+
+// ---------- Bericht nach dem Abpfiff ----------
+
+// Spieler des Spiels, Noten und die Konferenz (alle anderen Ergebnisse des
+// Spieltags samt Tabellenplatz).
 function renderMatchExtras(m){
   const teile = [];
   const g = m.grades;
   if(g && g.grades && g.grades.length){
     const motm = g.motm ? `<p class="liveMotm">⭐ Spieler des Spiels: <b>${g.motm.name}</b> (Note ${fmtGrade(g.motm.grade)})</p>` : "";
-    const liste = [...g.grades].sort((a, b) => POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos))
-      .map(n => `<span class="gradeChip g${Math.min(6, Math.floor(n.grade))}">${n.pos} ${n.name.split(" ").slice(-1)[0]} <b class="num">${fmtGrade(n.grade)}</b></span>`).join("");
+    const liste = [...g.grades].sort((a, b) => (a.sub ? 1 : 0) - (b.sub ? 1 : 0) || POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos))
+      .map(n => `<span class="gradeChip g${Math.min(6, Math.floor(n.grade))}" title="${n.minutes} Minuten">${n.sub ? "🔁 " : ""}${n.pos} ${n.name.split(" ").slice(-1)[0]} <b class="num">${fmtGrade(n.grade)}</b></span>`).join("");
     teile.push(`${motm}<div class="gradeList">${liste}</div>`);
   }
   if(m.otherResults && m.otherResults.length){
     const zeilen = m.otherResults.map(r => `<div class="confRow"><span>${r.home}</span><b class="num">${r.homeGoals}:${r.awayGoals}</b><span>${r.away}</span></div>`).join("");
     const platz = m.tablePosition ? ` · ${m.clubName} jetzt auf Platz ${m.tablePosition}${m.tableLabel ? ` der ${m.tableLabel}` : ""}${m.tableDelta ? ` (${m.tableDelta > 0 ? "▲" : "▼"}${Math.abs(m.tableDelta)})` : ""}` : "";
-    teile.push(`<p class="eyebrow" style="margin:12px 0 6px;">Konferenz · weitere Ergebnisse${platz}</p><div class="confList">${zeilen}</div>`);
+    teile.push(`<p class="eyebrow liveHeading">Konferenz${platz}</p><div class="confList">${zeilen}</div>`);
   }
   return teile.join("");
 }
 
-function stopLiveTimer(){
-  if(liveState.timer){ clearInterval(liveState.timer); liveState.timer = null; }
+// Zeichnet den fertigen Bericht in das Spielfenster.
+function renderMatchReport(m){
+  const box = document.getElementById("liveBox");
+  box.className = "modalBox liveBox report";
+  renderLiveHead(m);
+  renderLiveGoals(m, m.events);
+  document.getElementById("liveScore").textContent = `${m.homeGoals} : ${m.awayGoals}`;
+  document.getElementById("liveClock").textContent = m.pens ? `i.E. ${m.pens.home}:${m.pens.away}` : m.extraTime ? "n.V." : "Ende";
+  document.getElementById("liveProgress").style.width = "100%";
+  document.getElementById("livePanel").innerHTML = "";
+  // Einzelne Elfmeter stehen schon in der Zusammenfassung.
+  document.getElementById("liveFeed").innerHTML = `<p class="eyebrow liveHeading">Verlauf</p>`
+    + m.events.filter(e => e.type !== "penShot" && e.type !== "shootout").map(e => renderLiveEvent(e, m)).join("");
+  document.getElementById("liveStats").innerHTML = renderMatchStats(m, m.stats);
+  document.getElementById("liveExtras").innerHTML = renderMatchExtras(m);
+
+  const sieg = m.pens ? (m.home === m.clubName) === (m.pens.home > m.pens.away) : null;
+  const result = sieg == null ? getResultForClub(m.clubName, m.home, m.away, m.homeGoals, m.awayGoals) : sieg ? "win" : "loss";
+  document.getElementById("liveFooter").innerHTML = `
+    <span class="badge ${result}">${{ win: "Sieg", draw: "Remis", loss: "Niederlage" }[result]}</span>
+    <span class="muted liveSummary">${m.summaryLine || ""}</span>
+    <button onclick="closeLiveMatch()">Weiter</button>`;
+  document.getElementById("liveBody").scrollTop = 0;
 }
 
+// Ohne Live-Ansicht: der fertige Bericht sofort. Beim Vorspulen gibt es
+// keinen, nur die Bilanz am Ende.
+function presentMatch(bericht){
+  if(isBatchRunning()) return;
+  liveState.running = true;
+  renderMatchReport(bericht);
+  document.getElementById("liveOverlay").classList.add("show");
+}
+
+// Schliesst das Fenster. Ein noch laufendes Spiel wird vorher zu Ende gespielt.
 function closeLiveMatch(){
+  if(liveState.match) skipLiveMatch();
   stopLiveTimer();
   liveState.running = false;
-  const overlay = document.getElementById("liveOverlay");
-  if(overlay) overlay.classList.remove("show");
-  const done = liveState.onDone;
-  liveState.onDone = null;
-  if(done) done();
-}
-
-// Einstiegspunkt: entscheidet zwischen Live-Ansicht und Sofortergebnis.
-function presentMatch(match, onDone){
-  // Beim Vorspulen gibt es keinen Spielbericht, nur die Bilanz am Ende.
-  if(isBatchRunning()){ if(onDone) onDone(); return; }
-  liveState.currentMatch = match;
-  if(!isLiveEnabled()){
-    showStaticReport(match);
-    if(onDone) onDone();
-    return;
-  }
-  showLiveMatch(match, onDone);
-}
-
-// Ohne Live-Modus: Endstand samt vollständigem Bericht sofort.
-function showStaticReport(match){
-  const overlay = document.getElementById("liveOverlay");
-  if(!overlay) return;
-  liveState.currentMatch = match;
-  liveState.onDone = null;
-  liveState.running = true;
-
-  const ownIsHome = match.home === match.clubName;
-  document.getElementById("liveCompetition").textContent = match.label || "Ligaspiel";
-  document.getElementById("liveHome").textContent = match.home;
-  document.getElementById("liveAway").textContent = match.away;
-  document.getElementById("liveHome").className = ownIsHome ? "liveTeam own" : "liveTeam";
-  document.getElementById("liveAway").className = ownIsHome ? "liveTeam" : "liveTeam own";
-  overlay.classList.add("show");
-  renderFullTimeline(match);
-  finishLiveMatch(match, true);
-}
-
-// ============================================
-// Jugendmannschaft
-// ============================================
-
-function closeMatchResultModal(){
-  document.getElementById("matchResultOverlay").classList.remove("show");
+  document.getElementById("liveOverlay").classList.remove("show");
 }

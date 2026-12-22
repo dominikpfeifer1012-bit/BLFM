@@ -51,32 +51,17 @@ check("Erzeugter Kader passt zur Vereinsstärke", () => {
   return abw.every(a=>Math.abs(a)<=1.5) ? true : abw.join(", ");
 });
 
-console.log("\n--- Spielverlauf mit Ereignissen ---");
-check("Rote Karte senkt die eigene Torerwartung danach", () => {
-  const inc=[{type:"red",side:"own",minute:10}];
-  const f=w.incidentFactors(inc,20), vorher=w.incidentFactors(inc,5);
-  return f.own<1 && f.opp>1 && vorher.own===1 ? true : JSON.stringify(f);
-});
-check("Unterzahl ab Minute 1 kostet deutlich Tore", () => {
-  let mit=0, ohne=0; const N=8000;
-  for(let i=0;i<N;i++){
-    mit+=w.playMatchSpan(1.5,1.2,true,0,90,[{type:"red",side:"own",minute:1}]).homeGoals;
-    ohne+=w.playMatchSpan(1.5,1.2,true,0,90,[]).homeGoals;
-  }
-  return mit < ohne*0.85 ? true : `${(mit/N).toFixed(2)} vs ${(ohne/N).toFixed(2)}`;
-});
-check("Tore haben Minuten innerhalb des Abschnitts", () => {
-  for(let i=0;i<300;i++){
-    const r=w.playMatchSpan(2,2,true,45,90,[{type:"injury",side:"own",minute:60}]);
-    if(r.goals.length!==r.homeGoals+r.awayGoals) return "Anzahl passt nicht";
-    if(r.goals.some(g=>g.minute<=45||g.minute>90)) return "Minute außerhalb";
+console.log("\n--- Eigenes Spiel ---");
+check("Eigenes Ligaspiel liefert Tore mit Minute, Verlauf und Statistik", () => {
+  const f=gs.fixtures.find(x=>x.home===gs.clubName||x.away===gs.clubName);
+  for(let i=0;i<40;i++){
+    const m=w.playOwnMatch(gs,{comp:"league",home:f.home,away:f.away});
+    if(m.goals.length!==m.homeGoals+m.awayGoals) return "Torzahl passt nicht zum Ergebnis";
+    if(m.goals.some(g=>g.minute<1||g.minute>90)) return "Tor außerhalb der Spielzeit";
+    if(m.events[m.events.length-1].type!=="end" || !m.events.some(e=>e.type==="half")) return "Verlauf unvollständig";
+    if(m.stats.own.onTarget>m.stats.own.shots) return "mehr Schüsse aufs Tor als Schüsse";
   }
   return true;
-});
-check("Eigenes Ligaspiel liefert Tore, Ereignisse und Torschützen", () => {
-  const f=gs.fixtures.find(x=>x.home===gs.clubName||x.away===gs.clubName);
-  const m=w.playOwnLeagueMatch(gs,f.home,f.away);
-  return m.goals.length===m.homeGoals+m.awayGoals && Array.isArray(m.incidents) ? true : "unvollständig";
 });
 
 console.log("\n--- Elfmeterschießen ---");
@@ -92,13 +77,15 @@ check("Abbruch, sobald entschieden", () => {
   }
   return true;
 });
-check("Pokal-Zeitachse mit Verlängerung und Elfmetern endet bei 120", () => {
-  const pens=w.penaltyShootout(70,70);
-  const tl=w.buildMatchTimeline({clubName:gs.clubName,home:gs.clubName,away:"SC Paderborn 07",homeGoals:2,awayGoals:2,
-    scorers:[],cards:[],injuries:[],knockout:{extraTime:true,etHome:1,etAway:1,pens}});
-  const ende=tl.find(e=>e.type==="end"), el=tl.find(e=>e.type==="pens");
-  const tore=tl.filter(e=>e.type==="goal");
-  return ende.minute===120 && el && tore.length===4 && tore.filter(e=>e.minute>90).length===2 ? true : `Ende ${ende.minute}, Tore ${tore.length}`;
+check("Pokalspiel: immer ein Sieger, bei Verlängerung Ende nach 120 Minuten", () => {
+  let verlaengert=0;
+  for(let i=0;i<60;i++){
+    const m=w.playOwnMatch(gs,{comp:"cup",home:gs.clubName,away:"SC Paderborn 07",knockout:{extraTime:true}});
+    const ende=m.events.find(e=>e.type==="end");
+    if(m.extraTime){ verlaengert++; if(ende.minute!==120) return `Ende ${ende.minute}`; }
+    if(m.homeGoals===m.awayGoals && !m.pens) return "Remis ohne Elfmeterschießen";
+  }
+  return verlaengert>0 ? true : "nie verlängert";
 });
 
 console.log("\n--- Form und Noten ---");

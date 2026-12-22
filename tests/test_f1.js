@@ -62,7 +62,7 @@ function wachstum(vorlage, fokus){
   const p = klone(vorlage);
   const vor = win.getOverallRating(p);
   for(let i = 0; i < K.TOTAL_MATCHDAYS; i++){
-    win.applyAttributeChange(p, win.getDevelopmentRate(p.age, "starter"));
+    win.applyAttributeChange(p, win.getDevelopmentRate(p.age, 1));
   }
   return win.getOverallRating(p) - vor;
 }
@@ -93,7 +93,7 @@ check("Der Fokus wirkt nicht auf den Abbau", () => {
   win.handleTrainingChange("regeneration");
   const alt=win.genPlayer(80,"ST",[34,34],false);
   const vor=win.getOverallRating(alt);
-  for(let i=0;i<34;i++) win.applyAttributeChange(alt, win.getDevelopmentRate(34,"bench"));
+  for(let i=0;i<34;i++) win.applyAttributeChange(alt, win.getDevelopmentRate(34, 0));
   const abbau=vor-win.getOverallRating(alt);
   return abbau>0.5 ? true : `Abbau nur ${abbau.toFixed(2)}`;
 });

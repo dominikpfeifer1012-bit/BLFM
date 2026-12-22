@@ -240,7 +240,8 @@ function applyLoadedState(state){
     ensureClubAmbition(gameState);
     if(gameState.clubReserve == null) gameState.clubReserve = 0;
     if(gameState.liveMatches == null) gameState.liveMatches = true;
-    ensureRecords(gameState);
+    if(gameState.autoSubs == null) gameState.autoSubs = true;
+    mergeCareerGoals(gameState);
     ensureLeaguePools(gameState);
     if(!gameState.shadowLeagues){
       gameState.shadowLeagues = createShadowLeagues(gameState);
