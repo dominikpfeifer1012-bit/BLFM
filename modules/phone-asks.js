@@ -74,6 +74,33 @@ const PHONE_ASKS = {
     }
   },
 
+  zurueck: {
+    open: (gs, d) => getBenched(gs).some(p => p.id === d.p),
+    options: (gs, d) => [
+      { t: "Dann spielt er wieder.", tu: () => { setBenched(gs, d.p, false); return phoneLine(gs, "touchBack"); } },
+      { t: "Er soll noch warten.", tu: () => phoneLine(gs, "touchWait") }
+    ]
+  },
+
+  // ---------- Die Noten: Boulevard und Kurve ----------
+  formloch: {
+    open: (gs, d) => gs.squad.some(p => p.id === d.p && !p.benched),
+    options: (gs, d) => {
+      const p = gs.squad.find(x => x.id === d.p);
+      return [
+        { t: "Er bleibt drin. Punkt.", tu: () => { setMorale(p, getMorale(p) + FORM_TRUST_MORALE); return phoneLine(gs, "formTrust"); } },
+        { t: "Dann sitzt er eben.", tu: () => { setBenched(gs, p.id, true); setMorale(p, getMorale(p) - FORM_BENCHED_MORALE); return phoneLine(gs, "formBenched"); } }
+      ];
+    }
+  },
+  joker: {
+    open: (gs, d) => gs.squad.some(p => p.id === d.p) && !getStartingXIIds(gs.squad, gs.matchday + 1).has(d.p),
+    options: (gs, d) => [
+      { t: "Nächstes Spiel fängt er an.", tu: () => { fieldPlayer(gs, d.p); return phoneLine(gs, "jokerYes"); } },
+      { t: "Er ist noch nicht so weit.", tu: () => phoneLine(gs, "jokerNo") }
+    ]
+  },
+
   // ---------- Jugendtrainer, Scout ----------
   profi: {
     open: (gs, d) => (gs.youthSquad || []).some(p => p.id === d.p),
@@ -103,6 +130,7 @@ const PHONE_ASKS = {
 // nach dem naechsten Ligaspiel.
 function makeVow(gs, player){
   player.vow = gs.matchday + 1;
+  setBenched(gs, player.id, false);
   setMorale(player, getMorale(player) + VOW_HOPE_MORALE);
 }
 

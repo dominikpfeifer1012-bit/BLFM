@@ -571,9 +571,9 @@ function assignPoolScorers(gameState, clubName, goalCount){
   const kader = getClubRoster(gameState.pool, clubName);
   if(kader.length === 0) return [];
 
-  const gewichtet = [];
+  const gewichtet = [], stern = getSpellScorer(gameState, clubName);
   kader.forEach(p => {
-    const gewicht = SCORER_WEIGHTS[p.pos] != null ? SCORER_WEIGHTS[p.pos] : 1;
+    const gewicht = (SCORER_WEIGHTS[p.pos] != null ? SCORER_WEIGHTS[p.pos] : 1) * (p.id === stern.id ? stern.factor : 1);
     for(let i = 0; i < gewicht; i++) gewichtet.push(p);
   });
   if(gewichtet.length === 0) return [];

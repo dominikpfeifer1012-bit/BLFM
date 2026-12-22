@@ -48,7 +48,8 @@ function rateOwnPlayers(squad, spiel, teamRatingValue){
   const ergebnis = ownGoals > oppGoals ? -0.4 : ownGoals < oppGoals ? 0.4 : 0;
   const grades = squad.filter(p => (spiel.minutes[p.id] || 0) >= APPEARANCE_MIN_MINUTES).map(p => {
     const minuten = spiel.minutes[p.id], von = spiel.on[p.id], bis = von + minuten;
-    let n = 3.5 + ergebnis + randInt(-6, 6) / 10;
+    // Die Note folgt dem, was er heute gezeigt hat (touch.js).
+    let n = 3.5 + ergebnis + randInt(-3, 3) / 10 + (spiel.shape[p.id] ? spiel.shape[p.id].grade : 0);
     n -= ((p.strength || 60) - (teamRatingValue || 60)) / 20;
     const tore = spiel.goals.filter(g => g.side === "own" && g.scorerId === p.id).length;
     n -= tore * 0.9;
@@ -70,6 +71,7 @@ function rateOwnPlayers(squad, spiel, teamRatingValue){
 // Saisonschnitt fortschreiben.
 function recordGrades(squad, bewertung){
   if(!bewertung) return;
+  noteGrades(squad, bewertung);
   bewertung.grades.forEach(g => {
     const p = squad.find(x => x.id === g.id);
     if(!p) return;

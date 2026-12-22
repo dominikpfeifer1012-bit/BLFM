@@ -161,12 +161,33 @@ function setLineupSlot(gameState, slotKey, playerId){
   Object.keys(gameState.lineup).forEach(key => {
     if(gameState.lineup[key] === playerId) delete gameState.lineup[key];
   });
-  if(playerId) gameState.lineup[slotKey] = playerId;
+  if(playerId){ gameState.lineup[slotKey] = playerId; setBenched(gameState, playerId, false); }
   else delete gameState.lineup[slotKey];
 }
 
 function clearLineup(gameState){
   gameState.lineup = {};
+}
+
+// Auf die Bank: Der Co-Trainer stellt ihn nicht mehr auf, bis du es sagst.
+function setBenched(gameState, playerId, auf){
+  const p = gameState.squad.find(x => x.id === playerId);
+  if(!p) return;
+  if(!auf){ delete p.benched; return; }
+  p.benched = true;
+  Object.keys(gameState.lineup || {}).filter(k => gameState.lineup[k] === playerId).forEach(k => delete gameState.lineup[k]);
+}
+
+function getBenched(gameState){ return gameState.squad.filter(p => p.benched); }
+
+// Von Anfang an: auf dem Platz, der ihm am besten liegt, fuer den Schwaechsten dort.
+function fieldPlayer(gameState, playerId){
+  const p = gameState.squad.find(x => x.id === playerId), wert = s => s.player ? getStrengthOnSlot(s.player, s.slotPos) : 0;
+  setBenched(gameState, playerId, false);
+  const info = getStartingXIInfo(gameState.squad, gameState.matchday + 1);
+  if(info.xi.includes(p)) return;
+  const platz = [...info.allSlots].sort((a, b) => getPlayerSlotPenalty(p, a.slotPos) - getPlayerSlotPenalty(p, b.slotPos) || wert(a) - wert(b))[0];
+  setLineupSlot(gameState, platz.slotKey, playerId);
 }
 
 // Verkaufte Spieler aus der Aufstellung entfernen.
@@ -200,6 +221,9 @@ function resetSeasonalPlayerState(squad){
     player.gradeSum = 0;
     player.gradeCount = 0;
     player.starts = 0;
+    player.lastGrades = [];
+    player.dry = 0;
+    delete player.benched;
     player.motmCount = 0;
     player.yellowCards = 0;
     player.suspendedUntilMatchday = 0;
@@ -324,7 +348,7 @@ function getStartingXIInfo(squad, currentMatchday1Based){
 
     const value = (player, slot) => getStrengthOnSlot(player, slot.slotPos)
       + (player.pos === slot.slotPos ? AUTO_LINEUP_NATURAL_BONUS : 0)
-      - (muede(player) ? ROTATION_MAX_GAP : 0);
+      - (muede(player) ? ROTATION_MAX_GAP : 0) - (player.benched ? BENCHED_GAP : 0);
     const zuordnung = solveBestAssignment(openSlots, available, value);
 
     openSlots.forEach((slot, i) => {

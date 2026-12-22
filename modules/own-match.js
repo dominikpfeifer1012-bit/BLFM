@@ -100,6 +100,13 @@ function getOwnMatchSpec(gameState, evt){
   return spiel;
 }
 
+// Wo der Videobeweis sitzt. null: Hier gilt noch, was der Schiedsrichter sieht.
+function getVideoRoom(gameState, spiel){
+  if(spiel.comp === "league" && !getDivisionConfig(gameState.division).video) return null;
+  if(spiel.comp === "cup" && gameState.cup.round < VIDEO_CUP_ROUND) return null;
+  return spiel.comp === "league" || spiel.comp === "cup" ? VIDEO_ROOMS[getOwnCountry(gameState)] || VIDEO_DEFAULT : VIDEO_DEFAULT;
+}
+
 // spiel: { comp, home, away, neutral, label, note, knockout } mit knockout =
 // { extraTime, firstLeg: { own, opp } } fuer Spiele, die einen Sieger brauchen.
 function createOwnMatch(gameState, spiel){
@@ -114,26 +121,30 @@ function createOwnMatch(gameState, spiel){
   // Dieselbe Rechnung wie in der Vorschau: Die angekuendigte Ausrichtung gilt.
   const oppTaktik = getAiTactic(oppStaerke, werte.rating, gameState.matchday, gegner, gameState.clubName);
 
-  const players = {}, fresh = {}, on = {};
+  const players = {}, fresh = {}, on = {}, shape = {};
   [...info.xi, ...bank].forEach(p => {
     players[p.id] = p;
     fresh[p.id] = 100;   // Ermuedung aus den letzten Wochen steckt schon in der Staerke
+    shape[p.id] = rollShape(gameState, p);   // was er heute ueber oder unter seiner Zahl spielt
   });
+  const lage = spiel.comp === "league" ? getOwnRunIn(gameState)[gegner] : null, tagesform = rollDayForm();
   info.xi.forEach(p => { on[p.id] = 0; });
 
   const m = Object.assign({}, spiel, {
     clubName: gameState.clubName, opponent: gegner, ownIsHome: spiel.home === gameState.clubName, europa,
+    video: getVideoRoom(gameState, spiel), tellAt: randInt(6, 14),
     minute: 0, inBreak: null, stop: null, done: false,
     ownGoals: 0, oppGoals: 0, etOwn: 0, etOpp: 0, extraTime: false, pens: null,
     formation: getActiveFormationName(), tactic: getIdea(gameState).tactic,
     slots: info.allSlots.map(s => ({ slotKey: s.slotKey, slotPos: s.slotPos, id: s.player ? s.player.id : null })),
     starters: info.xi.map(p => p.id), bench: bank.map(p => p.id),
-    players, fresh, base: {}, on, off: {}, hurt: [], booked: {},
+    players, fresh, shape, base: {}, on, off: {}, hurt: [], booked: {},
     subsUsed: 0, windowsUsed: 0, windowMinute: null, userSubs: false, autopilot: false,
     coachPlan: COACH_SUB_WINDOWS.map(([a, b]) => randInt(a, b)),
     strength: { own: werte.rating, opp: oppStaerke },
     opp: Object.assign(pickOpponentLineup(kader.length ? kader : buildGuestSquad(gameState, gegner)), {
       reds: 0, booked: {}, baseTactic: oppTaktik, tactic: oppTaktik, changes: 0, subs: 0, cameOn: [],
+      day: tagesform, extra: tagesform + (lage ? lage.d : 0), star: getSpellScorer(gameState, gegner),
       plan: [randInt(54, 66), randInt(67, 76), randInt(77, 87)]
     }),
     lam: null, answer: null, goals: [], incidents: [], cards: [], events: [], neu: [],
@@ -197,6 +208,20 @@ function getPitchRating(m, slots){
   return m.kickRating + getPitchWorthAverage(m, slots) - m.kickWorth + getFreshReference(m.minute);
 }
 
+// Tagesform und Formloecher der Leute auf dem Platz, im Schnitt. Steht in
+// keiner Anzeige, nur nachher in den Noten. teil: team oder day (touch.js).
+function getPitchShape(m, teil){
+  const ids = m.slots.filter(s => s.id).map(s => s.id);
+  return ids.reduce((s, id) => s + m.shape[id][teil], 0) / Math.max(1, ids.length) * TEAM_RATING_XI_WEIGHT;
+}
+
+// Was nur heute gilt, in Staerkepunkten je Verein.
+function getMatchPoints(gameState, m){
+  const elf = getSidePlayers(m, "own");
+  return { [m.opponent]: m.opp.extra,
+    [m.clubName]: (m.comp === "league" ? getOwnNerves(gameState, elf) : 0) - (isBogey(gameState, m.opponent) ? BOGEY_POINTS : 0) };
+}
+
 // Kontext fuer withPitch (squad.js).
 function getPitch(m){
   const slots = m.slots.filter(s => s.id).map(s => {
@@ -204,19 +229,20 @@ function getPitch(m){
     return { slotKey: s.slotKey, slotPos: s.slotPos, player, penalty, isEmergency: penalty > 0, isManual: false };
   });
   const tired = {};
-  slots.forEach(s => { tired[s.player.id] = getTiredness(m.fresh[s.player.id]); });
+  slots.forEach(s => { tired[s.player.id] = getTiredness(m.fresh[s.player.id]) - m.shape[s.player.id].own; });
   return {
     formation: m.formation, tactic: m.tactic, oppTactic: m.opp.tactic, tired,
     info: { slots, allSlots: slots, xi: slots.map(s => s.player), emergencyPenalties: new Map(), manualIds: new Set(), droppedManual: [] },
-    rating: getPitchRating(m)
+    rating: getPitchRating(m) + getPitchShape(m, "team")
   };
 }
 
 // Torerwartung beider Seiten (auf 90 Minuten) aus dem aktuellen Stand.
 function updateMatchLambdas(gameState, m){
+  const heute = getMatchPoints(gameState, m);
   const l = withPitch(getPitch(m), () => m.europa
-    ? uefaLambdas(gameState, m.home, m.away, m.neutral)
-    : getMatchLambdas(gameState, m.home, m.away, m.neutral));
+    ? uefaLambdas(gameState, m.home, m.away, m.neutral, heute)
+    : getMatchLambdas(gameState, m.home, m.away, m.neutral, heute));
   let own = m.ownIsHome ? l.home : l.away, opp = m.ownIsHome ? l.away : l.home;
 
   // Stellt der Gegner im Spiel um, oeffnet oder schliesst er es.
@@ -262,6 +288,7 @@ function stepOwnMatch(gameState, m){
   m.minute++;
   if(!m.lam || m.minute % 5 === 1) updateMatchLambdas(gameState, m);
   m.slots.forEach(s => { if(s.id) m.fresh[s.id] = Math.max(0, m.fresh[s.id] - getFreshDrain(m.players[s.id], s.slotPos)); });
+  if(m.minute === m.tellAt) tellDayForm(m);
   playAttacks(gameState, m, getMinuteWeight(m.minute));
   playFouls(gameState, m);
   playInjuries(gameState, m);
@@ -270,6 +297,13 @@ function stepOwnMatch(gameState, m){
   countPossession(gameState, m);
   closePeriod(gameState, m);
   return m.neu;
+}
+
+// Nach ein paar Minuten sieht man, wer heute einen guten oder schlechten Tag hat.
+function tellDayForm(m){
+  const wir = getPitchShape(m, "day");
+  if(Math.abs(m.opp.day) >= DAY_FORM_SHOW) emitMatchEvent(m, { type: "day", side: "opp", good: m.opp.day > 0 });
+  else if(Math.abs(wir) >= OWN_FORM_SHOW) emitMatchEvent(m, { type: "day", side: "own", good: wir > 0 });
 }
 
 // Ohne Halt bis zum Abpfiff. Der Co-Trainer uebernimmt Wechsel und Ausfaelle.
@@ -372,17 +406,22 @@ function playAttacks(gameState, m, gewicht){
     if(Math.random() < 1 - Math.exp(-(lam - paar) * gewicht)) scoreGoal(gameState, m, side);
     else if(Math.random() < (SHOTS_BASE + SHOTS_PER_GOAL * lam) * gewicht) missShot(m, side, lam);
     else if(Math.random() < lam * gewicht * SET_PIECE_PENALTY_SHARE * (1 / PENALTY_CONVERSION - 1)) missPenalty(gameState, m, side);
+    // Nur wenn in dieser Minute noch kein Tor gefallen ist (m.lam steht noch).
+    if(m.video && m.lam && Math.random() < lam * gewicht * VIDEO_OFF_SHARE) annulGoal(m, side);
   });
 }
 
-// Frische Beine gegen muede Abwehrspieler: Eingewechselte treffen haeufiger.
-function getJokerFactor(m, side, p){
-  return (side === "own" ? m.on[p.id] > 0 : m.opp.cameOn.includes(p)) ? JOKER_FACTOR : 1;
+// Frische Beine gegen muede Abwehrspieler: Eingewechselte treffen haeufiger,
+// eigene Spieler im Formloch seltener. Beim Gegner zaehlt der Mann, der hinter
+// einem Lauf oder einer Seuche steckt.
+function getScorerFactor(m, side, p){
+  if(side === "own") return (m.on[p.id] > 0 ? JOKER_FACTOR : 1) * getShapeScorerFactor(m.shape[p.id]);
+  return (m.opp.cameOn.includes(p) ? JOKER_FACTOR : 1) * (p.id && p.id === m.opp.star.id ? m.opp.star.factor : 1);
 }
 
 function scoreGoal(gameState, m, side){
   const feld = getSidePlayers(m, side).filter(p => p.pos !== "TW");
-  const tor = pickGoalScorerWithType(feld, side === "own" ? gameState.roles : null, p => getJokerFactor(m, side, p));
+  const tor = pickGoalScorerWithType(feld, side === "own" ? gameState.roles : null, p => getScorerFactor(m, side, p));
   const p = tor.player, st = m.stats[side];
   if(side === "own") m.ownGoals++; else m.oppGoals++;
   if(m.minute > MATCH_MINUTES){ if(side === "own") m.etOwn++; else m.etOpp++; }
@@ -391,7 +430,21 @@ function scoreGoal(gameState, m, side){
   m.goals.push({ minute: m.minute, side, scorerId: p ? p.id : null,
     scorer: p ? p.name + (tor.type ? ` (${tor.type})` : "") : null });
   emitMatchEvent(m, { type: "goal", side, player: p ? p.name : null, kind: tor.type });
+  if(m.video && Math.random() < VIDEO_OK_SHARE){
+    emitMatchEvent(m, { type: "video", side });
+    emitMatchEvent(m, { type: "videoOk", side });
+  }
   m.lam = null;   // neuer Spielstand
+}
+
+// Alle jubeln, das Tor steht schon auf der Anzeige. Dann meldet sich der
+// Videobeweis, und es zaehlt nicht. off: taucht in keiner Torliste auf.
+function annulGoal(m, side){
+  const p = pickScorer(getSidePlayers(m, side).filter(x => x.pos !== "TW"), x => getScorerFactor(m, side, x));
+  const tor = emitMatchEvent(m, { type: "goal", side, player: p ? p.name : null, kind: null, off: true });
+  if((side === "own") === m.ownIsHome) tor.homeScore++; else tor.awayScore++;
+  emitMatchEvent(m, { type: "video", side });
+  emitMatchEvent(m, { type: "videoOff", side });
 }
 
 function missShot(m, side, lam){
@@ -730,13 +783,13 @@ function getMatchResult(m){
   const schuetzen = side => m.goals.filter(g => g.side === side).map(g => g.scorerId).filter(Boolean);
   const heim = (own, opp) => m.ownIsHome ? own : opp, gast = (own, opp) => m.ownIsHome ? opp : own;
   return {
-    comp: m.comp, home: m.home, away: m.away, label: m.label, note: m.note,
-    homeGoals: heim(m.ownGoals, m.oppGoals), awayGoals: gast(m.ownGoals, m.oppGoals),
+    comp: m.comp, home: m.home, away: m.away, label: m.label, note: m.note, video: m.video,
+    strength: m.strength, homeGoals: heim(m.ownGoals, m.oppGoals), awayGoals: gast(m.ownGoals, m.oppGoals),
     extraTime: m.extraTime, etHome: heim(m.etOwn, m.etOpp), etAway: gast(m.etOwn, m.etOpp), pens: m.pens,
     ownWins: m.pens ? heim(m.pens.home, m.pens.away) > heim(m.pens.away, m.pens.home) : getMatchLead(m) > 0,
     goals: m.goals, incidents: m.incidents, cards: m.cards,
     ownScorerIds: schuetzen("own"), oppScorerIds: schuetzen("opp"),
-    starters: m.starters, minutes: getMatchMinutes(m), on: Object.assign({}, m.on), off: Object.assign({}, m.off),
+    starters: m.starters, shape: m.shape, minutes: getMatchMinutes(m), on: Object.assign({}, m.on), off: Object.assign({}, m.off),
     subs: m.subsUsed, events: m.events,
     stats: { own: m.stats.own, opp: m.stats.opp, possession: getMatchPossession(m) }
   };

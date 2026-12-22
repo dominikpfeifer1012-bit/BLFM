@@ -107,17 +107,18 @@ function renderNextMatch(gameState){
   const staerke = teamRating(gameState.squad, gameState.matchday + 1);
   const andere = Math.round(evt.type === "europe" || evt.type === "supercup" ? uefaClubStrength(gameState, gegner) : getTeamStrength(gameState, gegner));
   const derby = liga ? getDerby(spiel.home, spiel.away) : null;
-  const marken = [derby ? `<span class="matchupTag underdog">${derby.name}</span>` : "", spiel.note ? `<span class="matchupTag neutral">${spiel.note}</span>` : ""].join("");
+  const marken = [derby ? `<span class="matchupTag underdog">${derby.name}</span>` : "", spiel.note ? `<span class="matchupTag neutral">${spiel.note}</span>` : "",
+    renderBogeyTag(gameState, gegner), renderSpellTag(gameState, gegner), liga ? renderRunInTag(gameState, gegner) : ""].join("");
   el.innerHTML = `
     <p class="eyebrow">${liga ? "" : evt.label + " · "}${spiel.neutral ? "Neutraler Platz" : heim ? "Heimspiel" : "Auswärts"}</p>
     <h2 class="nextOpponent">${gegner}</h2>
-    ${marken ? `<p style="margin:0 0 10px;">${marken}</p>` : ""}
+    ${marken ? `<p class="matchupTags">${marken}</p>` : ""}
     <table class="duel">
       <tr><th></th><th>Wir</th><th>Die</th></tr>
       <tr><td>Stärke</td><td class="num">${staerke}</td><td class="num">${andere}</td></tr>
       ${liga ? renderDuelRows(gameState, gegner) : ""}
     </table>
-    ${liga ? renderCoachHint(getNextOpponentInfo(gameState)) : ""}
+    ${liga ? renderCoachHint(getNextOpponentInfo(gameState)) + renderNervesHint(gameState) : ""}
     ${liga ? renderVowHint(gameState) : ""}
     ${renderLineupWarning(gameState, getStartingXIInfo(gameState.squad, gameState.matchday + 1), true)}`;
 }

@@ -39,7 +39,7 @@ function simulateForeignCup(gameState, country){
     if(teams.length % 2 === 1) weiter.push(teams.pop());
     for(let i = 0; i < teams.length; i += 2){
       const h = teams[i], a = teams[i + 1];
-      const r = simulateGenericMatch(staerke(h), staerke(a), teams.length === 2);
+      const r = simulateGenericMatch(staerke(h) + rollDayForm(), staerke(a) + rollDayForm(), teams.length === 2);
       if(r.goalsA === r.goalsB){
         const e = penaltyShootout(staerke(h), staerke(a));
         weiter.push(e.home > e.away ? h : a);

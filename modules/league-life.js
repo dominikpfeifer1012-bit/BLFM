@@ -38,14 +38,15 @@ function getCoachName(gameState, clubName){
   return c ? c.name : null;
 }
 
-// Krisenclubs trennen sich von ihrem Trainer — an den Bewertungsterminen.
+// Krisenclubs trennen sich von ihrem Trainer, an den Bewertungsterminen: die
+// Letzten und wer weit unter seiner Staerke steht.
 function checkCoachChanges(gameState){
   if(!getBoardCheckpoints(gameState).includes(gameState.matchday)) return;
   ensureCoaches(gameState);
   const tabellen = [gameState.teams, ...Object.values(gameState.shadowLeagues || {}).map(s => s.teams || [])];
   tabellen.forEach(teams => {
-    const sortiert = getSortedStandings(teams || []);
-    sortiert.slice(-3).forEach(t => {
+    const sortiert = getSortedStandings(teams || []), erwartet = [...sortiert].sort((a, b) => b.strength - a.strength);
+    sortiert.filter((t, i) => i >= sortiert.length - 3 || i - erwartet.indexOf(t) >= COACH_FLOP_GAP).forEach(t => {
       if(t.name === gameState.clubName || Math.random() > COACH_FIRE_CHANCE) return;
       const alt = gameState.coaches[t.name];
       const nr = getClubDivision(gameState, t.name);
@@ -53,6 +54,7 @@ function checkCoachChanges(gameState){
       const ehemalig = pickFormerPlayerAsCoach(gameState, t.name);
       const neu = ehemalig || Object.assign(generateCoachName(getCountryConfig(land).nat), { since: gameState.season });
       gameState.coaches[t.name] = neu;
+      cureSpell(gameState, t.name);
       const offen = Math.random() < JOB_INTERIM_CHANCE && openVacancy(gameState, t.name);
       if(ehemalig){
         tick(gameState, `${t.name} hat einen neuen Trainer: ${neu.name}, früher Spieler unter ${gameState.manager || "dir"} bei ${ehemalig.formerClub}.`, 60);

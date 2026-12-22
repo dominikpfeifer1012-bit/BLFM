@@ -384,12 +384,14 @@ function setupOwnUefaCampaign(gameState){
 
 function uefaSides(gameState, name){
   if(name === gameState.clubName) return getTeamSides(gameState, name, true);
-  const s = uefaClubStrength(gameState, name);
+  const s = uefaClubStrength(gameState, name) + getSpellPoints(gameState, name);
   return { attack: s, defence: s };
 }
 
-function uefaLambdas(gameState, home, away, neutral){
-  let h = uefaSides(gameState, home), a = uefaSides(gameState, away);
+// heute: wie in getMatchLambdas; ohne Angabe wuerfeln beide ihre Tagesform.
+function uefaLambdas(gameState, home, away, neutral, heute){
+  const punkte = heute || { [home]: rollDayForm(), [away]: rollDayForm() };
+  let h = addPoints(uefaSides(gameState, home), punkte[home]), a = addPoints(uefaSides(gameState, away), punkte[away]);
   if(home === gameState.clubName) h = applyIdea(gameState, h, a);
   else if(away === gameState.clubName) a = applyIdea(gameState, a, h);
   const basis = getBaseLambdas(h, a, neutral);
