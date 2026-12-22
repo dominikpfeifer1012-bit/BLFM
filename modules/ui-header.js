@@ -111,18 +111,22 @@ function renderNextMatch(gameState){
   if(evt.type === "cup" || evt.type === "europe" || evt.type === "supercup"){
     const isCup = evt.type === "cup";
     if(dayEl) dayEl.textContent = `vor Spieltag ${evt.beforeMatchday}`;
-    const f = evt.type === "europe" ? getOwnUefaNextFixture(gameState) : null;
-    const sc = evt.type === "supercup" ? getPendingOwnSupercup(gameState) : null;
-    const teamsLeft = isCup && gameState.cup
-      ? `${gameState.cup.teamsRemaining.length} Mannschaften sind noch dabei.`
-      : f ? `Gegner: <b>${f.opponent}</b>${f.isHome == null ? " · neutraler Platz" : f.isHome ? " · Heimspiel" : " · Auswärtsspiel"}`
-      : sc ? `${sc.a} gegen ${sc.b} · neutraler Platz` : "Der Gegner wird bei Anpfiff ausgelost.";
+    const spiel = getOwnMatchSpec(gameState, evt);
+    let gegner = "", staerke = "";
+    if(spiel){
+      const daheim = spiel.home === gameState.clubName, name = daheim ? spiel.away : spiel.home;
+      const liga = isCup ? getClubDivision(gameState, name) : null;
+      gegner = `<p class="muted" style="margin:0 0 10px;">Gegner: <b>${name}</b>${liga ? ` (${getDivisionTag(liga)})` : ""}
+        · ${spiel.neutral ? "neutraler Platz" : daheim ? "Heimspiel" : "Auswärtsspiel"}${spiel.note ? ` · ${spiel.note}` : ""}</p>`;
+      staerke = statBox("Gegner", Math.round(isCup ? getTeamStrength(gameState, name) : uefaClubStrength(gameState, name)));
+    }
     el.innerHTML = `
       <p class="eyebrow">${isCup ? getCupName(gameState) : evt.type === "supercup" ? "Supercup" : UEFA_COMPS[evt.comp].name}</p>
       <h2 style="margin:2px 0 6px;">${evt.label}</h2>
-      <p class="muted" style="margin:0 0 10px;">${teamsLeft}</p>
+      ${gegner}
       <div class="statGrid">
         ${statBox("Eigene Stärke", teamRating(gameState.squad, gameState.matchday + 1), null, true)}
+        ${staerke}
       </div>
       ${warnung}`;
     return;

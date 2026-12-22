@@ -89,7 +89,10 @@ console.log("--- Beschädigter Spielstand ---");
     // Fehlen duerfen nur Spieler mit Karriereende (aus dem Spiel genommen).
     const fehlen=vorher.filter(v=>!nachher.some(n=>n.id===v.id));
     const imBestand=fehlen.filter(f=>kaputt.pool.players.some(p=>p.id===f.id));
-    return !falsch.length && !fremd.length && !imBestand.length && zurueck.length>=vorher.length-4
+    // In den vier Anlaeufen wurden sie bis zu vier Jahre aelter; nur wer dann aufhoeren konnte, darf fehlen.
+    const zuJung=fehlen.filter(f=>w.getRetirementChance(f.age+4,70)<=0);
+    if(zuJung.length) return `${zuJung.length} fehlen, obwohl zu jung fürs Karriereende`;
+    return !falsch.length && !fremd.length && !imBestand.length && zurueck.length>=vorher.length*0.6
       ? true : `${zurueck.length}/${vorher.length} zurück, ${falsch.length} falsch, ${fremd.length} fremd, ${imBestand.length} noch im Bestand`;
   });
   check("Jugend wieder so alt wie vorher", () => {

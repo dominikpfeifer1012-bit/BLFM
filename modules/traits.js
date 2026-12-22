@@ -123,7 +123,8 @@ function getOwnRole(gameState, rolle){
 }
 
 // Tor-Art und Schuetze: ein Teil der Tore faellt per Elfmeter oder Freistoss.
-function pickGoalScorerWithType(spieler, rollen){
+// faktor(p): zusaetzliches Gewicht im laufenden Spiel, z.B. fuer Eingewechselte.
+function pickGoalScorerWithType(spieler, rollen, faktor){
   const r = Math.random();
   if(r < SET_PIECE_PENALTY_SHARE){
     const p = getSetPieceTaker(spieler, "penalty", rollen && rollen.penalty);
@@ -132,7 +133,7 @@ function pickGoalScorerWithType(spieler, rollen){
     const p = getSetPieceTaker(spieler, "freekick", rollen && rollen.freekick);
     if(p) return { player: p, type: "Freistoß" };
   }
-  return { player: pickScorer(spieler), type: null };
+  return { player: pickScorer(spieler, faktor), type: null };
 }
 
 // Qualitaet der eigenen Schuetzen als kleiner Angriffsbonus, gemessen an der

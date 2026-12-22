@@ -32,13 +32,14 @@ Speicher. `tests/test_build.js` prueft, dass alle drei zusammenpassen.
 ```
 index.html                      Oberflaeche und Einstiegspunkt
 manifest.json                   Angaben fuer den Startbildschirm
-modules/                        40 Module, klassische Skripte ohne Bundler
+modules/                        51 Module, klassische Skripte ohne Bundler
   config.js                     Alle Konstanten, Laender und Ligadefinitionen
   clubs-intl.js                 Vereine in England, Spanien, Italien, Frankreich
   players.js  squad.js          Spieler, Attribute, Kader, Aufstellung
   development.js  morale.js     Entwicklung und Zufriedenheit
   pool.js  transfermarkt.js     Weltbestand und Transfers
-  match.js  match-events.js     Torformel, Spielverlauf, Noten, Elfmeter
+  match.js  match-events.js     Torformel, Spieltag, Form, Noten, Elfmeter
+  own-match.js  ui-live.js      Eigenes Spiel Minute fuer Minute, Live-Fenster mit Eingriff
   league.js  cup.js             Ligen, Auf- und Abstieg je Land, Pokale
   uefa.js  ui-uefa.js           CL, EL, Conference League, Wertung, Supercups
   board.js                      Vorstand und Trainer-Ruf
@@ -49,7 +50,7 @@ modules/                        40 Module, klassische Skripte ohne Bundler
   ui-*.js                       Oberflaeche, nach Bereichen getrennt
   game-*.js                     Spielablauf, Zustand, Eingaben
   fonts.css                     Schriften lokal eingebettet
-tests/                          21 Testsuiten fuer Node
+tests/                          22 Testsuiten fuer Node
 ```
 
 Die Module werden als klassische Skripte geladen, nicht als ES-Module. Das ist
@@ -80,7 +81,8 @@ Rotationshilfe, eine Ligen-Ansicht
 mit allen Tabellen und Vereinskadern, Weltbestand mit rund 3800 Spielern, vier Spielerattribute, Vertraege,
 Gehaelter, Vorstand mit Saisonziel und Entlassung, Jugendkader mit eigener
 Mannschaft, Moral, Trainingsschwerpunkte, taktische Konter, Pressekonferenzen,
-Investitionen in Stadion und Infrastruktur, Live-Simulation, Statistiken ueber
+Investitionen in Stadion und Infrastruktur, Live-Spiele mit Wechseln und
+Umstellungen, Spielstatistik, Statistiken ueber
 mehrere Saisons.
 
 ## Eigene Kaderdatei (echte Spieler und Trainer)

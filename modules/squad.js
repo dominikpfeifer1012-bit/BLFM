@@ -40,8 +40,19 @@ function withFormation(name, fn){
   try { return fn(); } finally { formationOverride = vorher; }
 }
 
+// Laufendes eigenes Spiel: Solange gesetzt, rechnen Aufstellung, Formation und
+// Teamwerte mit der Elf, die gerade auf dem Platz steht (siehe getPitch in
+// own-match.js): { formation, tactic, oppTactic, info, rating, tired }.
+let activePitch = null;
+function withPitch(pitch, fn){
+  const vorher = activePitch;
+  activePitch = pitch;
+  try { return fn(); } finally { activePitch = vorher; }
+}
+
 function getActiveFormationName(){
   if(formationOverride) return formationOverride;
+  if(activePitch) return activePitch.formation;
   if(!gameState) return DEFAULT_FORMATION;
   return FORMATIONS[gameState.formation] ? gameState.formation : DEFAULT_FORMATION;
 }
@@ -250,6 +261,7 @@ function solveBestAssignment(rows, cols, value){
 }
 
 function getStartingXIInfo(squad, currentMatchday1Based){
+  if(activePitch) return activePitch.info;
   currentMatchday1Based = currentMatchday1Based || 1;
   const lineup = getActiveLineup();
   const usedIds = new Set();
@@ -428,7 +440,9 @@ function canSellFromSquad(squad){
 // die Attribute geben dem Ergebnis nur zusaetzliche Struktur.
 function getTeamAttackDefence(squad, currentMatchday1Based){
   const info = getStartingXIInfo(squad, currentMatchday1Based);
-  const rating = getTeamRatingBreakdown(squad, currentMatchday1Based).rating;
+  const rating = activePitch ? activePitch.rating : getTeamRatingBreakdown(squad, currentMatchday1Based).rating;
+  // Muede Stuermer kosten Angriff, muede Verteidiger Abwehr.
+  const muede = p => activePitch ? activePitch.tired[p.id] || 0 : 0;
 
   if(info.slots.length === 0 || !info.slots[0].player.attributes){
     return { attack: rating, defence: rating, rating: rating };
@@ -446,8 +460,8 @@ function getTeamAttackDefence(squad, currentMatchday1Based){
     const offValue = 0.45 * a.sho + 0.35 * a.pas + 0.20 * a.pac;
     const defValue = 0.60 * a.def + 0.20 * a.pas + 0.20 * a.pac;
 
-    attack += offValue * attWeight;
-    defence += defValue * defWeight;
+    attack += (offValue - muede(p)) * attWeight;
+    defence += (defValue - muede(p)) * defWeight;
   });
 
   const attWeights = info.slots.reduce((s, sl) => s + (0.25 + ((POSITION_LAYOUT[sl.slotPos] || { line: 3 }).line / 5) * 0.75), 0);

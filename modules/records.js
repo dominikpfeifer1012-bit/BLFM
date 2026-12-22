@@ -25,6 +25,21 @@ function ensureRecords(gameState){
   return gameState.records;
 }
 
+// "Max Muster (Elfmeter)" und "Max Muster" sind derselbe Spieler.
+function stripGoalKind(name){
+  return name.replace(/ \((Elfmeter|Freistoß)\)$/, "");
+}
+
+// Aeltere Spielstaende fuehrten Elfmeter- und Freistosstore als eigenen Eintrag.
+function mergeCareerGoals(gameState){
+  const r = ensureRecords(gameState);
+  Object.keys(r.careerGoals).filter(n => stripGoalKind(n) !== n).forEach(n => {
+    const wer = stripGoalKind(n);
+    r.careerGoals[wer] = (r.careerGoals[wer] || 0) + r.careerGoals[n];
+    delete r.careerGoals[n];
+  });
+}
+
 // Nach jedem eigenen Ligaspiel
 function updateMatchRecords(gameState, evt){
   const r = ensureRecords(gameState);
@@ -60,7 +75,8 @@ function updateMatchRecords(gameState, evt){
 
   // Torjaeger ueber die gesamte Laufbahn
   (evt.scorers || []).forEach(name => {
-    r.careerGoals[name] = (r.careerGoals[name] || 0) + 1;
+    const wer = stripGoalKind(name);
+    r.careerGoals[wer] = (r.careerGoals[wer] || 0) + 1;
   });
   const bester = Object.entries(r.careerGoals).sort((a, b) => b[1] - a[1])[0];
   if(bester) r.mostGoalsCareer = { name: bester[0], goals: bester[1] };

@@ -13,7 +13,7 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector("meta[na
 // Versionskennung: steht auch an jedem Modul (?v=) und in config.js (GAME_BUILD).
 // Bei jeder Aenderung an den Modulen erhoehen, sonst mischt der Browser alte
 // und neue Dateien aus seinem Speicher (siehe tests/test_build.js).
-window.BLFM_BUILD = "20";
+window.BLFM_BUILD = "21";
 // Anzeigegroesse je Geraet (wie der Browser-Zoom), vor dem ersten Zeichnen.
 // Standard 80 %: kompakter, mehr auf einen Blick.
 (function(){
@@ -35,7 +35,7 @@ window.BLFM_BUILD = "20";
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230B1620'/%3E%3Ctext y='.85em' x='8' font-size='78'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <!-- Schriften liegen lokal in modules/fonts.css — kein Internet noetig. -->
-<link rel="stylesheet" href="modules/fonts.css?v=20">
+<link rel="stylesheet" href="modules/fonts.css?v=21">
 <style>
 :root{
   --bg:#0B1620; --bg-deep:#071019;
@@ -88,7 +88,7 @@ tr.extraRow td{ background:rgba(33,158,188,.07); }
 .eyebrow{ font-family:var(--display); text-transform:uppercase; letter-spacing:.12em; font-size:var(--fs-xs); color:var(--ink-faint); }
 .muted{ color:var(--ink-dim); font-size:var(--fs-m); }
 
-button{ font-family:var(--display); text-transform:uppercase; letter-spacing:.06em; font-weight:600; font-size:14px;
+button{ touch-action:manipulation; font-family:var(--display); text-transform:uppercase; letter-spacing:.06em; font-weight:600; font-size:14px;
   background:var(--gold); color:#10202C; border:none; padding:9px 16px; border-radius:var(--r-sm); cursor:pointer; transition:background .15s, transform .1s; }
 button:hover{ background:#FFC833; }
 button:active{ transform:translateY(1px); }
@@ -255,9 +255,6 @@ tr.dim:hover td{ opacity:1; }
   background:transparent; font-family:var(--body); font-weight:700; color:var(--ink-faint); font-size:18px; line-height:1; }
 .modalClose:hover{ background:transparent; color:var(--loss); }
 .modalClose ~ div .profHead{ padding-right:30px; }
-.matchResultBox{ text-align:center; }
-.matchResultTitle{ font-family:var(--display); text-transform:uppercase; letter-spacing:.1em; font-size:16px; padding:6px 16px; border-radius:var(--r-sm); display:inline-block; }
-.matchResultScore{ font-family:var(--mono); font-size:34px; font-weight:600; margin:14px 0 6px; }
 
 .lineupList{ max-height:46vh; overflow-y:auto; margin-top:10px; }
 .lineupOption{ display:flex; justify-content:space-between; align-items:center; gap:10px;
@@ -280,24 +277,105 @@ tr.dim:hover td{ opacity:1; }
 .profTag.gold{ border-color:var(--gold-deep); color:var(--gold); }
 .profTag.warn{ border-color:#FCA311; color:#FCA311; }
 
-.liveBox{ max-width:520px; }
-.liveHead{ text-align:center; margin-bottom:14px; }
-.liveTeams{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0 6px; }
-.liveTeam{ flex:1; font-family:var(--display); text-transform:uppercase; letter-spacing:.04em;
-  font-size:15px; color:var(--ink-dim); line-height:1.15; }
+/* ---- Spielfenster: Kopf, Inhalt, Fusszeile ----
+   playing = Ticker laeuft, deciding = Eingriff, report = nach dem Abpfiff */
+.modalBox.liveBox{ max-width:560px; max-height:100%; display:flex; flex-direction:column; overflow:hidden; padding:16px 18px; }
+.liveBox.playing,.liveBox.deciding{ height:min(100%, 800px); }
+.liveHead{ text-align:center; }
+.liveHead .eyebrow{ margin:0; }
+.liveTeams{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:6px 0 4px; }
+.liveTeam{ flex:1 1 0; min-width:0; font-family:var(--display); text-transform:uppercase; letter-spacing:.04em;
+  font-size:15px; color:var(--ink-dim); line-height:1.15; text-align:left; }
 .liveTeam.own{ color:var(--gold); }
 .liveTeam:last-child{ text-align:right; }
-#liveScore{ font-family:var(--mono); font-size:36px; font-weight:600; white-space:nowrap;
+.liveMid{ flex:0 0 auto; display:flex; flex-direction:column; align-items:center; line-height:1.15; }
+#liveScore{ font-family:var(--mono); font-size:34px; font-weight:600; white-space:nowrap;
   transition:transform .2s ease; }
 #liveClock{ font-family:var(--mono); font-size:14px; color:var(--ink-faint); }
-.liveBar{ background:var(--bg-deep); border-radius:99px; height:5px; overflow:hidden; margin:10px 0 14px; }
+#liveGoals{ display:flex; justify-content:space-between; gap:16px; font-size:var(--fs-s); color:var(--ink-dim); text-align:left; }
+#liveGoals > div{ flex:1 1 0; display:flex; flex-wrap:wrap; gap:0 10px; }
+#liveGoals > div:last-child{ justify-content:flex-end; text-align:right; }
+.liveBar{ flex:0 0 auto; background:var(--bg-deep); border-radius:99px; height:5px; overflow:hidden; margin:8px 0 10px; }
 .liveBar > i{ display:block; height:100%; background:var(--gold); border-radius:99px; transition:width .12s linear; }
-#liveFeed{ min-height:130px; max-height:38vh; overflow-y:auto; }
-.liveEvent{ display:flex; align-items:baseline; gap:9px; padding:7px 9px; border-radius:var(--r-sm);
-  font-size:var(--fs-m); margin-bottom:5px; background:var(--bg-deep); animation:liveIn .22s ease; }
-.liveEvent.own{ background:rgba(255,183,3,.12); }
-.liveEvent.big{ border-left:3px solid var(--loss); }
-.liveExtras{ margin-top:10px; padding-top:8px; border-top:1px solid var(--line); }
+.liveBody{ flex:1 1 auto; min-height:0; }
+.playing .liveBody{ display:flex; flex-direction:column; gap:10px; }
+.report .liveBody,.deciding .liveBody{ overflow-y:auto; }
+.deciding .liveSide,.deciding #liveFeed,.playing #livePanel,.report #livePanel{ display:none; }
+.playing #liveFeed{ flex:1 1 0; min-height:0; overflow-y:auto; }
+.report #liveFeed{ margin-top:12px; }
+.liveHeading{ margin:14px 0 6px; }
+.liveEvent{ display:flex; align-items:baseline; gap:9px; padding:6px 9px; border-radius:var(--r-sm); border-left:3px solid transparent;
+  font-size:var(--fs-m); margin-bottom:4px; background:var(--bg-deep); animation:liveIn .22s ease; }
+.liveEvent.own{ border-left-color:var(--gold); }
+.liveEvent.opp{ border-left-color:var(--ink-faint); }
+.liveEvent.neutral{ background:transparent; color:var(--ink-dim); }
+.liveEvent.goal.own{ background:rgba(255,183,3,.16); }
+.liveEvent.goal.opp{ background:rgba(230,57,70,.16); }
+.liveEvent.big{ border-left-color:var(--loss); }
+.liveClub{ color:var(--ink-faint); }
+.statRow{ display:grid; grid-template-columns:62px 1fr 62px; align-items:baseline; font-size:var(--fs-s); color:var(--ink-dim); text-align:center; padding:2px 0; }
+.statRow b{ color:var(--ink); text-align:left; }
+.statRow b:nth-of-type(2){ text-align:right; }
+.statBar{ grid-column:1 / -1; display:flex; gap:2px; height:3px; }
+.statBar > i{ display:block; height:100%; border-radius:99px; background:var(--ink-faint); transition:width .3s; }
+.statBar > i.own{ background:var(--gold); }
+#liveFooter{ flex:0 0 auto; margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#liveFooter button:first-child{ flex:1 1 auto; }
+.report #liveFooter{ justify-content:space-between; }
+.liveSummary{ flex:1 1 140px; }
+
+/* Eingriff */
+.planHead{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
+.planTactics,.planRow{ display:flex; gap:6px; margin-bottom:8px; }
+.planTactics button{ flex:1 1 0; padding:7px 6px; }
+.planRow{ align-items:center; justify-content:space-between; gap:12px; }
+.planRow select{ flex:0 1 170px; }
+.planAuto{ display:flex; align-items:center; gap:6px; font-size:var(--fs-s); color:var(--ink-dim); min-height:var(--tap); }
+.pitch.plan{ margin-top:0; padding:5px 6px; }
+.pitch.plan .pitchRow{ margin:4px 0; gap:5px; }
+.planSlot,.benchCard{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 5px; align-items:baseline; min-width:0;
+  padding:4px 7px 5px; text-align:left; text-transform:none; letter-spacing:0; font-family:var(--body); font-weight:400;
+  font-size:var(--fs-s); line-height:1.3; color:var(--ink); background:rgba(7,16,25,.86); border:1px solid rgba(255,255,255,.12); }
+.planSlot{ flex:0 1 122px; }
+.planSlot:hover,.benchCard:hover{ background:var(--panel-2); }
+.planPos{ font-size:var(--fs-xs); color:var(--ink-faint); white-space:nowrap; }
+.planSlot .planPos{ grid-column:1 / -1; }
+.planName{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.planVal{ color:var(--gold); }
+.planSlot.empty{ background:transparent; border-style:dashed; border-color:var(--ink-faint); color:var(--ink-faint); }
+.fresh{ grid-column:1 / -1; display:block; height:4px; margin-top:2px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
+.fresh > i{ display:block; height:100%; background:var(--win); }
+.fresh.mid > i{ background:var(--draw); }
+.fresh.low > i{ background:var(--loss); }
+.planSlot.in,.benchCard.out{ border-color:var(--win); }
+.planSlot.hurt{ border-color:var(--loss); }
+.planSlot.picked,.benchCard.picked{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
+.benchCard{ background:var(--bg-deep); border-color:var(--line); }
+.benchCard .planPos{ grid-area:1 / 1; }
+.benchCard .planDiff{ grid-area:1 / 2; text-align:right; }
+.benchCard .planName{ grid-area:2 / 1; }
+.benchCard .planVal{ grid-area:2 / 2; }
+.benchCard.out{ opacity:.6; border-style:dashed; }
+.planDiff{ font-size:var(--fs-xs); color:var(--ink-faint); }
+.planDiff.up{ color:var(--win); }
+.planDiff.down{ color:var(--loss); }
+.planInfo{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin:8px 0 6px; font-size:var(--fs-s); color:var(--ink-dim); }
+.planInfo b{ color:var(--ink); }
+.benchGrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.planStats{ margin-top:12px; }
+@media (min-width:900px){
+  .modalBox.liveBox{ max-width:940px; }
+  .playing .liveBody,.report .liveBody{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:20px; align-items:start; }
+  .playing .liveBody{ grid-template-rows:minmax(0,1fr); align-items:stretch; }
+  .liveSide{ order:2; }
+  .playing #liveFeed{ height:100%; }
+  .report #liveFeed{ margin-top:0; }
+  .report #liveFeed .liveHeading{ margin-top:0; }
+  .planCols{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:16px; align-items:start; }
+  .planInfo{ margin-top:0; }
+  .benchGrid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .planSlot{ flex-basis:140px; }
+}
 .liveMotm{ margin:4px 0 8px; font-size:14px; }
 .gradeList{ display:flex; flex-wrap:wrap; gap:5px; }
 .gradeChip{ font-size:var(--fs-s); padding:3px 7px; border-radius:var(--r-sm); background:var(--bg-deep); white-space:nowrap; }
@@ -327,10 +405,9 @@ tr.dim:hover td{ opacity:1; }
   background:var(--bg-deep); border-radius:var(--r-sm); }
 .confRow span:first-child{ text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .confRow span:last-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.liveMinute{ flex:0 0 30px; color:var(--ink-faint); font-size:var(--fs-s); }
+.liveMinute{ flex:0 0 32px; color:var(--ink-faint); font-size:var(--fs-s); }
 .liveIcon{ flex:0 0 20px; }
 @keyframes liveIn{ from{opacity:0; transform:translateX(-6px);} to{opacity:1; transform:none;} }
-#liveFooter{ margin-top:14px; }
 
 .toastContainer{ position:fixed; top:16px; right:16px; z-index:1200; pointer-events:none; display:flex; flex-direction:column; gap:8px; max-width:340px; }
 .toast{ background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--info);
@@ -356,9 +433,6 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 .choiceBtn{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; text-transform:none; letter-spacing:0; padding:10px 12px; }
 .choiceTitle{ font-family:var(--display); text-transform:uppercase; letter-spacing:.05em; font-size:14px; color:var(--ink); }
 .choiceSub{ font-family:var(--body); font-size:var(--fs-s); font-weight:400; color:var(--ink-dim); }
-.halftimeBox{ width:100%; }
-.halftimeButtons{ display:flex; gap:6px; flex-wrap:wrap; }
-.halftimeButtons button{ flex:1 1 110px; }
 .newsRow{ display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--line); }
 .newsRow:first-child{ border-top:none; }
 .newsIcon{ flex:none; }
@@ -419,6 +493,8 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   .honourItem{ font-size:var(--fs-s); padding:5px 7px; }
   .honourGrid{ grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
   .liveEvent{ font-size:var(--fs-s); padding:5px 7px; }
+  .modalBox.liveBox{ padding:12px 14px; }
+  .liveBox.playing,.liveBox.deciding{ height:100%; }
   #liveScore{ font-size:28px; }
   .liveTeam{ font-size:var(--fs-m); }
   .profName h3{ font-size:18px; }
@@ -825,27 +901,23 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<div id="matchResultOverlay" class="modalOverlay">
-  <div class="modalBox">
-    <button type="button" class="modalClose" onclick="closeMatchResultModal()" aria-label="Schließen">✕</button>
-    <div id="matchResultContent" class="matchResultBox"></div>
-    <div style="text-align:center; margin-top:14px;"><button onclick="closeMatchResultModal()">Weiter</button></div>
-  </div>
-</div>
-
 <div id="liveOverlay" class="modalOverlay">
-  <div class="modalBox liveBox">
+  <div class="modalBox liveBox" id="liveBox">
     <div class="liveHead">
       <p class="eyebrow" id="liveCompetition"></p>
       <div class="liveTeams">
         <span class="liveTeam" id="liveHome"></span>
-        <span id="liveScore" class="num">0 : 0</span>
+        <span class="liveMid"><span id="liveScore" class="num">0 : 0</span><span id="liveClock">0'</span></span>
         <span class="liveTeam" id="liveAway"></span>
       </div>
-      <span id="liveClock">0'</span>
+      <div id="liveGoals"></div>
     </div>
     <div class="liveBar"><i id="liveProgress" style="width:0%;"></i></div>
-    <div id="liveFeed"></div>
+    <div class="liveBody" id="liveBody">
+      <div class="liveSide"><div id="liveStats"></div><div id="liveExtras"></div></div>
+      <div id="liveFeed"></div>
+      <div id="livePanel"></div>
+    </div>
     <div id="liveFooter"></div>
   </div>
 </div>
@@ -911,56 +983,57 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<script src="modules/clubs-intl.js?v=20"></script>
-<script src="modules/config.js?v=20"></script>
-<script src="modules/names.js?v=20"></script>
-<script src="modules/players.js?v=20"></script>
-<script src="modules/squad.js?v=20"></script>
-<script src="modules/morale.js?v=20"></script>
-<script src="modules/development.js?v=20"></script>
-<script src="modules/budget.js?v=20"></script>
-<script src="modules/transfermarkt.js?v=20"></script>
-<script src="modules/pool.js?v=20"></script>
-<script src="modules/offers.js?v=20"></script>
-<script src="modules/youth.js?v=20"></script>
-<script src="modules/match.js?v=20"></script>
-<script src="modules/match-events.js?v=20"></script>
-<script src="modules/league.js?v=20"></script>
-<script src="modules/board.js?v=20"></script>
-<script src="modules/facilities.js?v=20"></script>
-<script src="modules/finance.js?v=20"></script>
-<script src="modules/press.js?v=20"></script>
-<script src="modules/records.js?v=20"></script>
-<script src="modules/league-life.js?v=20"></script>
-<script src="modules/custom-data.js?v=20"></script>
-<script src="modules/cup.js?v=20"></script>
-<script src="modules/uefa.js?v=20"></script>
-<script src="modules/jobs.js?v=20"></script>
-<script src="modules/career.js?v=20"></script>
-<script src="modules/identity.js?v=20"></script>
-<script src="modules/legends.js?v=20"></script>
-<script src="modules/traits.js?v=20"></script>
-<script src="modules/philosophy.js?v=20"></script>
-<script src="modules/academy.js?v=20"></script>
-<script src="modules/scouting.js?v=20"></script>
-<script src="modules/youth-comps.js?v=20"></script>
-<script src="modules/ui-core.js?v=20"></script>
-<script src="modules/ui-header.js?v=20"></script>
-<script src="modules/ui-squad.js?v=20"></script>
-<script src="modules/ui-market.js?v=20"></script>
-<script src="modules/ui-competitions.js?v=20"></script>
-<script src="modules/ui-uefa.js?v=20"></script>
-<script src="modules/ui-stats.js?v=20"></script>
-<script src="modules/ui-academy.js?v=20"></script>
-<script src="modules/ui-match.js?v=20"></script>
-<script src="modules/halftime.js?v=20"></script>
-<script src="modules/ui-save.js?v=20"></script>
-<script src="modules/save.js?v=20"></script>
-<script src="modules/game-state.js?v=20"></script>
-<script src="modules/game-loop.js?v=20"></script>
-<script src="modules/game-competitions.js?v=20"></script>
-<script src="modules/game-season.js?v=20"></script>
-<script src="modules/game-actions.js?v=20"></script>
+<script src="modules/clubs-intl.js?v=21"></script>
+<script src="modules/config.js?v=21"></script>
+<script src="modules/names.js?v=21"></script>
+<script src="modules/players.js?v=21"></script>
+<script src="modules/squad.js?v=21"></script>
+<script src="modules/morale.js?v=21"></script>
+<script src="modules/development.js?v=21"></script>
+<script src="modules/budget.js?v=21"></script>
+<script src="modules/transfermarkt.js?v=21"></script>
+<script src="modules/pool.js?v=21"></script>
+<script src="modules/offers.js?v=21"></script>
+<script src="modules/youth.js?v=21"></script>
+<script src="modules/match.js?v=21"></script>
+<script src="modules/match-events.js?v=21"></script>
+<script src="modules/own-match.js?v=21"></script>
+<script src="modules/league.js?v=21"></script>
+<script src="modules/board.js?v=21"></script>
+<script src="modules/facilities.js?v=21"></script>
+<script src="modules/finance.js?v=21"></script>
+<script src="modules/press.js?v=21"></script>
+<script src="modules/records.js?v=21"></script>
+<script src="modules/league-life.js?v=21"></script>
+<script src="modules/custom-data.js?v=21"></script>
+<script src="modules/cup.js?v=21"></script>
+<script src="modules/uefa.js?v=21"></script>
+<script src="modules/jobs.js?v=21"></script>
+<script src="modules/career.js?v=21"></script>
+<script src="modules/identity.js?v=21"></script>
+<script src="modules/legends.js?v=21"></script>
+<script src="modules/traits.js?v=21"></script>
+<script src="modules/philosophy.js?v=21"></script>
+<script src="modules/academy.js?v=21"></script>
+<script src="modules/scouting.js?v=21"></script>
+<script src="modules/youth-comps.js?v=21"></script>
+<script src="modules/ui-core.js?v=21"></script>
+<script src="modules/ui-header.js?v=21"></script>
+<script src="modules/ui-squad.js?v=21"></script>
+<script src="modules/ui-market.js?v=21"></script>
+<script src="modules/ui-competitions.js?v=21"></script>
+<script src="modules/ui-uefa.js?v=21"></script>
+<script src="modules/ui-stats.js?v=21"></script>
+<script src="modules/ui-academy.js?v=21"></script>
+<script src="modules/ui-match.js?v=21"></script>
+<script src="modules/ui-live.js?v=21"></script>
+<script src="modules/ui-save.js?v=21"></script>
+<script src="modules/save.js?v=21"></script>
+<script src="modules/game-state.js?v=21"></script>
+<script src="modules/game-loop.js?v=21"></script>
+<script src="modules/game-competitions.js?v=21"></script>
+<script src="modules/game-season.js?v=21"></script>
+<script src="modules/game-actions.js?v=21"></script>
 
 </body>
 </html>

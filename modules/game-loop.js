@@ -31,7 +31,7 @@ function handleSimulateMatchday(){
       console.error("Simulation fehlgeschlagen:", e);
       showToast("Simulation fehlgeschlagen (Details in der Konsole).", "error");
     } finally {
-      // Beim Halbzeit-Eingriff schliesst completeDeferredMatchday den Spieltag ab.
+      // Im Live-Fenster schliesst completeDeferredMatchday nach dem Abpfiff ab.
       if(!aufgeschoben) completeDeferredMatchday();
     }
   }, 550);
@@ -48,7 +48,8 @@ function completeDeferredMatchday(){
 }
 
 // Pokalrunden liegen zwischen den Ligaspieltagen und werden einzeln
-// angestossen. Ein Klick = ein Termin, nicht mehrere Spiele auf einmal.
+// angestossen, solange der eigene Verein dabei ist. Ein Klick = ein Termin,
+// nicht mehrere Spiele auf einmal.
 function getNextEvent(gameState){
   if(gameState.seasonEnded) return { type: "seasonEnd" };
   const upcomingDay = gameState.matchday + 1;
@@ -58,7 +59,7 @@ function getNextEvent(gameState){
   if(sc) return { type: "supercup", label: sc.name, beforeMatchday: upcomingDay };
 
   const cup = gameState.cup;
-  if(cup && cup.active && getCupTriggerMatchdays(gameState)[cup.round] === upcomingDay){
+  if(cup && cup.active && getCupTriggerMatchdays(gameState)[cup.round] === upcomingDay && getOwnCupPair(gameState)){
     return { type: "cup", label: CUP_ROUND_LABELS[cup.round] || `Runde ${cup.round + 1}`, beforeMatchday: upcomingDay };
   }
 
@@ -76,7 +77,7 @@ function getNextEventLabel(){
   if(evt.type === "cup") return `${getCountryConfig(getOwnCountry(gameState)).cupShort}: ${evt.label} spielen`;
   if(evt.type === "europe") return `${evt.label} spielen`;
   if(evt.type === "seasonEnd") return "Saison beendet";
-  return `Spieltag ${evt.matchday} simulieren`;
+  return `Spieltag ${evt.matchday} ${isLiveEnabled() ? "spielen" : "simulieren"}`;
 }
 
 function runNextEvent(){
@@ -90,117 +91,117 @@ function runNextEvent(){
     return;
   }
 
-  if(evt.type === "supercup"){
-    const sc = playSupercup(gameState, getPendingOwnSupercup(gameState));
-    playBackgroundSupercups(gameState);
-    renderAll(gameState);
-    presentMatch({
-      clubName: gameState.clubName, label: sc.name, home: sc.a, away: sc.b,
-      homeGoals: sc.homeGoals, awayGoals: sc.awayGoals,
-      timeline: buildMatchTimeline({ clubName: gameState.clubName, home: sc.a, away: sc.b,
-        homeGoals: sc.homeGoals, awayGoals: sc.awayGoals, scorers: [], cards: [], injuries: [],
-        knockout: sc.pens ? { extraTime: false, etHome: 0, etAway: 0, pens: sc.pens } : null }),
-      summaryLine: sc.winner === gameState.clubName ? "🏆 Titel" : ""
-    });
-    return;
+  const anstehend = getOwnMatchSpec(gameState, evt);
+  // Live-Fenster: abgerechnet wird erst nach dem Abpfiff.
+  if(anstehend && isLiveEnabled()){
+    startLiveMatch(createOwnMatch(gameState, anstehend), spiel => settleEvent(evt, spiel));
+    return "deferred";
   }
-
-  if(evt.type === "cup"){
-    const cupResult = simulateCupRound(gameState);
-    if(cupResult){
-      processCupResult(cupResult);
-      const load = cupResult.ownMatch ? applyMatchLoad(getCupName(gameState)) : null;
-      advanceUefaBackground(gameState);
-      renderAll(gameState);
-      if(cupResult.ownMatch){
-        const m = cupResult.ownMatch;
-        presentMatch({
-          clubName: gameState.clubName,
-          label: `${getCupName(gameState)} · ${evt.label}`,
-          home: m.home, away: m.away, homeGoals: m.homeGoals, awayGoals: m.awayGoals,
-          timeline: buildMatchTimeline({
-            clubName: gameState.clubName, home: m.home, away: m.away,
-            homeGoals: m.homeGoals, awayGoals: m.awayGoals,
-            scorers: [], cards: [], injuries: load ? load.injuries : [],
-            knockout: m.wasDraw ? { extraTime: true, etHome: m.etHome, etAway: m.etAway, pens: m.pens } : null
-          }),
-          summaryLine: m.wasDraw ? (m.pens ? `Entscheidung im Elfmeterschießen (${m.pens.home}:${m.pens.away})` : "Entscheidung in der Verlängerung") : ""
-        });
-      }
-      return;
-    }
-    renderAll(gameState);
-    return;
-  }
-
-  if(evt.type === "europe"){
-    const r = playUefaDate(gameState);
-    advanceUefaBackground(gameState);
-    if(r){
-      const cfg = UEFA_COMPS[r.comp];
-      const m = r.match;
-      const load = applyMatchLoad(cfg.name);
-      const ko = m.extraTime ? { extraTime: true, etHome: m.etHome, etAway: m.etAway, pens: m.pens } : null;
-      const tie = m.tie;
-      const gesamt = tie && tie.aggA != null
-        ? ` · Gesamt ${tie.a === gameState.clubName ? tie.aggA : tie.aggB}:${tie.a === gameState.clubName ? tie.aggB : tie.aggA}` : "";
-      const ergebnis = getResultForClub(gameState.clubName, m.home, m.away, m.homeGoals, m.awayGoals);
-      addLogEntry(gameState, `${cfg.icon} ${cfg.name} · ${r.label}: ${m.home} ${m.homeGoals}:${m.awayGoals} ${m.away}${ko ? ` (${knockoutSuffix(ko)})` : ""}${gesamt}`, ergebnis, true);
-      renderAll(gameState);
-      presentMatch({
-        clubName: gameState.clubName,
-        label: `${cfg.name} · ${r.label}`,
-        home: m.home, away: m.away, homeGoals: m.homeGoals, awayGoals: m.awayGoals,
-        timeline: buildMatchTimeline({
-          clubName: gameState.clubName, home: m.home, away: m.away,
-          homeGoals: m.homeGoals, awayGoals: m.awayGoals,
-          scorers: [], cards: [], injuries: load ? load.injuries : [], knockout: ko
-        }),
-        otherResults: r.others, tablePosition: r.tablePosition,
-        tableLabel: r.stage.type === "league" ? `${cfg.short}-Ligaphase` : null,
-        summaryLine: (tie && tie.winner ? (tie.winner === gameState.clubName ? "Weiter" : "Ausgeschieden") : "") + gesamt
-      });
-    } else renderAll(gameState);
-    return;
-  }
-
-  // Live-Modus: erst die erste Halbzeit zeigen, der Rest folgt nach der Pause.
-  if(startHalftimeMatch()) return "deferred";
-  runMatchdaySimulation();
+  const bericht = settleEvent(evt, anstehend ? playOwnMatch(gameState, anstehend) : null);
+  if(bericht) presentMatch(bericht);
 }
 
-// Pokalspiele zaehlen zur Belastung: sie erzeugen Verletzungen und lassen
-// die Ermuedung weiterlaufen. Englische Wochen kosten damit wirklich Substanz.
+// Rechnet einen Termin ab. spiel: Ergebnis des eigenen Spiels aus own-match.js,
+// null nur nach dem letzten Spieltag. Liefert die Angaben fuer den Spielbericht.
+function settleEvent(evt, spiel){
+  if(evt.type === "supercup") return settleSupercup(spiel);
+  if(evt.type === "cup") return settleCupRound(spiel);
+  if(evt.type === "europe") return settleUefaDate(spiel);
+  return runMatchdaySimulation(spiel);
+}
+
+function settleSupercup(spiel){
+  const sc = playSupercup(gameState, getPendingOwnSupercup(gameState), spiel);
+  playBackgroundSupercups(gameState);
+  const grades = applyMatchLoad(sc.name, spiel);
+  renderAll(gameState);
+  return createMatchReport(spiel, { grades, summaryLine: sc.winner === gameState.clubName ? "🏆 Titel" : "" });
+}
+
+function settleCupRound(spiel){
+  const cupResult = simulateCupRound(gameState, spiel);
+  processCupResult(cupResult);
+  const grades = applyMatchLoad(getCupName(gameState), spiel);
+  advanceUefaBackground(gameState);
+  renderAll(gameState);
+  const m = cupResult.ownMatch;
+  return createMatchReport(spiel, { grades,
+    summaryLine: (m.winner === gameState.clubName ? (cupResult.champion ? "🏆 Pokalsieg" : "Weiter") : "Ausgeschieden")
+      + (m.pens ? ` · i.E. ${m.pens.home}:${m.pens.away}` : m.extraTime ? " · n.V." : "") });
+}
+
+// Pokalrunden ohne eigenes Spiel laufen mit dem naechsten Spieltag mit.
+function playBackgroundCup(gameState){
+  const cup = gameState.cup, tage = getCupTriggerMatchdays(gameState);
+  while(cup && cup.active && tage[cup.round] <= gameState.matchday + 1 && !getOwnCupPair(gameState)){
+    const r = simulateCupRound(gameState);
+    if(r) processCupResult(r);
+  }
+}
+
+function settleUefaDate(spiel){
+  const r = playUefaDate(gameState, spiel);
+  advanceUefaBackground(gameState);
+  const cfg = UEFA_COMPS[r.comp], m = r.match, tie = m.tie;
+  const grades = applyMatchLoad(cfg.name, spiel);
+  const eigenA = tie && tie.a === gameState.clubName;
+  const gesamt = tie && tie.aggA != null ? ` · Gesamt ${eigenA ? tie.aggA : tie.aggB}:${eigenA ? tie.aggB : tie.aggA}` : "";
+  const ergebnis = getResultForClub(gameState.clubName, m.home, m.away, m.homeGoals, m.awayGoals);
+  addLogEntry(gameState, `${cfg.icon} ${cfg.name} · ${r.label}: ${m.home} ${m.homeGoals}:${m.awayGoals} ${m.away}${m.extraTime ? ` (${knockoutSuffix(m)})` : ""}${gesamt}`, ergebnis, true);
+  renderAll(gameState);
+  return createMatchReport(spiel, { grades,
+    otherResults: r.others, tablePosition: r.tablePosition,
+    tableLabel: r.stage.type === "league" ? `${cfg.short}-Ligaphase` : null,
+    summaryLine: (tie && tie.winner ? (tie.winner === gameState.clubName ? "Weiter" : "Ausgeschieden") : "") + gesamt
+  });
+}
+
+// Angaben fuer den Spielbericht (ui-match.js).
+function createMatchReport(spiel, extra){
+  return Object.assign({ clubName: gameState.clubName, label: spiel.label, note: spiel.note, home: spiel.home, away: spiel.away,
+    homeGoals: spiel.homeGoals, awayGoals: spiel.awayGoals, extraTime: spiel.extraTime, pens: spiel.pens,
+    events: spiel.events, stats: spiel.stats, subs: spiel.subs }, extra);
+}
+
 function getOwnTablePosition(gameState){
   if(!gameState.teams) return null;
   const idx = getSortedStandings(gameState.teams).findIndex(t => t.name === gameState.clubName);
   return idx >= 0 ? idx + 1 : null;
 }
 
-function applyMatchLoad(wettbewerb){
+// Pokalspiele zaehlen zur Belastung: Verletzungen, Platzverweise und die
+// Ermuedung wirken weiter. Liefert die Noten fuer den Bericht; in die
+// Saisonstatistik gehen nur Ligaspiele ein.
+function applyMatchLoad(wettbewerb, spiel){
   const day = gameState.matchday + 1;
-  const startingInfo = getStartingXIInfo(gameState.squad, day);
+  const grades = rateOwnPlayers(gameState.squad, spiel, teamRating(gameState.squad, day));
 
-  const injuries = processInjuries(gameState, day, CUP_INJURY_FACTOR);
+  const injuries = processInjuries(gameState, day, CUP_INJURY_FACTOR, spiel);
   injuries.forEach(inj => {
     addLogEntry(gameState, `🩹 ${wettbewerb}: ${inj.player.name} (${inj.player.pos}) fällt ${inj.duration} Spieltage aus (zurück ab Spieltag ${inj.player.injuredUntilMatchday + 1}).`);
   });
   if(injuries.length > 0){
     showToast(`🩹 ${wettbewerb}: ${injuries.length} ${injuries.length === 1 ? "Verletzung" : "Verletzungen"}`, "error");
   }
+  processCards(gameState, gameState.matchday, spiel).forEach(c => {
+    addLogEntry(gameState, `🟥 ${wettbewerb}: ${c.player.name} · ${c.type === "red" ? "Rot" : "Gelb-Rot"}, nächstes Spiel gesperrt`);
+  });
 
-  updateFatigue(gameState.squad, new Set(startingInfo.xi.map(p => p.id)));
-  return { injuries };
+  updateFatigue(gameState.squad, spiel.minutes);
+  return grades;
 }
 
-function runMatchdaySimulation(override){
+// spiel: Ergebnis des eigenen Ligaspiels aus own-match.js.
+function runMatchdaySimulation(spiel){
+  playBackgroundCup(gameState);
+
   // Die Jugend spielt VOR der Entwicklung, damit ihre Einsaetze in der
   // Entwicklung des Spieltags beruecksichtigt werden.
   const youthResult = gameState.youth ? simulateYouthMatchday(gameState) : null;
   gameState.pendingYouthAppearances = youthResult ? youthResult.appearances : new Set();
 
   const platzVorher = getOwnTablePosition(gameState);
-  const result = simulateMatchday(gameState, override);
+  const result = simulateMatchday(gameState, spiel);
   gameState.pendingYouthAppearances = null;
 
   // Die andere Liga spielt denselben Spieltag mit.
@@ -216,7 +217,7 @@ function runMatchdaySimulation(override){
   if(result.events.length === 0 && result.finished){
     finishSeasonSafely();
     renderAll(gameState);
-    return;
+    return null;
   }
 
   let ownEvt = null, ownBonus = 0;
@@ -288,7 +289,7 @@ function runMatchdaySimulation(override){
 
   if(result.injuries && result.injuries.length > 0){
     result.injuries.forEach(inj => {
-      const roleLabel = inj.wasStarter ? "Startelf" : "Bank";
+      const roleLabel = inj.minute ? (inj.wasStarter ? "Startelf" : "eingewechselt") : "Training";
       addLogEntry(gameState, `🩹 Verletzung: ${inj.player.name} (${inj.player.pos}, ${roleLabel}) fällt ${inj.duration} Spieltage aus (zurück ab Spieltag ${inj.player.injuredUntilMatchday + 1}).`);
     });
   }
@@ -296,7 +297,9 @@ function runMatchdaySimulation(override){
   if(result.cards && result.cards.length > 0){
     result.cards.forEach(c => {
       if(c.type === "red"){
-        addLogEntry(gameState, `🟥 ${c.player.name} · Rote Karte, ${RED_CARD_BAN_MATCHES} Spiele gesperrt`);
+        addLogEntry(gameState, `🟥 ${c.player.name} · Rote Karte, ${c.ban} Spiele gesperrt`);
+      } else if(c.type === "yellowRed"){
+        addLogEntry(gameState, `🟨🟥 ${c.player.name} · Gelb-Rot, 1 Spiel gesperrt`);
       } else if(c.type === "banAccumulated"){
         addLogEntry(gameState, `🟨 ${c.player.name} · ${YELLOW_CARDS_FOR_BAN}. Gelbe Karte, 1 Spiel gesperrt`);
       }
@@ -313,6 +316,7 @@ function runMatchdaySimulation(override){
 
   updateSquadMorale(gameState, {
     result: ownEvt ? ownEvt.result : null,
+    match: ownEvt ? ownEvt.match : null,
     youthAppearances: youthResult ? youthResult.appearances : new Set()
   });
   reportUnhappyPlayers();
@@ -337,27 +341,12 @@ function runMatchdaySimulation(override){
 
   renderAll(gameState);
 
-  if(ownEvt && override){
-    continueSecondHalf(ownEvt, result, `Einnahmen ${fmtMoney(ownBonus + baseRevenue)} · Gehälter ${fmtMoney(salaryCost)}`);
-  } else if(ownEvt){
-    presentMatch({
-      clubName: gameState.clubName,
-      label: `${getDivisionLabel(gameState.division)} · Spieltag ${ownEvt.matchday}`,
-      home: ownEvt.home, away: ownEvt.away,
-      homeGoals: ownEvt.homeGoals, awayGoals: ownEvt.awayGoals,
-      timeline: buildMatchTimeline({
-        clubName: gameState.clubName,
-        home: ownEvt.home, away: ownEvt.away,
-        homeGoals: ownEvt.homeGoals, awayGoals: ownEvt.awayGoals,
-        scorers: ownEvt.scorers, opponentScorers: ownEvt.opponentScorers,
-        goals: ownEvt.goals, incidents: ownEvt.incidents,
-        cards: result.cards, injuries: result.injuries
-      }),
-      grades: ownEvt.grades, otherResults: ownEvt.otherResults,
-      tablePosition: ownEvt.tablePosition, tableDelta: ownEvt.tableDelta,
-      summaryLine: `Einnahmen ${fmtMoney(ownBonus + baseRevenue)} · Gehälter ${fmtMoney(salaryCost)}`
-    });
-  }
+  if(!ownEvt) return null;
+  return createMatchReport(ownEvt.match, {
+    grades: ownEvt.grades, otherResults: ownEvt.otherResults,
+    tablePosition: ownEvt.tablePosition, tableDelta: ownEvt.tableDelta,
+    summaryLine: `Einnahmen ${fmtMoney(ownBonus + baseRevenue)} · Gehälter ${fmtMoney(salaryCost)}`
+  });
 }
 
 // Hinweis auf Wechselwuensche — hoechstens einmal alle paar Spieltage,

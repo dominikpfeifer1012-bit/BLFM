@@ -25,6 +25,8 @@ function processCupResult(cupResult){
       addLogEntry(gameState, `💰 Pokal-Prämie: +${fmtMoney(CUP_ROUND_BONUS)}`);
       addBoardCredit(gameState, BOARD_CUP_ROUND_CREDIT);
       showToast(`🏆 ${getCupName(gameState)}: ${roundLabel} gewonnen`, "success");
+      const paar = getOwnCupPair(gameState), runde = CUP_ROUND_LABELS[cupResult.round];
+      if(paar) addLogEntry(gameState, `🎲 ${getCupName(gameState)}, Auslosung ${runde}: ${paar.home} gegen ${paar.away}.`, null, true);
     } else {
       showToast(`${getCupName(gameState)}: Aus in der ${roundLabel}`, "info");
     }

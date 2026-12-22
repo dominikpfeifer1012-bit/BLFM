@@ -9,27 +9,6 @@ function selectUefaView(key){
   renderEuropeStatus(gameState);
 }
 
-// Der eigene naechste Europapokal-Gegner (fuer Vorschau und Spielplan).
-function getOwnUefaNextFixture(gameState){
-  const uefa = gameState.uefa;
-  if(!uefa || !isOwnUefaActive(gameState)) return null;
-  const comp = uefa.comps[uefa.own];
-  const d = uefa.dateIdx;
-  const st = getUefaDateStage(comp, d);
-  if(!st) return null;
-  const me = gameState.clubName;
-  if(st.type === "league"){
-    const f = comp.fixtures.find(x => x.round === st.round && (x.home === me || x.away === me));
-    return f ? { opponent: f.home === me ? f.away : f.home, isHome: f.home === me } : null;
-  }
-  const t = comp.ties.find(x => x.a === me || x.b === me);
-  if(!t) return null;
-  const gegner = t.a === me ? t.b : t.a;
-  if(t.final) return { opponent: gegner, isHome: null };
-  const heim = st.leg === 0 ? t.a === me : t.b === me;
-  return { opponent: gegner, isHome: heim };
-}
-
 function renderEuropeStatus(gameState){
   const container = document.getElementById("europeStatus");
   if(!container) return;
