@@ -139,7 +139,7 @@ function buildDivisionTable(gameState, nr){
 
   const land = getCountryConfig(konfig.country || "de");
   const pokal = gameState.cupWinners && gameState.cupWinners[land.key];
-  if(konfig.tier === 1 && pokal) html += `<p class="muted" style="margin-top:10px; font-size:12px;">🏆 ${land.cup} (Vorsaison): ${pokal}</p>`;
+  if(konfig.tier === 1 && pokal) html += `<p class="muted" style="margin-top:10px; font-size:var(--fs-s);">🏆 ${land.cup} (Vorsaison): ${pokal}</p>`;
   return html;
 }
 
@@ -163,12 +163,12 @@ function showClubDetail(name){
     <div class="statGrid" style="margin-bottom:12px;">
       <div class="stat"><div class="k">Stärke</div><div class="v">${club ? Math.round(club.strength) : "–"}</div></div>
       <div class="stat"><div class="k">Platz</div><div class="v">${platz || "–"}</div>${tab.length ? `<div class="sub">von ${tab.length}</div>` : ""}</div>
-      <div class="stat"><div class="k">UEFA-Koeffizient</div><div class="v">${getClubCoefficient(gameState, name).toFixed(1)}</div></div>
+      <div class="stat"><div class="k">UEFA-Koeffizient</div><div class="v">${fmtNum(getClubCoefficient(gameState, name))}</div></div>
     </div>
     ${(() => { const titel = getClubTitles(gameState, name);
-      return titel.length ? `<p style="margin:-4px 0 12px; font-size:13px;">🏆 ${titel.map(t => `${t.count}× ${t.label}`).join(" · ")}</p>` : ""; })()}
+      return titel.length ? `<p style="margin:-4px 0 12px; font-size:var(--fs-m);">🏆 ${titel.map(t => `${t.count}× ${t.label}`).join(" · ")}</p>` : ""; })()}
     ${(() => { const leg = getLegends(gameState, name);
-      return leg.length ? `<p style="margin:-4px 0 12px; font-size:13px;">🏛️ Legenden: ${leg.slice(0, 5).map(l => `${l.name} (${l.apps} Spiele)`).join(" · ")}</p>` : ""; })()}
+      return leg.length ? `<p style="margin:-4px 0 12px; font-size:var(--fs-m);">🏛️ Legenden: ${leg.slice(0, 5).map(l => `${l.name} (${l.apps} Spiele)`).join(" · ")}</p>` : ""; })()}
     <div class="tableWrap" style="max-height:46vh; overflow-y:auto;"><table>
       <tr><th>Pos</th><th>Spieler</th><th class="n">Alter</th><th class="n">Stärke</th><th class="n hideMobile">Wert</th></tr>
       ${kader.map(p => `<tr class="rowLink" onclick="closeClubDetail(); showPoolPlayerDetail('${p.id}')">
@@ -221,22 +221,67 @@ function renderCupStatus(gameState){
 }
 
 // Spielplan mit allen Terminen der Saison, Pokaltermine eingeordnet.
+// Pokal- und Europapokalspiele fuer den Spielplan: Gegner und Ergebnis, sobald
+// bekannt. Nach dem Ausscheiden fallen die uebrigen Termine weg.
+function getCupSchedule(gameState){
+  const cup = gameState.cup, me = gameState.clubName, plan = {};
+  if(!cup) return plan;
+  getCupTriggerMatchdays(gameState).forEach((md, i) => {
+    const runde = (cup.history || []).find(h => h.round === i + 1);
+    const basis = { wettbewerb: `🏆 ${getCupName(gameState)}`, titel: CUP_ROUND_LABELS[i] || `Runde ${i + 1}` };
+    if(!runde){ if(!cup.eliminated && cup.active) plan[md] = basis; return; }
+    const spiel = runde.matches.find(m => m.home === me || m.away === me);
+    if(spiel) plan[md] = { ...basis, spiel, weiter: spiel.winner === me };
+    else if(runde.byeTeam === me) plan[md] = { ...basis, gegner: "Freilos" };
+  });
+  return plan;
+}
+
+function getUefaSchedule(gameState){
+  const uefa = gameState.uefa, me = gameState.clubName, plan = {};
+  if(!uefa || !uefa.own) return plan;
+  const cfg = UEFA_COMPS[uefa.own], comp = uefa.comps[uefa.own];
+  getUefaDates(gameState).forEach((md, i) => {
+    if(i < UEFA_LEAGUE_DATES){
+      const f = i < cfg.rounds && comp.fixtures.find(x => x.round === i && (x.home === me || x.away === me));
+      if(f) plan[md] = { wettbewerb: `${cfg.icon} ${cfg.short}`, titel: `Ligaphase ${i + 1}`, spiel: f, offen: !f.played };
+      return;
+    }
+    const stufe = Math.floor((i - UEFA_LEAGUE_DATES) / 2), leg = (i - UEFA_LEAGUE_DATES) % 2, finale = stufe === 4;
+    const basis = { wettbewerb: `${cfg.icon} ${cfg.short}`, titel: UEFA_KO_STAGES[stufe] + (finale ? "" : leg ? " (Rück)" : " (Hin)") };
+    const runde = comp.koHistory.find(h => h.stage === stufe) || (comp.phase === "ko" && comp.koStage === stufe ? comp : null);
+    if(!runde){ if(!comp.ownOut && comp.phase !== "done") plan[md] = basis; return; }
+    const paar = runde.ties.find(t => t.a === me || t.b === me);
+    if(!paar) return;   // direkt fuer die naechste Runde qualifiziert oder ausgeschieden
+    const spiel = paar.legs[leg];
+    plan[md] = spiel ? { ...basis, spiel, weiter: (leg === 1 || finale) ? paar.winner === me : null }
+      : { ...basis, spiel: { home: leg ? paar.b : paar.a, away: leg ? paar.a : paar.b, neutral: finale }, offen: true };
+  });
+  return plan;
+}
+
+function scheduleExtraRow(d, t){
+  const me = gameState.clubName, s = t.spiel;
+  if(!s) return `<tr class="dim"><td class="n">${d}</td><td>${t.wettbewerb}</td><td colspan="3">${t.titel}${t.gegner ? ` · ${t.gegner}` : ""}</td></tr>`;
+  const heim = s.home === me, ort = s.neutral ? "🏟️" : heim ? "🏠" : "✈️";
+  let score = "—", badge = "";
+  if(!t.offen){
+    const eigen = heim ? s.homeGoals : s.awayGoals, fremd = heim ? s.awayGoals : s.homeGoals;
+    const elf = s.pens ? ` <span class="muted">(${heim ? s.pens.home : s.pens.away}:${heim ? s.pens.away : s.pens.home} i. E.)</span>` : s.extraTime ? ' <span class="muted">n. V.</span>' : "";
+    score = `${eigen}:${fremd}${elf}`;
+    const r = eigen > fremd ? "win" : eigen < fremd ? "loss" : "draw";
+    // In K.o.-Runden zaehlt, ob es weitergeht.
+    badge = t.weiter === true ? '<span class="badge win">Weiter</span>' : t.weiter === false ? '<span class="badge loss">Aus</span>'
+      : `<span class="badge ${r}">${LOG_BADGE_LABELS[r]}</span>`;
+  }
+  return `<tr class="extraRow"><td class="n">${d}</td><td>${t.wettbewerb}<br><span class="muted">${t.titel}</span></td><td>${ort} ${heim ? s.away : s.home}</td><td class="n">${score}</td><td>${badge}</td></tr>`;
+}
+
 function renderFixtureList(gameState){
   const el = document.getElementById("fixtureList");
   if(!el) return;
 
-  const cupOn = {}, euroOn = {};
-  getCupTriggerMatchdays(gameState).forEach((md, i) => { cupOn[md] = CUP_ROUND_LABELS[i] || `Runde ${i + 1}`; });
-  const uefa = gameState.uefa;
-  if(uefa && uefa.own){
-    const cfg = UEFA_COMPS[uefa.own];
-    getUefaDates(gameState).forEach((md, i) => {
-      const titel = i < UEFA_LEAGUE_DATES ? (i < cfg.rounds ? `Ligaphase ${i + 1}` : null)
-        : i === UEFA_DATES.length - 1 ? "Finale"
-        : `${UEFA_KO_STAGES[Math.floor((i - UEFA_LEAGUE_DATES) / 2)]} ${(i - UEFA_LEAGUE_DATES) % 2 ? "(Rückspiel)" : "(Hinspiel)"}`;
-      if(titel) euroOn[md] = `${cfg.icon} ${cfg.short} · ${titel}`;
-    });
-  }
+  const pokal = getCupSchedule(gameState), europa = getUefaSchedule(gameState);
 
   const byDay = {};
   gameState.fixtures.forEach((f, idx) => {
@@ -244,12 +289,11 @@ function renderFixtureList(gameState){
     byDay[getFixtureMatchday(idx, gameState.teams.length)] = f;
   });
 
-  const qualified = !!(uefa && uefa.own);
   let html = `<tr><th class="n">ST</th><th>Wettbewerb</th><th>Gegner</th><th class="n">Ergebnis</th><th></th></tr>`;
 
   for(let d = 1; d <= getSeasonMatchdays(gameState); d++){
-    if(cupOn[d]) html += `<tr class="dim"><td class="n">${d}</td><td>🏆 ${getCupName(gameState)}</td><td colspan="3">${cupOn[d]}</td></tr>`;
-    if(qualified && euroOn[d]) html += `<tr class="dim"><td class="n">${d}</td><td>Europapokal</td><td colspan="3">${euroOn[d]}</td></tr>`;
+    if(pokal[d]) html += scheduleExtraRow(d, pokal[d]);
+    if(europa[d]) html += scheduleExtraRow(d, europa[d]);
 
     const f = byDay[d];
     if(!f) continue;
@@ -405,7 +449,7 @@ function showPressConference(situation){
       <div class="lineupOption" onclick="answerPressConference('${situation.key}', ${i})">
         <span style="flex:1;">
           „${a.text}"<br>
-          <span style="font-size:11px;">${wirkung(a)}</span>
+          <span style="font-size:var(--fs-xs);">${wirkung(a)}</span>
         </span>
       </div>`).join("")}
     <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -445,13 +489,13 @@ function renderFacilities(gameState){
     html += `<div style="padding:11px 0; border-bottom:1px solid var(--line);">
       <div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px;">
         <span><b>${f.icon} ${f.label}</b>
-          <span class="muted" style="font-size:12px;">Stufe ${stufe}/${FACILITY_LEVELS}</span></span>
+          <span class="muted" style="font-size:var(--fs-s);">Stufe ${stufe}/${FACILITY_LEVELS}</span></span>
         <button class="ghost" onclick="handleUpgradeFacility('${key}')"${voll || !bezahlbar ? " disabled" : ""}>
           ${voll ? "Ausgebaut" : "Ausbauen · " + fmtMoney(kosten)}
         </button>
       </div>
       <div style="display:flex; gap:3px; margin:7px 0 5px;">${balken}</div>
-      <p class="muted" style="margin:0; font-size:12px;">${stufe > 0 ? f.wirkung(stufe) : `Stufe 1: ${f.wirkung(1)}`}</p>
+      <p class="muted" style="margin:0; font-size:var(--fs-s);">${stufe > 0 ? f.wirkung(stufe) : `Stufe 1: ${f.wirkung(1)}`}</p>
     </div>`;
   });
 

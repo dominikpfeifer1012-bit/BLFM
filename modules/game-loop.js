@@ -299,9 +299,8 @@ function runMatchdaySimulation(override){
         addLogEntry(gameState, `🟥 ${c.player.name} · Rote Karte, ${RED_CARD_BAN_MATCHES} Spiele gesperrt`);
       } else if(c.type === "banAccumulated"){
         addLogEntry(gameState, `🟨 ${c.player.name} · ${YELLOW_CARDS_FOR_BAN}. Gelbe Karte, 1 Spiel gesperrt`);
-      } else {
-        addLogEntry(gameState, `🟨 ${c.player.name} · ${c.player.yellowCards}. Gelbe Karte`);
       }
+      // Einzelne Gelbe stehen im Spielerprofil, nicht im Protokoll.
     });
   }
 

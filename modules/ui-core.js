@@ -14,9 +14,28 @@ const TABS = [
   { id:"transfers",   label:"Transfers",   short:"Transfers", icon:"🔁" },
   { id:"wettbewerbe", label:"Wettbewerbe", short:"Tabellen",  icon:"🏆" },
   { id:"statistik",   label:"Statistik",   short:"Statistik", icon:"📊" },
-  { id:"jobs",        label:"Jobs",        short:"Jobs",      icon:"💼" },
-  { id:"verlauf",     label:"Verlauf",     short:"Verlauf",   icon:"📜" }
+  { id:"jobs",        label:"Jobs",        short:"Jobs",      icon:"💼" }
 ];
+
+// Unterseiten im Statistik-Tab.
+const STATS_PAGES = [
+  { id:"saison",    label:"Saison" },
+  { id:"karriere",  label:"Karriere" },
+  { id:"titel",     label:"Titel & Rekorde" },
+  { id:"protokoll", label:"Protokoll" }
+];
+let statsPage = "saison";
+
+function showStatsPage(id){
+  statsPage = id;
+  const nav = document.getElementById("statsNav");
+  if(nav) nav.innerHTML = STATS_PAGES.map(s =>
+    `<button class="chipBtn${s.id === statsPage ? " on" : ""}" onclick="showStatsPage('${s.id}')">${s.label}</button>`).join("");
+  STATS_PAGES.forEach(s => {
+    const el = document.getElementById("stats-" + s.id);
+    if(el) el.classList.toggle("active", s.id === statsPage);
+  });
+}
 
 let activeTab = "uebersicht";
 
@@ -37,6 +56,9 @@ function renderTabBar(){
 }
 
 function switchTab(id){
+  // Das Protokoll ist eine Unterseite der Statistik.
+  if(id === "verlauf"){ showStatsPage("protokoll"); id = "statistik"; }
+  else if(id === "statistik") showStatsPage(statsPage);
   activeTab = id;
   renderTabBar();
 
@@ -52,17 +74,11 @@ function switchTab(id){
     // Der Uebersichtsbereich enthaelt Karten, die sich zwischen zwei
     // Spieltagen aendern koennen — etwa nach einer Investition.
     [renderNextMatch, renderMiniTable, renderOverviewStats, renderOverviewCompetitions,
-     renderOverviewLog, renderBoardPanel, renderFacilities].forEach(fn => {
-      if(typeof fn === "function") fn(gameState);
-    });
+     renderOverviewLog, renderBoardPanel, renderFacilities].forEach(fn => fn(gameState));
   }
   if(id === "statistik"){
-    [renderSeasonStats, renderSquadAnalysis, renderNationBreakdown, renderTopScorers,
-     renderRecords, renderSeasonTrends,
-     renderCareer,
-     renderHonours].forEach(fn => {
-      if(typeof fn === "function") fn(gameState);
-    });
+    [renderSeasonStats, renderSquadAnalysis, renderTopScorers, renderRecords,
+     renderSeasonTrends, renderCareer, renderHonours].forEach(fn => fn(gameState));
   }
 }
 
@@ -121,7 +137,7 @@ function renderLog(gameState){
     <div style="display:flex; gap:8px; align-items:center; justify-content:center;
       margin-top:12px; padding-top:10px; border-top:1px solid var(--line);">
       <button class="ghost" onclick="logTurnPage(-1)"${logPage === 0 ? " disabled" : ""}>Neuer</button>
-      <span class="muted" style="font-size:12px;">Seite ${logPage + 1} von ${seiten}</span>
+      <span class="muted" style="font-size:var(--fs-s);">Seite ${logPage + 1} von ${seiten}</span>
       <button class="ghost" onclick="logTurnPage(1)"${logPage >= seiten - 1 ? " disabled" : ""}>Älter</button>
     </div>` : "";
 
@@ -141,10 +157,11 @@ function addLogEntry(gameState, msg, result, isNewDay){
   renderLog(gameState);
 }
 
-function buildSparklineSVG(values, color){
+function buildSparklineSVG(values, color, format){
   if(!values || values.length < 2){
-    return `<div style="font-size:11px; color:#a8b3c7; padding:8px 0; text-align:center;">Noch nicht genug Daten</div>`;
+    return `<div style="font-size:var(--fs-xs); color:var(--ink-dim); padding:8px 0; text-align:center;">Noch nicht genug Daten</div>`;
   }
+  const zeigen = format || (v => Math.round(v));
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = (max - min) || 1;
@@ -155,21 +172,21 @@ function buildSparklineSVG(values, color){
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
   return `<svg width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
-    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" />
-  </svg>`;
+    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" />
+  </svg>
+  <div class="sparkLegend"><span>tiefster ${zeigen(min)}</span><span>höchster ${zeigen(max)}</span><span>jetzt <b>${zeigen(values[values.length - 1])}</b></span></div>`;
 }
 
 function renderSparklines(gameState){
   const ratingEl = document.getElementById("ratingSparkline");
   const budgetEl = document.getElementById("budgetSparkline");
   if(ratingEl) ratingEl.innerHTML = buildSparklineSVG(gameState.ratingHistory, "#ffb703");
-  if(budgetEl) budgetEl.innerHTML = buildSparklineSVG((gameState.budgetHistory || []).map(b => b / 1e6), "#2a9d8f");
+  if(budgetEl) budgetEl.innerHTML = buildSparklineSVG((gameState.budgetHistory || []).map(b => b / 1e6), "#2a9d8f", v => fmtNum(v));
 }
 
 function renderAll(gameState){
   renderTabBar();
   renderHeader(gameState);
-  renderOpponentPreview(gameState);
   renderNextMatch(gameState);
   renderMiniTable(gameState);
   renderOverviewStats(gameState);
@@ -193,7 +210,6 @@ function renderAll(gameState){
   renderNewsPanel(gameState);
   renderSeasonStats(gameState);
   renderSquadAnalysis(gameState);
-  renderNationBreakdown(gameState);
   renderSparklines(gameState);
   renderSeasonHistory(gameState);
   renderSeasonTrends(gameState);
@@ -258,7 +274,7 @@ function topAttributeTags(player){
   return [...ATTRIBUTES]
     .sort((a, b) => player.attributes[b] - player.attributes[a])
     .slice(0, 2)
-    .map(a => `<span class="tagIcon" title="${ATTRIBUTE_LABELS[a]} ${Math.round(player.attributes[a])}">${ATTRIBUTE_ICONS[a]}${Math.round(player.attributes[a])}</span>`)
+    .map(a => `<span class="tagIcon wide" title="${ATTRIBUTE_LABELS[a]} ${Math.round(player.attributes[a])}">${ATTRIBUTE_ICONS[a]}${Math.round(player.attributes[a])}</span>`)
     .join(" ");
 }
 

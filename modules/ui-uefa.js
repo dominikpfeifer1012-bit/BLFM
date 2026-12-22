@@ -91,7 +91,7 @@ function renderEuropeStatus(gameState){
       <tr><th class="n">#</th><th>Verein</th><th class="n">Sp</th><th class="n">Tore</th><th class="n">Pkt</th></tr>${tab.map((t, i) => {
         const zone = i < UEFA_DIRECT_R16 ? "var(--win)" : i < UEFA_PLAYOFF_UNTIL ? "var(--draw)" : "var(--loss)";
         const eigen = t.name === gameState.clubName ? ' class="highlight"' : "";
-        return `<tr${eigen} style="box-shadow:inset 3px 0 0 ${zone};"><td class="n">${i + 1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span> <span class="muted" style="font-size:11px;">${uefaCountryTag(t.country)}</span></td><td class="n">${t.played}</td><td class="n">${t.gf}:${t.ga}</td><td class="n"><b>${t.points}</b></td></tr>`;
+        return `<tr${eigen} style="box-shadow:inset 3px 0 0 ${zone};"><td class="n">${i + 1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span> <span class="muted" style="font-size:var(--fs-xs);">${uefaCountryTag(t.country)}</span></td><td class="n">${t.played}</td><td class="n">${t.gf}:${t.ga}</td><td class="n"><b>${t.points}</b></td></tr>`;
       }).join("")}</table></div>`;
   }
 
@@ -162,9 +162,9 @@ function renderUefaRanking(gameState){
     <tr><th class="n">#</th><th>Land</th><th class="n">5 Jahre</th><th class="n">Vorjahr</th><th class="n">laufend</th></tr>
     ${rang.slice(0, 20).map((r, i) => `<tr${r.key === eigenesLand ? ' class="highlight"' : ""}><td class="n">${i + 1}</td>
       <td>${uefaCountryTag(r.key)} ${r.name}${eps.includes(r.key) ? ' <span class="badge win" title="Zusätzlicher CL-Platz">+1 CL</span>' : ""}</td>
-      <td class="n"><b>${r.total.toFixed(1)}</b></td><td class="n">${r.last.toFixed(1)}</td><td class="n">${r.current.toFixed(1)}</td></tr>`).join("")}
+      <td class="n"><b>${fmtNum(r.total)}</b></td><td class="n">${fmtNum(r.last)}</td><td class="n">${fmtNum(r.current)}</td></tr>`).join("")}
   </table></div>
-  <p class="muted" style="font-size:12px; margin-top:8px;">${gameState.clubName}: <b>${getClubCoefficient(gameState, gameState.clubName).toFixed(1).replace(".", ",")}</b></p>`;
+  <p class="muted" style="font-size:var(--fs-s); margin-top:8px;">${gameState.clubName}: <b>${getClubCoefficient(gameState, gameState.clubName).toFixed(1).replace(".", ",")}</b></p>`;
 }
 
 // ---------- Ehrentafel ----------
@@ -173,6 +173,7 @@ function renderUefaRanking(gameState){
 let honoursFilter = "alle";
 function setHonoursFilter(wert){
   honoursFilter = wert;
+  showStatsPage("titel");
   renderHonours(gameState);
   const el = document.getElementById("honoursList");
   if(el && wert !== "alle" && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });

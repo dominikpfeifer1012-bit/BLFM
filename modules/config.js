@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "18";
+const GAME_BUILD = "19";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -421,6 +421,7 @@ const UNDERDOG_BONUS_PER_POINT = 15000;
 
 const SELL_FACTOR = 0.9;
 const MIN_SQUAD_SIZE = 18;
+const LINEUP_GAP_MIN_PENALTY = 4;   // ab diesem Abzug gilt ein Platz als Notloesung
 const TOTAL_MATCHDAYS = 34;
 
 // Eine gemeinsame Torformel fuer alle Spiele (eigene Liga, Schattenligen,

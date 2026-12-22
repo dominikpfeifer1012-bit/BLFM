@@ -147,9 +147,9 @@ check("Rotation schont müde Stammspieler", () => {
   const stamm=elf.find(p=>p.pos!=="TW");
   const bank=gs.squad.find(p=>!elf.includes(p) && p.pos!=="TW" && !w.isUnavailable(p,1));
   if(!stamm||!bank) return "keine Testspieler";
-  const sicher={pos:bank.pos, strength:bank.strength, attributes:bank.attributes, consecutiveStarts:bank.consecutiveStarts, morale:bank.morale};
+  const sicher={pos:bank.pos, strength:bank.strength, attributes:bank.attributes, consecutiveStarts:bank.consecutiveStarts, morale:bank.morale, altPos:bank.altPos};
   // Gleich stark, gleiche Position, gleiche Stimmung: der Ersatz ist kaum schwächer.
-  Object.assign(bank,{pos:stamm.pos, strength:stamm.strength, attributes:JSON.parse(JSON.stringify(stamm.attributes)), consecutiveStarts:0, morale:stamm.morale});
+  Object.assign(bank,{pos:stamm.pos, strength:stamm.strength, attributes:JSON.parse(JSON.stringify(stamm.attributes)), consecutiveStarts:0, morale:stamm.morale, altPos:stamm.altPos});
   stamm.consecutiveStarts=6;
   gs.autoRotate=true;
   const mitRotation=w.getStartingXI(gs.squad,1);

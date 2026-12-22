@@ -477,7 +477,7 @@ function finishSeason(){
   if(Math.abs(gameState.clubStature - statureBefore) >= 0.1){
     const rising = gameState.clubStature > statureBefore;
     addLogEntry(gameState,
-      `📈 Vereinsstanding ${rising ? "gestiegen" : "gesunken"}: ${statureBefore.toFixed(1)} → ${gameState.clubStature.toFixed(1)} — ${rising ? "höhere" : "geringere"} TV- und Sponsoreneinnahmen.`,
+      `📈 Vereinsstanding ${rising ? "gestiegen" : "gesunken"}: ${fmtNum(statureBefore)} → ${fmtNum(gameState.clubStature)} — ${rising ? "höhere" : "geringere"} TV- und Sponsoreneinnahmen.`,
       rising ? "win" : "loss");
   }
 
@@ -559,7 +559,7 @@ function logStrengthDrift(changes){
   (changes.events || []).filter(e => e.division && (isTopDivision(e.division) || getDivisionCountry(e.division) === land))
     .forEach(e => addNews(gameState, texte[e.type](e.name, e), icons[e.type]));
   const sorted = changes.filter(c => c.division && getDivisionCountry(c.division) === land).sort((a, b) => b.delta - a.delta);
-  const fmt = c => `${c.name} ${c.delta > 0 ? "+" : ""}${c.delta.toFixed(1)} (jetzt ${c.after.toFixed(1)})`;
+  const fmt = c => `${c.name} ${c.delta > 0 ? "+" : ""}${fmtNum(c.delta)} (jetzt ${fmtNum(c.after)})`;
   const risers = sorted.filter(c => c.delta > 0.5).slice(0, 3);
   const fallers = sorted.filter(c => c.delta < -0.5).slice(-3).reverse();
   if(risers.length > 0) addLogEntry(gameState, `📈 Im Aufwind: ${risers.map(fmt).join(" · ")}`);

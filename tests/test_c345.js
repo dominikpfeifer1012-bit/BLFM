@@ -94,6 +94,7 @@ check("Das Pokalergebnis ist vermerkt", () => {
 check("Die Anzeige zeigt die erweiterten Spalten", () => {
   win.switchTab("verlauf");
   const t=$("seasonHistoryTable").textContent;
+  if(!$("tab-statistik").classList.contains("active") || !$("stats-protokoll").classList.contains("active")) return "Protokoll nicht geöffnet";
   return /Pokal/.test(t) && /Torjäger/.test(t) && /Verein/.test(t) ? true : "Spalten fehlen";
 });
 

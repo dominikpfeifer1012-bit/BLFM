@@ -97,7 +97,7 @@ function renderNewsPanel(gameState){
   const news = (gameState.news || []).slice(0, 8);
   el.innerHTML = news.length === 0
     ? '<p class="muted" style="margin:0;">Keine Meldungen.</p>'
-    : news.map(n => `<div class="newsRow"><span class="newsIcon">${n.icon}</span><span>${n.text}<span class="muted" style="font-size:11px;"> · ${n.matchday ? "Spieltag " + n.matchday : "Sommer"} ${n.season}/${String(n.season + 1).slice(2)}</span></span></div>`).join("");
+    : news.map(n => `<div class="newsRow"><span class="newsIcon">${n.icon}</span><span>${n.text}<span class="muted" style="font-size:var(--fs-xs);"> · ${n.matchday ? "Spieltag " + n.matchday : "Sommer"} ${n.season}/${String(n.season + 1).slice(2)}</span></span></div>`).join("");
 }
 
 // ---------- Auszeichnungen ----------

@@ -92,9 +92,21 @@ function getSellPrice(player){
   return wert;
 }
 
+// Zahl mit Dezimalkomma.
+function fmtNum(wert, stellen){
+  return wert.toFixed(stellen == null ? 1 : stellen).replace(".", ",");
+}
+
+// Deutsche Schreibweise; grosse Betraege mit weniger Stellen, damit sie in
+// Kacheln und Tabellen auf eine Zeile passen (6,55 / 40,2 / 204 Mio. €).
 function fmtMoney(value){
-  if(value >= 1000000) return (value / 1000000).toFixed(2) + " Mio. €";
-  return (value / 1000).toFixed(0) + " Tsd. €";
+  const betrag = Math.abs(value), minus = value < 0 ? "−" : "";
+  if(betrag >= 999500){
+    const mio = betrag / 1000000;
+    const stellen = mio >= 99.95 ? 0 : mio >= 9.995 ? 1 : 2;
+    return minus + fmtNum(mio, stellen) + " Mio. €";
+  }
+  return minus + (betrag / 1000).toFixed(0) + " Tsd. €";
 }
 
 // Platzierungspreisgeld: identisch fuer alle. Der Meistertitel bringt einem

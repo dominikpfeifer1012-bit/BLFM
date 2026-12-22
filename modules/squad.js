@@ -416,14 +416,6 @@ function teamRating(squad, currentMatchday1Based){
   return getTeamRatingBreakdown(squad, currentMatchday1Based).rating;
 }
 
-function sortSquadByPosition(squad){
-  return [...squad].sort((a, b) => {
-    const posDiff = POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos);
-    if(posDiff !== 0) return posDiff;
-    return b.strength - a.strength;
-  });
-}
-
 function canSellFromSquad(squad){
   return squad.length > MIN_SQUAD_SIZE;
 }

@@ -50,7 +50,12 @@ function handleRenewContract(playerId, jahre){
 
 // Der Transfers-Tab ist immer erreichbar. Ob gehandelt werden darf,
 // entscheidet die Kauf- bzw. Verkaufslogik.
-function openTransferMarket(){
+function openTransferMarket(pos){
+  if(pos){
+    resetPoolFilters();
+    poolFilters.pos = pos;
+    document.getElementById("marketList").innerHTML = "";
+  }
   switchTab("transfers");
   renderMarket(gameState);
 }
@@ -79,13 +84,14 @@ function handleSellPlayer(squadIndex){
   const result = sellPlayerToPool(gameState, squadIndex);
   if(!result.success){
     showToast(result.message, "error");
-    return;
+    return false;
   }
   gameState.seasonTransferIn = (gameState.seasonTransferIn || 0) + (result.erloes || 0);
   addLogEntry(gameState, result.message);
   showToast(result.message, "success");
   renderMarket(gameState);
   refreshSquadViews();
+  return true;
 }
 
 function autoSave(){

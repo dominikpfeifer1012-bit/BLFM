@@ -67,8 +67,8 @@ function renderPhilosophyBlock(gameState){
         `<option value="${k}"${k === gameState.philosophy ? " selected" : ""}>${PHILOSOPHIES[k].icon} ${PHILOSOPHIES[k].label}</option>`).join("")}</select>`
     : `<b>${ph.icon} ${ph.label}</b>`;
   return `<p class="eyebrow" style="margin-top:12px;">Spielphilosophie</p>
-    <p style="margin:2px 0 2px;">${wahl} ${PHILOSOPHIES[gameState.philosophy] ? `<span class="muted" style="font-size:12px;">${passt ? "· passt zum Verein" : "· passt nicht zum Profil"}</span>` : ""}</p>
-    <p class="muted" style="margin:0 0 6px; font-size:12px;">${ph.text}${canChangePhilosophy(gameState) ? "" : " · Wechsel nur zwischen den Saisons"}</p>`;
+    <p style="margin:2px 0 2px;">${wahl} ${PHILOSOPHIES[gameState.philosophy] ? `<span class="muted" style="font-size:var(--fs-s);">${passt ? "· passt zum Verein" : "· passt nicht zum Profil"}</span>` : ""}</p>
+    <p class="muted" style="margin:0 0 6px; font-size:var(--fs-s);">${ph.text}${canChangePhilosophy(gameState) ? "" : " · Wechsel nur zwischen den Saisons"}</p>`;
 }
 
 // ---------- Derbys ----------

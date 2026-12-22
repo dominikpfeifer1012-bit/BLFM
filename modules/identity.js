@@ -378,7 +378,7 @@ function renderIdentityBlock(gameState){
   if(p.patience !== 1) eff.push(p.patience > 1 ? "ungeduldiger Vorstand" : "geduldiger Vorstand");
   return `<p class="eyebrow" style="margin-top:12px;">Vereinsprofil</p>
     <p style="margin:2px 0 4px;"><b>${p.icon} ${p.label}</b></p>
-    <p class="muted" style="margin:0 0 8px; font-size:12px;">${eff.join(" · ")}</p>
+    <p class="muted" style="margin:0 0 8px; font-size:var(--fs-s);">${eff.join(" · ")}</p>
     ${ziele.length ? `<p class="eyebrow">Nebenziele</p>
       ${ziele.map(z => `<p style="margin:2px 0;">${z.met ? "✅" : "⬜"} ${z.label} <span class="muted">· ${z.stand}</span></p>`).join("")}` : ""}`;
 }

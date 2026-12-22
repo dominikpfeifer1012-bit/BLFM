@@ -352,10 +352,12 @@ function createMarketReport(gameState, scout){
   const region = SCOUT_REGIONS[scout.region];
   const positionen = new Set(getLinePositions(scout.line));
   const eigene = getOwnClubStrength(gameState);
+  // Nur Spieler, die auch zu uns wechseln wuerden.
+  const grenze = getTransferInterestLimit(gameState);
   const kandidaten = ((gameState.pool && gameState.pool.players) || []).filter(p =>
     region.nats.includes(p.nat) && positionen.has(p.pos)
     && (scout.focus === "jung" ? p.age <= 23 : p.age <= 33)
-    && p.strength >= eigene - 22 && !findReportFor(gameState, p.id)
+    && p.strength >= eigene - 22 && p.strength <= grenze && !findReportFor(gameState, p.id)
     && !(gameState.scouted && gameState.scouted[p.id]));
   if(!kandidaten.length) return null;
   // Gute Scouts finden eher die Unterschaetzten.

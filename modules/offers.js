@@ -186,7 +186,7 @@ function renderOfferPanel(gameState){
   if(!el) return;
   const offers = ensureOffers(gameState);
   if(offers.length === 0){
-    el.innerHTML = `<p class="muted" style="margin:0;">Keine Angebote.</p>`;
+    el.innerHTML = `<p class="muted" style="margin:0;">Keine Angebote. Verkaufen kannst du jederzeit im Fenster: im <a class="textLink" onclick="switchTab('kader')">Kader</a> auf den Spieler tippen.</p>`;
     return;
   }
   el.innerHTML = offers.map(o => {
@@ -278,7 +278,8 @@ function renderLoanPanel(gameState){
   const el = document.getElementById("loanPanel");
   if(!el) return;
   const loans = ensureLoans(gameState);
-  el.innerHTML = loans.length === 0
-    ? '<p class="muted" style="margin:0;">Keine Leihspieler.</p>'
-    : loans.map(l => `<div class="contractRow"><span><b>${l.player.pos}</b> ${l.player.name} <span class="muted">· ${Math.round(l.player.strength)} · ${l.player.age} J.</span></span><span class="muted">bei ${l.club} bis Saisonende</span></div>`).join("");
+  // Ohne Leihspieler braucht es die Karte nicht.
+  const karte = document.getElementById("loanCard");
+  if(karte) karte.style.display = loans.length ? "" : "none";
+  el.innerHTML = loans.map(l => `<div class="contractRow"><span><b>${l.player.pos}</b> ${l.player.name} <span class="muted">· ${Math.round(l.player.strength)} · ${l.player.age} J.</span></span><span class="muted">bei ${l.club} bis Saisonende</span></div>`).join("");
 }

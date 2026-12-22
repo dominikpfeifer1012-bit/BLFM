@@ -16,7 +16,7 @@ function renderSeasonHistory(gameState){
   const movementLabel = { promoted: "⬆️", relegated: "⬇️", stayed: "" };
 
   let html = `<tr><th>Saison</th><th>Verein</th><th>Liga</th><th class="n">Platz</th>
-    <th class="n">Pkt</th><th>Pokal</th><th>Europa</th><th>Torjäger</th></tr>`;
+    <th class="n">Pkt</th><th>Pokal</th><th>Europa</th><th class="hideMobile">Torjäger</th></tr>`;
 
   [...gameState.seasonHistory].reverse().forEach(sn => {
     const liga = getDivisionTag(sn.division || 1);
@@ -33,12 +33,12 @@ function renderSeasonHistory(gameState){
     html += `<tr>
       <td class="n">${sn.season}/${(sn.season + 1) % 100}</td>
       <td>${sn.club || gameState.clubName}</td>
-      <td>${liga}</td>
+      <td style="white-space:nowrap;">${liga}</td>
       <td class="n">${meister ? "🏆 " : ""}${sn.finalPosition}${movementLabel[sn.movement] || ""}</td>
       <td class="n">${sn.points != null ? sn.points : "—"}</td>
-      <td style="font-size:12px;">${pokal}</td>
-      <td style="font-size:12px;">${europa}</td>
-      <td style="font-size:12px;">${torjaeger}</td>
+      <td style="font-size:var(--fs-s);">${pokal}</td>
+      <td style="font-size:var(--fs-s);">${europa}</td>
+      <td class="hideMobile" style="font-size:var(--fs-s);">${torjaeger}</td>
     </tr>`;
   });
   container.innerHTML = html;
@@ -60,7 +60,7 @@ function renderTopScorers(gameState){
     html += `<tr${e.eigen ? ' class="highlight"' : ""}>
       <td class="n">${i + 1}</td>
       <td>${nat ? nat.flag + " " : ""}${POSITION_ICONS[e.pos] || ""} ${e.name}</td>
-      <td style="font-size:12px;">${e.club}</td>
+      <td style="font-size:var(--fs-s);">${e.club}</td>
       <td class="n"><b>${e.goals}</b></td></tr>`;
   });
   container.innerHTML = html;
@@ -85,7 +85,7 @@ function renderSeasonStats(gameState){
   if(!el) return;
   const { row, position } = getOwnTeamRow(gameState);
   const played = row ? row.played : 0;
-  const ppg = played > 0 ? (row.points / played).toFixed(2) : "0.00";
+  const ppg = played > 0 ? fmtNum(row.points / played, 2) : "0,00";
   const results = getOwnResults(gameState);
   const biggest = results.reduce((best, r) => {
     const margin = r.goalsFor - r.goalsAgainst;
@@ -96,8 +96,8 @@ function renderSeasonStats(gameState){
     statBox("Platz", position, `von ${gameState.teams.length}`, true) +
     statBox("Punkte", row ? row.points : 0, `${ppg} pro Spiel`) +
     statBox("Siege", row ? row.won : 0, `${row ? row.drawn : 0} U · ${row ? row.lost : 0} N`) +
-    statBox("Tore", row ? row.gf : 0, played ? `${(row.gf / played).toFixed(2)} pro Spiel` : "") +
-    statBox("Gegentore", row ? row.ga : 0, played ? `${(row.ga / played).toFixed(2)} pro Spiel` : "") +
+    statBox("Tore", row ? row.gf : 0, played ? `${fmtNum(row.gf / played, 2)} pro Spiel` : "") +
+    statBox("Gegentore", row ? row.ga : 0, played ? `${fmtNum(row.ga / played, 2)} pro Spiel` : "") +
     statBox("Höchster Sieg", biggest && biggest.margin > 0 ? `${biggest.r.goalsFor}:${biggest.r.goalsAgainst}` : "—",
       biggest && biggest.margin > 0 ? `vs. ${biggest.r.opponent}` : "");
 }
@@ -117,38 +117,17 @@ function renderSquadAnalysis(gameState){
   const talent = [...squad].sort((a, b) => sicht(b).mid - sicht(a).mid)[0];
 
   el.innerHTML =
-    statBox("Ø Bewertung", avg(squad.map(p => p.strength)).toFixed(1), null, true) +
-    statBox("Ø Alter", avg(squad.map(p => p.age)).toFixed(1), `${veterans} über ${RETIREMENT_MIN_AGE - 1}`) +
+    statBox("Ø Bewertung", fmtNum(avg(squad.map(p => p.strength))), null, true) +
+    statBox("Ø Alter", fmtNum(avg(squad.map(p => p.age))), `${veterans} über ${RETIREMENT_MIN_AGE - 1}`) +
     statBox("Eigengewächse", youth, `von ${squad.length}`) +
     statBox("Bester", Math.round(best.strength), best.name) +
     statBox("Größtes Potenzial", sicht(talent).text, talent.name) +
     ATTRIBUTES.map(a => {
       const werte = squad.filter(p => p.attributes).map(p => p.attributes[a]);
-      return werte.length ? statBox(`Ø ${ATTRIBUTE_LABELS[a]}`, avg(werte).toFixed(1)) : "";
+      return werte.length ? statBox(`Ø ${ATTRIBUTE_LABELS[a]}`, fmtNum(avg(werte))) : "";
     }).join("") +
     statBox("Ø Stimmung", Math.round(getSquadMoraleAverage(squad)),
       `${squad.filter(p => getMorale(p) >= 85).length} begeistert`);
-}
-
-function renderNationBreakdown(gameState){
-  const el = document.getElementById("nationBreakdown");
-  if(!el) return;
-  const counts = {};
-  gameState.squad.forEach(p => { if(p.nat) counts[p.nat] = (counts[p.nat] || 0) + 1; });
-  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-
-  if(entries.length === 0){ el.innerHTML = `<p class="muted">Keine Herkunftsdaten im Kader.</p>`; return; }
-  const max = entries[0][1];
-
-  el.innerHTML = entries.map(([code, count]) => {
-    const nat = NATIONALITY_BY_CODE[code];
-    return `<div style="display:flex; align-items:center; gap:10px; margin-bottom:7px;">
-      <span style="width:24px;">${nat ? nat.flag : ""}</span>
-      <span style="flex:0 0 116px; font-size:13px;">${nat ? nat.name : code}</span>
-      <span class="bar" style="flex:1;"><i style="width:${(count / max) * 100}%;"></i></span>
-      <span class="num" style="width:22px; text-align:right; font-size:13px;">${count}</span>
-    </div>`;
-  }).join("");
 }
 
 // Spielplan mit allen Terminen der Saison, Pokaltermine eingeordnet.
@@ -163,8 +142,8 @@ function renderRecords(gameState){
     <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;
       padding:8px 0; border-bottom:1px solid var(--line);">
       <span class="eyebrow" style="flex:0 0 auto;">${label}</span>
-      <span style="text-align:right; font-size:13px;">${wert}${
-        zusatz ? `<br><span class="muted" style="font-size:11px;">${zusatz}</span>` : ""}</span>
+      <span style="text-align:right; font-size:var(--fs-m);">${wert}${
+        zusatz ? `<br><span class="muted" style="font-size:var(--fs-xs);">${zusatz}</span>` : ""}</span>
     </div>`;
 
   const saison = s => s ? `Saison ${s}/${(s + 1) % 100}` : "";
@@ -211,7 +190,7 @@ function renderRecords(gameState){
 function buildTrendChart(werte, beschriftungen, farbe, invertiert){
   const gueltig = werte.map((w, i) => ({ w, i })).filter(x => x.w != null);
   if(gueltig.length < 2){
-    return `<p class="muted" style="text-align:center; padding:14px 0; font-size:12px;">
+    return `<p class="muted" style="text-align:center; padding:14px 0; font-size:var(--fs-s);">
       Ab zwei Saisons.</p>`;
   }
 
@@ -239,7 +218,7 @@ function buildTrendChart(werte, beschriftungen, farbe, invertiert){
       <polyline points="${punkte.join(" ")}" fill="none" stroke="${farbe}" stroke-width="1.6"
         vector-effect="non-scaling-stroke" />
     </svg>
-    <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--ink-faint); margin-top:2px;">
+    <div style="display:flex; justify-content:space-between; font-size:var(--fs-xs); color:var(--ink-faint); margin-top:2px;">
       <span>${beschriftungen[erster.i]}</span>
       <span>${pfeil} ${beschriftungen[letzter.i]}</span>
     </div>`;
@@ -250,8 +229,9 @@ function renderSeasonTrends(gameState){
   if(!el) return;
 
   const historie = [...(gameState.seasonHistory || [])];
-  if(historie.length === 0){
-    el.innerHTML = `<p class="muted">Noch keine abgeschlossene Saison.</p>`;
+  // Eine Entwicklung braucht zwei Punkte; vorher waeren es zehn leere Kacheln.
+  if(historie.length < 2){
+    el.innerHTML = `<p class="muted" style="margin:0;">${historie.length === 0 ? "Noch keine abgeschlossene Saison." : "Ab der zweiten abgeschlossenen Saison."}</p>`;
     return;
   }
 
@@ -261,7 +241,7 @@ function renderSeasonTrends(gameState){
     const gueltig = werte.filter(w => w != null);
     const letzter = gueltig.length ? gueltig[gueltig.length - 1] : null;
     return `<div class="stat" style="padding:12px 14px;">
-      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:0 8px; flex-wrap:wrap;">
         <span class="k">${titel}</span>
         <span class="num" style="font-size:15px; color:${farbe};">${letzter != null ? format(letzter) : "—"}</span>
       </div>
@@ -280,17 +260,17 @@ function renderSeasonTrends(gameState){
     ${karte("Platzierung", historie.map(s => s.finalPosition), "var(--gold)", v => "Platz " + zahl(v), true,
       "niedriger ist besser")}
     ${karte("Punkte", historie.map(s => s.points), "var(--win)", zahl, false)}
-    ${karte("Vereinsstanding", historie.map(s => s.stature), "var(--info)", v => v.toFixed(1), false,
+    ${karte("Vereinsstanding", historie.map(s => s.stature), "var(--info)", v => fmtNum(v), false,
       "bestimmt die Einnahmen")}
     ${karte("Teambewertung", historie.map(s => s.teamRating), "var(--gold)", zahl, false)}
     ${karte("Kaderwert", historie.map(s => s.squadValue), "var(--win)", geld, false)}
     ${karte("Gehaltslast", historie.map(s => s.salaryTotal), "var(--loss)", geld, true,
       "pro Saison")}
     ${karte("Transferbilanz", bilanz, "var(--info)",
-      v => (v >= 0 ? "+" : "") + fmtMoney(Math.abs(v)), false, "Erlöse minus Ablösen")}
+      v => (v > 0 ? "+" : "") + fmtMoney(v), false, "Erlöse minus Ablösen")}
     ${karte("Eigengewächse", historie.map(s => s.youthProducts), "var(--win)", zahl, false,
       "im Kader")}
-    ${karte("Altersschnitt", historie.map(s => s.avgAge), "var(--ink-dim)", v => v.toFixed(1), false)}
+    ${karte("Altersschnitt", historie.map(s => s.avgAge), "var(--ink-dim)", v => fmtNum(v), false)}
     ${karte("Stimmung", historie.map(s => s.morale), "var(--draw)", zahl, false)}
   </div>
   ${renderTrendSummary(historie)}`;
@@ -313,7 +293,7 @@ function renderTrendSummary(historie){
   if(erste.stature != null && letzte.stature != null){
     const d = letzte.stature - erste.stature;
     if(Math.abs(d) >= 2){
-      saetze.push(`Standing ${erste.stature.toFixed(1)} → ${letzte.stature.toFixed(1)}`);
+      saetze.push(`Standing ${fmtNum(erste.stature)} → ${fmtNum(letzte.stature)}`);
     }
   }
 
@@ -332,5 +312,5 @@ function renderTrendSummary(historie){
   if(vereine.length > 1) saetze.push(`Stationen: ${vereine.join(", ")}`);
 
   if(saetze.length === 0) return "";
-  return `<p class="muted" style="margin:14px 0 0; font-size:13px;">${saetze.join(" · ")}</p>`;
+  return `<p class="muted" style="margin:14px 0 0; font-size:var(--fs-m);">${saetze.join(" · ")}</p>`;
 }

@@ -143,7 +143,7 @@ console.log("\n--- Eigenschaften und Rollen ---");
     const rnd=w.Math.random; w.Math.random=()=>0.05; const t=w.pickGoalScorerWithType(xi, gs.roles); w.Math.random=rnd;
     return t.player===schuetze && t.type==="Elfmeter" ? true : `${t.player&&t.player.name} ${t.type}`;
   });
-  check("Rollenauswahl im Kader-Tab", () => { w.switchTab("kader"); const h=$("lineupControls").innerHTML; return /Elfmeter/.test(h)&&/Freistöße/.test(h) ? true : "fehlt"; });
+  check("Rollenauswahl im Kader-Tab", () => { w.switchTab("kader"); const h=$("lineupExtras").innerHTML; return /Elfmeter/.test(h)&&/Freistöße/.test(h) ? true : "fehlt"; });
   check("Ältere Spielstände bekommen Eigenschaften", () => { const p=gs.squad[0]; delete p.traits; w.ensurePlayerTraits([p]); return Array.isArray(p.traits) ? true : "keine"; });
 }
 

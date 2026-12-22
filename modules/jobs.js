@@ -145,7 +145,7 @@ function renderJobMarket(gameState){
     <div class="tableWrap"><table id="jobTable">
       <tr><th>Verein</th><th class="n">Stärke</th><th class="n">Ruf</th><th class="hideMobile">Chance</th><th></th></tr>
       ${liste.map(c => `<tr>
-        <td><b>${c.name}</b><br><span class="muted" style="font-size:11px;">${getDivisionTag(c.division)} · ${getProfileBadge(gameState, c.name, true)}</span></td>
+        <td><b>${c.name}</b><br><span class="muted" style="font-size:var(--fs-xs);">${getDivisionTag(c.division)} · ${getProfileBadge(gameState, c.name, true)}</span></td>
         <td class="n">${Math.round(c.strength)}</td>
         <td class="n" style="color:${ruf >= c.requirement ? "var(--win)" : "var(--ink-dim)"};">${c.requirement}</td>
         <td class="muted hideMobile">${c.open && !c.status ? chanceText(c) : ""}</td>
