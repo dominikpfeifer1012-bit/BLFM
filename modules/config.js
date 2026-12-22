@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "22";
+const GAME_BUILD = "23";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -56,6 +56,9 @@ const SQUAD_COMPOSITION = [
 ];
 
 const POSITION_ORDER = ["TW","RV","IV","LV","DM","ZM","LM","RM","OM","ST"];
+
+const POSITION_NAMES = { TW:"Torwart", RV:"Rechtsverteidiger", IV:"Innenverteidiger", LV:"Linksverteidiger", DM:"Sechser",
+  ZM:"Achter", LM:"Linksaußen", RM:"Rechtsaußen", OM:"Zehner", ST:"Stürmer" };
 
 const POSITION_ICONS = {
   TW: "🧤", RV: "🛡️", IV: "🧱", LV: "🛡️", DM: "🔒",
@@ -376,15 +379,15 @@ const EURO_CLUBS = [
 ];
 
 const ACHIEVEMENTS = [
-  { key:"firstWin", label:"🏆 Erster Sieg", desc:"Ersten Pflichtsieg eingefahren" },
-  { key:"winStreak5", label:"🔥 5 Siege in Folge", desc:"Fünf Spiele in Serie gewonnen" },
-  { key:"champion", label:"👑 Meister", desc:"Eine Saison in einer ersten Liga auf Platz 1 beendet" },
-  { key:"topFour", label:"⭐ Europapokal-Rang", desc:"Eine Saison in einer ersten Liga unter den Top 4 beendet" },
-  { key:"bigSigning", label:"💎 Königstransfer", desc:"Einen Spieler für über 50% des verfügbaren Budgets verpflichtet" },
-  { key:"cupWinner", label:"🏆 Pokalsieger", desc:"Den nationalen Pokal gewonnen" },
-  { key:"europeChampion", label:"🌍 Europapokalsieger", desc:"Den Europapokal gewonnen" },
-  { key:"promotion", label:"⬆️ Aufstieg", desc:"In eine höhere Liga aufgestiegen" },
-  { key:"youthStar", label:"🌱 Eigengewächs", desc:"Einen Jugendspieler auf Bewertung 85 entwickelt" }
+  { key:"firstWin", label:"Erster Sieg", desc:"Drei Punkte. Der Rest kommt von allein." },
+  { key:"winStreak5", label:"Lauf", desc:"Fünf Siege am Stück" },
+  { key:"champion", label:"Meister", desc:"Meister in einer ersten Liga" },
+  { key:"topFour", label:"Europa ruft", desc:"Unter den ersten vier einer ersten Liga" },
+  { key:"bigSigning", label:"Königstransfer", desc:"Mehr als das halbe Budget für einen Mann" },
+  { key:"cupWinner", label:"Pokalsieger", desc:"Den nationalen Pokal geholt" },
+  { key:"europeChampion", label:"König von Europa", desc:"Einen Europapokal gewonnen" },
+  { key:"promotion", label:"Aufstieg", desc:"Eine Liga höher" },
+  { key:"youthStar", label:"Einer von uns", desc:"Ein Eigengewächs mit Stärke 85" }
 ];
 
 const PRICE_CONFIG = {
@@ -573,10 +576,41 @@ const YOUTH_TALENT_CHANCE = 0.1;    // Chance auf ein Ausnahmetalent
 const YOUTH_TALENT_BONUS = 8;       // zusaetzliches Potenzial eines Ausnahmetalents
 const YOUTH_STAR_ACHIEVEMENT_RATING = 85;
 
-const LOG_MAX_ENTRIES = 300;
-// Wie viele Eintraege gleichzeitig im Protokoll stehen. Ohne Begrenzung
-// waechst der Seiteninhalt mit jeder Saison und das Zeichnen wird langsam.
-const LOG_PAGE_SIZE = 40;
+// Trainerhandy: so viele Nachrichten je Termin, nach dem Vorspulen und im Speicher
+const PHONE_PER_DAY = 3;
+const PHONE_PER_BATCH = 6;
+const PHONE_MAX = 160;
+const PHONE_MAX_TICKER = 40;
+// Antworten auf dem Handy: Wirkung auf die Stimmung und die Beine
+const UNHAPPY_REPORT_GAP = 5;            // so viele Spieltage bis zur naechsten Klage
+const UNHAPPY_MAX_BELOW_TEAM = 8;        // schwaechere Reservisten sind kein Thema
+const BENCH_REPORT_GAP = 9;               // Klage eines guten Ersatzmanns
+const BENCH_MAX_BELOW_TEAM = 3;
+const BENCH_MAX_START_SHARE = 0.35;
+const UNHAPPY_SCOLD_MORALE = 4;
+const UNHAPPY_IGNORED_MORALE = 5;
+const VOW_HOPE_MORALE = 6;               // "Er spielt im naechsten Spiel"
+const VOW_KEPT_MORALE = 8;
+const VOW_BROKEN_MORALE = 18;
+const TIRED_REPORT_GAP = 6;
+const TIRED_MIN_PLAYERS = 3;
+const YOUTH_READY_GAP = 4;
+const PLAIN_RESULT_CHANCE = 0.4;         // so oft schreibt die Kurve zu einem normalen Ergebnis
+const UPSET_GAP = 8;                     // ab diesem Staerkeunterschied eine Meldung im Ticker
+const REST_DAYS_MATCHES = 3;             // so viele Spiele frischer nach zwei freien Tagen
+const REST_DAYS_MALUS = 1;               // dafuer fehlt im naechsten Spiel die Abstimmung
+// Ansagen an die Presse (claims.js)
+const CLAIMS_PER_SEASON = 4;
+const CLAIM_GAP = 5;                     // Spieltage bis zur naechsten Frage
+const CLAIM_CUP_ROUND = 2;               // Pokal ab dem Viertelfinale
+const CLAIM_FROM_MATCHDAY = 14;          // Fragen zur Tabelle erst ab hier
+const CLAIM_TOP_GAP = 5;                 // so viel staerker ist ein Favorit
+const CLAIM_TOP_CHANCE = 0.35;
+const CLAIM_BOLD_MORALE = 4;
+const CLAIM_KEPT_MORALE = 4;
+const CLAIM_KEPT_PATIENCE = 4;
+const CLAIM_BROKEN_MORALE = 8;
+const CLAIM_BROKEN_PATIENCE = 6;
 
 // --- Vorstand und Saisonziel ---
 // Das Ziel richtet sich nach der Vereinsgroesse. Die Geduld sinkt, wenn du
@@ -610,18 +644,18 @@ const NEGLECT_PATIENCE = 8;
 // Vereinen mindestens Dritter werden. minStrength dient nur als Rueckfall,
 // falls keine Ligadaten vorliegen.
 const BOARD_GOALS_DIV1 = [
-  { maxRank: 1,  minStrength: 88, label: "Deutscher Meister",                target: 1 },
-  { maxRank: 4,  minStrength: 80, label: "Qualifikation für den Europapokal", target: 4 },
-  { maxRank: 8,  minStrength: 72, label: "Einstelliger Tabellenplatz",        target: 9 },
-  { maxRank: 12, minStrength: 64, label: "Gesicherter Mittelfeldplatz",       target: 13 },
-  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",                     target: 15 }
+  { maxRank: 1,  minStrength: 88, label: "Meisterschaft", target: 1 },
+  { maxRank: 4,  minStrength: 80, label: "Europa",        target: 4 },
+  { maxRank: 8,  minStrength: 72, label: "Einstellig",    target: 9 },
+  { maxRank: 12, minStrength: 64, label: "Mittelfeld",    target: 13 },
+  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt", target: 15 }
 ];
 const BOARD_GOALS_DIV2 = [
-  { maxRank: 2,  minStrength: 62, label: "Direkter Aufstieg",           target: 2 },
-  { maxRank: 3,  minStrength: 55, label: "Aufstiegsrelegation",         target: 3 },
-  { maxRank: 8,  minStrength: 48, label: "Vorderes Tabellendrittel",    target: 6 },
-  { maxRank: 12, minStrength: 44, label: "Gesicherter Mittelfeldplatz", target: 12 },
-  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",               target: 15 }
+  { maxRank: 2,  minStrength: 62, label: "Aufstieg",         target: 2 },
+  { maxRank: 3,  minStrength: 55, label: "Relegation",       target: 3 },
+  { maxRank: 8,  minStrength: 48, label: "Oberes Drittel",   target: 6 },
+  { maxRank: 12, minStrength: 44, label: "Mittelfeld",       target: 12 },
+  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",    target: 15 }
 ];
 
 // ============================================
@@ -844,8 +878,7 @@ const DIFFICULTIES = {
   schwer: { label: "Schwer", budget: 0.75, patience: 60, patienceLoss: 1.3, transferBonus: -4 }
 };
 
-// Liga-Leben: Nachrichten, Trainerwechsel, Transfers anderer Vereine
-const NEWS_MAX = 40;
+// Liga-Leben: Trainerwechsel und Transfers anderer Vereine
 const COACH_FIRE_CHANCE = 0.3;
 const AI_TRANSFERS_PER_WINDOW = 4;
 const TEAM_OF_SEASON_SLOTS = [
@@ -876,26 +909,26 @@ const REPUTATION_PROMOTION = 4;
 const REPUTATION_RELEGATION = 6;
 const REPUTATION_GROWTH_MAX = 4;         // Verein groesser gemacht: ein Punkt je Standing-Punkt
 
-// Finanzen: Sponsoren, Trainingslager, Unterhalt
-const SPONSOR_BASE = 1800000;               // pro Saison, mal (0,2 + Einnahmefaktor)
-// Vereinskasse: Was am Saisonende ueber dem ueblichen Transferbudget liegt,
-// geht zur Haelfte an den Verein. Die Kasse zahlt Ausbau und Schulden.
-const RESERVE_SWEEP_SHARE = 0.5;
-// Sonderbudget: Ein zufriedener Vorstand gibt einmal je Saison etwas frei.
+// Finanzen (finance.js)
+const SPONSOR_BASE = 1800000;            // pro Saison, mal (0,2 + Einnahmefaktor)
+const RESERVE_SWEEP_SHARE = 0.5;         // vom Ueberschuss ueber dem ueblichen Budget geht so viel an den Verein
+// Extra vom Praesidenten aus der Vereinskasse
 const SPECIAL_BUDGET_SHARE = 0.4;        // Anteil der Kasse
 const SPECIAL_BUDGET_MAX_SHARE = 0.5;    // hoechstens dieser Anteil des ueblichen Transferbudgets
 const SPECIAL_BUDGET_MIN = 500000;
-const SPECIAL_BUDGET_PATIENCE = 75;      // noetige Geduld
-const SPECIAL_BUDGET_COST = 15;          // so viel Geduld kostet die Bitte
-// Gehaltsrahmen: so viele Spieler, die etwas staerker sind als Standing oder Kader.
+const SPECIAL_BUDGET_PATIENCE = 75;      // so zufrieden muss er sein
+const SPECIAL_BUDGET_COST = 15;          // so viel strenger wird er
+const SPECIAL_BUDGET_DECLINED = 3;
+const SPECIAL_BUDGET_SUMMER_CHANCE = 0.5;
+// Gehaltsbudget: so viele Spieler, die etwas staerker sind als Standing oder Kader.
 const SALARY_FRAME_PLAYERS = 22;
 const SALARY_FRAME_MARGIN = 2.5;
 const SALARY_FRAME_MIN_ROOM = 1.05;      // mindestens etwas Luft ueber den laufenden Gehaeltern
 const FACILITY_UPKEEP_PER_LEVEL = 8000;     // pro Ausbaustufe und Spieltag (skaliert)
 const CAMP_TIERS = [
-  { key: "basis",   label: "Heimtrainingslager", icon: "🏠", costBase: 250000,  morale: 5,  boost: 0,   matchdays: 0 },
-  { key: "ausland", label: "Auslandslager",      icon: "✈️", costBase: 700000,  morale: 8,  boost: 1.5, matchdays: 8 },
-  { key: "premium", label: "Premium-Camp",       icon: "🌴", costBase: 1600000, morale: 12, boost: 2.5, matchdays: 12 }
+  { key: "basis",   label: "Sportschule", costBase: 250000,  morale: 5,  boost: 0,   matchdays: 0 },
+  { key: "ausland", label: "Südtirol",    costBase: 700000,  morale: 8,  boost: 1.5, matchdays: 8 },
+  { key: "premium", label: "Marbella",    costBase: 1600000, morale: 12, boost: 2.5, matchdays: 12 }
 ];
 
 // Angebote anderer Vereine fuer eigene Spieler (nur im Transferfenster)
@@ -996,6 +1029,12 @@ const POOL_DEV_DECLINE = 1.6;
 // Vereinsniveau und waechst dann darueber hinaus, steigt der Bestandsschnitt
 // von Saison zu Saison an.
 const POOL_INTAKE_BELOW_CLUB = 4;
+// Bis hierhin ist ein Teenager glaubhaft, darueber wird gestaucht: Wer einmal
+// 85 wird, steht mit 17 noch bei 76 und waechst bis 23 hinein. Ausgewachsene
+// Kader sind davon nicht betroffen, dort werden zu Starke einfach aelter.
+const TEEN_LEVEL = { 16: 67, 17: 71, 18: 75, 19: 79, 20: 82, 21: 85, 22: 88 };
+const TEEN_SQUEEZE = 0.4;
+const TEEN_OUTLIER = 4;
 
 // ============================================
 // Jugendmannschaft
@@ -1071,9 +1110,11 @@ const BOARD_REWARD_MAX = 8000000;
 
 // --- Vereinswechsel nach Entlassung ---
 const JOB_OFFER_COUNT = 3;
-// Spielphilosophie und Derbys (philosophy.js)
-const PHILOSOPHY_FIT_PATIENCE = 1;      // je Vorstandsbewertung, wenn die Philosophie zum Verein passt
-const PHILOSOPHY_FIT_JOB_BONUS = 0.1;   // hoehere Zusagechance bei passenden Vereinen
+// Spielidee und Derbys (idea.js)
+const IDEA_SETTLE_GAMES = 3;            // so viele Spiele, bis eine neue Idee sitzt
+const IDEA_UNSETTLED = { att: -0.5, def: -0.5 };
+const IDEA_FIT_PATIENCE = 1;            // je Vorstandsbewertung, wenn die Idee zum Verein passt
+const IDEA_FIT_JOB_BONUS = 0.1;         // hoehere Zusagechance bei passenden Vereinen
 const DERBY_EQUALIZER = 0.2;            // Torerwartungen ruecken um diesen Anteil zusammen
 const DERBY_MORALE = 5;
 const DERBY_PATIENCE = 3;
@@ -1098,6 +1139,7 @@ const SET_PIECE_TYPICAL_EDGE = 8;
 // Legenden und Beziehungen (legends.js)
 const LEGEND_MIN_APPS = 120;            // Pflichtspiele unter dem Trainer
 const LEGEND_MIN_GOALS = 50;
+const HERO_MIN_APPS = 60;                // ab hier haengt die Kurve an einem Spieler
 const FOLLOW_MIN_APPS = 30;             // so viele Spiele, damit ein Spieler folgen will
 const FOLLOW_MAX_AGE = 33;
 const FOLLOW_MAX_PLAYERS = 2;
@@ -1141,49 +1183,6 @@ const JOB_LEAK_CHANCE = 0.2;
 const JOB_LEAK_PATIENCE = 6;
 const JOB_OFFER_MAX_STRENGTH_DROP = 22;  // Angebote liegen unter dem letzten Verein
 const JOB_OFFER_MIN_STRENGTH_DROP = 4;
-
-// ============================================
-// Trainingsfokus
-// ============================================
-// Eine Entscheidung, die zwischen den Spieltagen getroffen wird. Jeder Fokus
-// hat einen Preis: Wer eine Seite verstaerkt, vernachlaessigt eine andere.
-//
-// attr: Faktoren auf die Entwicklung der einzelnen Attribute.
-// Weil der Gesamtwert der positionsgewichtete Schnitt ist, hilft ein Fokus
-// vor allem den Spielern, deren Position dieses Attribut braucht.
-const TRAINING_FOCUS = {
-  balanced: {
-    label: "Ausgeglichen",
-    desc: "",
-    attr: { def:1.0, pas:1.0, sho:1.0, pac:1.0 },
-    injury: 1.0, fatigue: 1.0, morale: 0, match: { att: 0, def: 0 }
-  },
-  offense: {
-    label: "Offensive",
-    desc: "Entwicklung Abschluss/Aufbau ↑, Abwehr ↓",
-    attr: { def:0.65, pas:1.35, sho:1.45, pac:1.0 },
-    injury: 1.0, fatigue: 1.0, morale: 0.1, match: { att: 2.5, def: -1.5 }
-  },
-  defense: {
-    label: "Defensive",
-    desc: "Entwicklung Abwehr ↑, Abschluss ↓",
-    attr: { def:1.50, pas:1.0, sho:0.60, pac:0.95 },
-    injury: 0.9, fatigue: 1.0, morale: -0.1, match: { att: -1.5, def: 2.5 }
-  },
-  athletics: {
-    label: "Athletik",
-    desc: "Entwicklung Tempo ↑↑",
-    attr: { def:0.88, pas:0.75, sho:0.88, pac:1.60 },
-    injury: 1.45, fatigue: 0.85, morale: -0.2, match: { att: 1, def: 1 }
-  },
-  regeneration: {
-    label: "Regeneration",
-    desc: "Entwicklung ↓, Stimmung ↑",
-    attr: { def:0.55, pas:0.55, sho:0.55, pac:0.55 },
-    injury: 0.55, fatigue: 0.45, morale: 0.9, match: { att: -1, def: -1 }
-  }
-};
-const DEFAULT_TRAINING = "balanced";
 
 // ============================================
 // Taktische Konter
@@ -1242,36 +1241,20 @@ const YOUTH_SALARY_FACTOR = 0.45;
 const SQUAD_REFILL_THRESHOLD = 20;
 
 // ============================================
-// Investitionen in den Verein
+// Ausbau des Vereins (facilities.js)
 // ============================================
-// Fuenf Bereiche mit je fuenf Stufen. Die Kosten steigen deutlich an, damit
-// der Ausbau ueber mehrere Saisons laeuft und mit Transfers um dasselbe
-// Budget konkurriert. Die Wirkung ist je Stufe angegeben.
+// Vier Bereiche mit je fuenf Stufen, eine Baustelle je Sommer. Die Kosten
+// zahlt die Vereinskasse, soweit sie reicht.
 const FACILITY_LEVELS = 5;
+const BUILD_ASK_UNTIL = 5;                // so lange fragt der Praesident nach der Baustelle
 const FACILITY_COSTS = [2000000, 3500000, 5500000, 8000000, 11500000];
 
 const FACILITIES = {
-  stadium: {
-    label: "Stadion",
-    icon: "🏟",
-    wirkung: stufe => `Kommerzeinnahmen +${stufe * 6}%`,
-    perLevel: 0.06
-  },
-  coaching: {
-    label: "Trainerstab",
-    icon: "📋",
-    wirkung: stufe => `Entwicklung +${stufe * 5}%`,
-    perLevel: 0.05
-  },
-  medical: {
-    label: "Medizin",
-    icon: "🩺",
-    wirkung: stufe => `Verletzungsrisiko −${stufe * 8}%`,
-    perLevel: 0.08
-  }
+  stadium:  { label: "Stadion",          perLevel: 0.06, text: n => `${n * 6} % mehr Einnahmen` },
+  coaching: { label: "Trainingszentrum", perLevel: 0.05, text: n => `Spieler entwickeln sich ${n * 5} % schneller` },
+  medical:  { label: "Reha-Zentrum",     perLevel: 0.08, text: n => `${n * 8} % weniger Verletzungen` },
+  academy:  { label: "Jugendinternat",   perLevel: 0,    text: n => `${ACADEMY_SQUAD_BASE + n * ACADEMY_SQUAD_PER_INFRA} Plätze, bessere Jahrgänge` }
 };
-// Jugendarbeit und Scouting liegen jetzt in der Akademie (academy.js,
-// scouting.js) und haben dort eigene Stufen, Personal und Kosten.
 
 // ============================================
 // Ligen
@@ -1326,31 +1309,31 @@ const REGIONAL_RELEGATION_STRENGTH_LOSS = 2;
 
 // Ziele fuer die dritte Liga
 const BOARD_GOALS_DIV3 = [
-  { maxRank: 2,  minStrength: 48, label: "Direkter Aufstieg",           target: 2 },
-  { maxRank: 3,  minStrength: 44, label: "Aufstiegsrelegation",         target: 3 },
-  { maxRank: 8,  minStrength: 40, label: "Vorderes Tabellendrittel",    target: 6 },
-  { maxRank: 12, minStrength: 36, label: "Gesicherter Mittelfeldplatz", target: 12 },
-  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",               target: 16 }
+  { maxRank: 2,  minStrength: 48, label: "Aufstieg",         target: 2 },
+  { maxRank: 3,  minStrength: 44, label: "Relegation",       target: 3 },
+  { maxRank: 8,  minStrength: 40, label: "Oberes Drittel",   target: 6 },
+  { maxRank: 12, minStrength: 36, label: "Mittelfeld",       target: 12 },
+  { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",    target: 16 }
 ];
 
 // Saisonziele aus der Ligagroesse: der Klassenerhalt haengt an der Zahl der
 // Absteiger, das Mittelfeld an der Groesse.
-function buildTopDivisionGoals(size, meister, sicher){
+function buildTopDivisionGoals(size, sicher){
   return [
-    { maxRank: 1,  minStrength: 88, label: meister,                             target: 1 },
-    { maxRank: 4,  minStrength: 80, label: "Qualifikation für den Europapokal", target: 4 },
-    { maxRank: 8,  minStrength: 72, label: "Einstelliger Tabellenplatz",        target: 9 },
-    { maxRank: 12, minStrength: 64, label: "Gesicherter Mittelfeldplatz",       target: Math.round(size * 0.72) },
-    { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",                     target: sicher }
+    { maxRank: 1,  minStrength: 88, label: "Meisterschaft", target: 1 },
+    { maxRank: 4,  minStrength: 80, label: "Europa",        target: 4 },
+    { maxRank: 8,  minStrength: 72, label: "Einstellig",    target: 9 },
+    { maxRank: 12, minStrength: 64, label: "Mittelfeld",    target: Math.round(size * 0.72) },
+    { maxRank: 99, minStrength: 0,  label: "Klassenerhalt", target: sicher }
   ];
 }
 function buildLowerDivisionGoals(size, direkt, playoffLabel, playoffBis, sicher){
   return [
-    { maxRank: 2,  minStrength: 62, label: "Direkter Aufstieg",           target: direkt },
-    { maxRank: 3,  minStrength: 55, label: playoffLabel,                  target: playoffBis },
-    { maxRank: 8,  minStrength: 48, label: "Vorderes Tabellendrittel",    target: Math.round(size / 3) },
-    { maxRank: 12, minStrength: 44, label: "Gesicherter Mittelfeldplatz", target: Math.round(size * 0.62) },
-    { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",               target: sicher }
+    { maxRank: 2,  minStrength: 62, label: "Aufstieg",         target: direkt },
+    { maxRank: 3,  minStrength: 55, label: playoffLabel,       target: playoffBis },
+    { maxRank: 8,  minStrength: 48, label: "Oberes Drittel",   target: Math.round(size / 3) },
+    { maxRank: 12, minStrength: 44, label: "Mittelfeld",       target: Math.round(size * 0.62) },
+    { maxRank: 99, minStrength: 0,  label: "Klassenerhalt",    target: sicher }
   ];
 }
 
@@ -1391,39 +1374,37 @@ const DIVISIONS = [
     goals: BOARD_GOALS_DIV3, europe: false },
   { nr: 4, country: "en", tier: 1, label: "Premier League", short: "PL",
     clubs: PREMIER_LEAGUE_CLUBS, revenueFactor: 1.3, staturePenalty: 0,
-    goals: buildTopDivisionGoals(20, "Englischer Meister", 17), europe: true, seam: SEAM_PLAYOFF },
+    goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 5, country: "en", tier: 2, label: "Championship", short: "CH",
     clubs: CHAMPIONSHIP_CLUBS, revenueFactor: 0.6, staturePenalty: 8,
-    goals: buildLowerDivisionGoals(24, 2, "Aufstiegs-Play-offs", 6, 21), europe: false },
+    goals: buildLowerDivisionGoals(24, 2, "Play-offs", 6, 21), europe: false },
   { nr: 6, country: "es", tier: 1, label: "LaLiga", short: "LL",
     clubs: LALIGA_CLUBS, revenueFactor: 1.0, staturePenalty: 0,
-    goals: buildTopDivisionGoals(20, "Spanischer Meister", 17), europe: true, seam: SEAM_PLAYOFF },
+    goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 7, country: "es", tier: 2, label: "LaLiga 2", short: "LL2",
     clubs: LALIGA2_CLUBS, revenueFactor: 0.4, staturePenalty: 8,
-    goals: buildLowerDivisionGoals(22, 2, "Aufstiegs-Play-offs", 6, 18), europe: false },
+    goals: buildLowerDivisionGoals(22, 2, "Play-offs", 6, 18), europe: false },
   { nr: 8, country: "it", tier: 1, label: "Serie A", short: "SA",
     clubs: SERIE_A_CLUBS, revenueFactor: 0.95, staturePenalty: 0,
-    goals: buildTopDivisionGoals(20, "Italienischer Meister", 17), europe: true, seam: SEAM_PLAYOFF },
+    goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 9, country: "it", tier: 2, label: "Serie B", short: "SB",
     clubs: SERIE_B_CLUBS, revenueFactor: 0.4, staturePenalty: 8,
-    goals: buildLowerDivisionGoals(20, 2, "Aufstiegs-Play-offs", 6, 16), europe: false },
+    goals: buildLowerDivisionGoals(20, 2, "Play-offs", 6, 16), europe: false },
   { nr: 10, country: "fr", tier: 1, label: "Ligue 1", short: "L1",
     clubs: LIGUE1_CLUBS, revenueFactor: 0.85, staturePenalty: 0,
-    goals: buildTopDivisionGoals(18, "Französischer Meister", 15), europe: true, seam: SEAM_FR },
+    goals: buildTopDivisionGoals(18, 15), europe: true, seam: SEAM_FR },
   { nr: 11, country: "fr", tier: 2, label: "Ligue 2", short: "L2",
     clubs: LIGUE2_CLUBS, revenueFactor: 0.35, staturePenalty: 8,
-    goals: buildLowerDivisionGoals(18, 2, "Aufstiegs-Play-offs", 5, 15), europe: false }
+    goals: buildLowerDivisionGoals(18, 2, "Play-offs", 5, 15), europe: false }
 ];
 
 // ============================================
 // Akademie: Infrastruktur, Jugendtrainer, Ruf
 // ============================================
-// Drei Teile statt eines Pauschalbonus. Infrastruktur kostet einmalig und
-// laufend, Jugendtrainer sind Personal mit Gehalt, der Ruf laesst sich nicht
-// kaufen: er waechst, wenn Eigengewaechse es schaffen und Titel kommen.
+// Infrastruktur und Jugendtrainer wachsen mit dem Ausbau des Vereins
+// (facilities.js). Der Ruf laesst sich nicht bauen: er waechst, wenn
+// Eigengewaechse es schaffen und Titel kommen.
 const ACADEMY_LEVELS = 5;
-const ACADEMY_INFRA_COSTS = [2000000, 3500000, 5500000, 8000000, 11500000];
-const ACADEMY_COACH_COSTS = [400000, 800000, 1300000, 2000000, 3000000];   // Verpflichtung
 const ACADEMY_COACH_UPKEEP = 9000;        // je Stufe und Spieltag (skaliert wie Anlagen)
 const ACADEMY_SQUAD_BASE = 12;            // Plaetze im Jugendkader
 const ACADEMY_SQUAD_PER_INFRA = 2;
@@ -1489,6 +1470,7 @@ const SCOUT_RANGE_PER_STAR = 2;            // Regionskenntnis macht Marktschaetz
 const SCOUT_NETWORK_BONUS = 0.4;           // mehr Scouting-Funde am Markt je 5 Sterne
 // Gefundene Talente (15–17)
 const PROSPECT_MAX = 12;
+const TALENT_CALL_FROM = 80;               // ab dieser Einschaetzung ruft der Scout an
 const PROSPECT_TTL = 15;                   // Spieltage, dann ist das Interesse weg
 const PROSPECT_STEAL_BASE = 0.02;          // je Spieltag, steigt mit dem Potenzial
 const PROSPECT_STEAL_PER_POINT = 0.004;    // je Potenzialpunkt ueber 70

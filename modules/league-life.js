@@ -1,5 +1,5 @@
 // ============================================
-// LEAGUE-LIFE.JS - Trainer, Liga-News, Auszeichnungen, Kapitaen, Schwierigkeit
+// LEAGUE-LIFE.JS - Trainer, Auszeichnungen, Kapitaen, Schwierigkeit
 // ============================================
 // Die Liga stand bisher still, sobald man auf den eigenen Verein schaute.
 // Jetzt haben alle Vereine Trainer, Krisenclubs wechseln sie, andere
@@ -38,14 +38,6 @@ function getCoachName(gameState, clubName){
   return c ? c.name : null;
 }
 
-// ---------- Nachrichten ----------
-
-function addNews(gameState, text, icon){
-  gameState.news = gameState.news || [];
-  gameState.news.unshift({ season: gameState.season, matchday: gameState.matchday, icon: icon || "📰", text });
-  if(gameState.news.length > NEWS_MAX) gameState.news.length = NEWS_MAX;
-}
-
 // Krisenclubs trennen sich von ihrem Trainer — an den Bewertungsterminen.
 function checkCoachChanges(gameState){
   if(!getBoardCheckpoints(gameState).includes(gameState.matchday)) return;
@@ -63,11 +55,12 @@ function checkCoachChanges(gameState){
       gameState.coaches[t.name] = neu;
       const offen = Math.random() < JOB_INTERIM_CHANCE && openVacancy(gameState, t.name);
       if(ehemalig){
-        addNews(gameState, `${neu.name}, früher dein Spieler bei ${ehemalig.formerClub}, ist neuer Trainer von ${t.name}.`, "🎓");
+        tick(gameState, `${t.name} hat einen neuen Trainer: ${neu.name}, früher Spieler unter ${gameState.manager || "dir"} bei ${ehemalig.formerClub}.`, 60);
         return;
       }
       // Nachrichten nur aus dem eigenen Land, sonst wird die Liste zur Flut.
-      if(land === getOwnCountry(gameState)) addNews(gameState, `${t.name} trennt sich nach Platz ${sortiert.indexOf(t) + 1} von ${alt ? alt.name : "seinem Trainer"}. ${offen ? `${neu.name} übernimmt bis zum Sommer.` : `Nachfolger: ${neu.name}.`}`, "🔄");
+      if(land === getOwnCountry(gameState)) tick(gameState, `${t.name} feuert ${alt ? alt.name : "den Trainer"}. ${offen ? `${neu.name} macht es bis zum Sommer.` : `Es übernimmt ${neu.name}.`}`,
+        nr === gameState.division ? 38 : 20);
     });
   });
   if(gameState.matchday === getBoardCheckpoints(gameState)[1]) openLateVacancies(gameState);
@@ -89,15 +82,6 @@ function simulateAiTransfers(gameState){
     moveBetweenClubs(gameState, p, randChoice(ziele));
     n++;
   }
-}
-
-function renderNewsPanel(gameState){
-  const el = document.getElementById("newsPanel");
-  if(!el) return;
-  const news = (gameState.news || []).slice(0, 8);
-  el.innerHTML = news.length === 0
-    ? '<p class="muted" style="margin:0;">Keine Meldungen.</p>'
-    : news.map(n => `<div class="newsRow"><span class="newsIcon">${n.icon}</span><span>${n.text}<span class="muted" style="font-size:var(--fs-xs);"> · ${n.matchday ? "Spieltag " + n.matchday : "Sommer"} ${n.season}/${String(n.season + 1).slice(2)}</span></span></div>`).join("");
 }
 
 // ---------- Auszeichnungen ----------
@@ -173,11 +157,11 @@ function setCaptain(gameState, playerId){
   const neu = (gameState.squad || []).find(p => p.id === playerId);
   if(!neu) return { success: false, message: "Spieler nicht gefunden." };
   const alt = (gameState.squad || []).find(p => p.id === gameState.captainId);
-  if(alt && alt.id === neu.id) return { success: false, message: `${neu.name} ist bereits Kapitän.` };
+  if(alt && alt.id === neu.id) return { success: false, message: `${neu.name} trägt die Binde schon.` };
   if(alt) setMorale(alt, getMorale(alt) - CAPTAIN_DEPOSED_MORALE);
   setMorale(neu, getMorale(neu) + CAPTAIN_APPOINTED_MORALE);
   gameState.captainId = neu.id;
-  return { success: true, message: `©️ ${neu.name} ist neuer Kapitän${alt ? ` — ${alt.name} ist enttäuscht` : ""}.` };
+  return { success: true, message: `${lastName(neu.name)} trägt jetzt die Binde.${alt ? ` ${lastName(alt.name)} hat sie wortlos abgegeben.` : ""}` };
 }
 
 // Ein zufriedener Kapitaen in der Startelf hebt die Stimmung, ein
@@ -192,5 +176,5 @@ function applyCaptainInfluence(gameState, xiIds){
 function handleSetCaptain(playerId){
   const r = setCaptain(gameState, playerId);
   showToast(r.message, r.success ? "success" : "info");
-  if(r.success){ addLogEntry(gameState, r.message); showPlayerDetail(playerId); refreshSquadViews(); }
+  if(r.success){ showPlayerDetail(playerId); refreshSquadViews(); }
 }

@@ -6,17 +6,17 @@
 // Rollen: Elfmeter- und Freistossschuetze (der Kapitaen ist in league-life.js).
 
 const PLAYER_TRAITS = {
-  fuehrung:    { label: "Führungsspieler",     icon: "🎖️", text: "Stärkt die Mannschaft, solange er spielt.", weight: 7 },
-  torinstinkt: { label: "Torinstinkt",         icon: "🎯", text: "Trifft deutlich häufiger.", weight: 6, pos: ["ST", "OM", "LM", "RM", "ZM"] },
-  standard:    { label: "Standardspezialist",  icon: "🧠", text: "Gefährliche Freistöße.", weight: 6, notPos: ["TW"] },
-  elfmeter:    { label: "Elfmeterspezialist",  icon: "✔️", text: "Sicher vom Punkt.", weight: 5, notPos: ["TW"] },
-  robust:      { label: "Robust",              icon: "💪", text: "Seltener verletzt, ermüdet langsamer.", weight: 8 },
-  anfaellig:   { label: "Verletzungsanfällig", icon: "🩹", text: "Häufiger verletzt.", weight: 7 },
-  fleiss:      { label: "Trainingsfleiß",      icon: "📈", text: "Entwickelt sich schneller.", weight: 7 },
-  frueh:       { label: "Frühentwickler",      icon: "⚡", text: "Schnell reif, baut früher ab.", weight: 5 },
-  spaet:       { label: "Spätzünder",          icon: "🌅", text: "Braucht Zeit, hält länger.", weight: 5 },
-  treu:        { label: "Vereinstreu",         icon: "🤝", text: "Verlängert gern, bleibt auf der Bank gelassen.", weight: 6 },
-  launisch:    { label: "Launisch",            icon: "🌪️", text: "Stimmung schwankt stark.", weight: 6 }
+  fuehrung:    { label: "Leitwolf",          icon: "🎖️", text: "Wenn er brüllt, laufen alle.", weight: 7 },
+  torinstinkt: { label: "Torriecher",        icon: "🎯", text: "Steht immer da, wo der Ball hinfällt.", weight: 6, pos: ["ST", "OM", "LM", "RM", "ZM"] },
+  standard:    { label: "Freistoßkünstler",  icon: "🧠", text: "Über die Mauer, in den Winkel.", weight: 6, notPos: ["TW"] },
+  elfmeter:    { label: "Elferschütze",      icon: "✔️", text: "Vom Punkt eiskalt.", weight: 5, notPos: ["TW"] },
+  robust:      { label: "Unkaputtbar",       icon: "💪", text: "Kennt den Doc nur vom Grüßen.", weight: 8 },
+  anfaellig:   { label: "Dauerpatient",      icon: "🩹", text: "Hat beim Doc eine eigene Liege.", weight: 7 },
+  fleiss:      { label: "Arbeitstier",       icon: "📈", text: "Macht nach dem Training das Licht aus.", weight: 7 },
+  frueh:       { label: "Frühstarter",       icon: "⚡", text: "Früh fertig, früh vorbei.", weight: 5 },
+  spaet:       { label: "Spätzünder",        icon: "🌅", text: "Kommt spät, bleibt lange.", weight: 5 },
+  treu:        { label: "Treue Seele",       icon: "🤝", text: "Hat das Wappen auf der Wade.", weight: 6 },
+  launisch:    { label: "Diva",              icon: "🌪️", text: "Heute Weltklasse, morgen beleidigt.", weight: 6 }
 };
 const TRAIT_EXCLUSIVE = [["robust", "anfaellig"], ["frueh", "spaet"], ["treu", "launisch"]];
 

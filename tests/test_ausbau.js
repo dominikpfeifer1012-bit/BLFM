@@ -18,43 +18,42 @@ const $=id=>win.document.getElementById(id);
 const K=win.K;
 
 $("clubSelect").value="VfB Stuttgart"; win.startCareer();
-const gs=win.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=win.gameState; gs.liveMatches=false;
 
-console.log("--- Grundlagen ---");
-check("Alle Bereiche starten auf Stufe 0", () =>
-  Object.keys(K.FACILITIES).every(k=>win.getFacilityLevel(gs,k)===0) ? true : "nicht bei null");
+console.log("--- Eine Baustelle je Sommer ---");
+check("Stadion, Training und Reha starten auf Stufe 0", () =>
+  ["stadium","coaching","medical"].every(k=>win.getFacilityLevel(gs,k)===0) ? true : "nicht bei null");
 
-check("Die erste Stufe kostet den günstigsten Satz, angepasst an die Vereinsgröße", () =>
-  win.getFacilityCost(gs,"stadium")===win.scaleProjectCost(gs,K.FACILITY_COSTS[0]) ? true : win.getFacilityCost(gs,"stadium"));
-
-check("Ausbauen bucht ab und hebt die Stufe", () => {
-  gs.budget=60000000;
-  const vorher=gs.budget, kosten=win.getFacilityCost(gs,"stadium");
-  const r=win.upgradeFacility(gs,"stadium");
-  return r.success && win.getFacilityLevel(gs,"stadium")===1 && gs.budget===vorher-kosten
-    ? true : "Ausbau fehlgeschlagen";
+check("Der Präsident fragt im Sommer, was gebaut wird", () => {
+  const m=gs.phone.msgs.find(x=>x.ask&&x.ask.k==="bau");
+  return m && win.getAskOptions(gs,m).length===Object.keys(K.FACILITIES).length ? true : "keine Frage";
 });
 
-check("Die Kosten steigen mit jeder Stufe", () => {
-  const k=[];
-  for(let i=1;i<K.FACILITY_LEVELS;i++){ k.push(win.getFacilityCost(gs,"stadium")); win.upgradeFacility(gs,"stadium"); }
-  return k.every((v,i)=>i===0||v>k[i-1]) ? true : k.join(", ");
+check("Bauen hebt die Stufe und kostet den Trainer nichts", () => {
+  gs.clubReserve=30e6; const budget=gs.budget;
+  const ok=win.buildFacility(gs,"stadium");
+  return ok && win.getFacilityLevel(gs,"stadium")===1 && gs.budget===budget && gs.clubReserve<30e6 ? true : `Budget ${budget}→${gs.budget}, Kasse ${gs.clubReserve}`;
+});
+
+check("Mehr als eine Baustelle gibt es nicht", () =>
+  !win.buildFacility(gs,"coaching") && win.getFacilityLevel(gs,"coaching")===0 && /Stadion/.test(win.getBuildBlock(gs)) ? true : "zweite Baustelle");
+
+check("Auf dem Handy ist die Frage damit erledigt", () => {
+  const m=gs.phone.msgs.find(x=>x.ask&&x.ask.k==="bau"); return win.isAskOpen(gs,m) ? "noch offen" : true;
+});
+
+check("Eine leere Kasse verhindert den Bau nicht", () => {
+  gs.finance.built=null; gs.clubReserve=0; const budget=gs.budget;
+  return win.buildFacility(gs,"stadium") && gs.clubReserve===0 && gs.budget===budget ? true : "nicht gebaut";
 });
 
 check("Über die Höchststufe hinaus geht nichts", () => {
-  const r=win.upgradeFacility(gs,"stadium");
-  return !r.success && win.getFacilityCost(gs,"stadium")===null ? true : "Ausbau über Maximum";
+  while(win.getFacilityLevel(gs,"stadium")<K.FACILITY_LEVELS){ gs.finance.built=null; if(!win.buildFacility(gs,"stadium")) return "blockiert"; }
+  gs.finance.built=null;
+  return !win.canBuild(gs,"stadium") && !win.buildFacility(gs,"stadium") ? true : "Ausbau über Maximum";
 });
 
-check("Ohne Budget kein Ausbau", () => {
-  gs.budget=1000;
-  const r=win.upgradeFacility(gs,"coaching");
-  return !r.success && win.getFacilityLevel(gs,"coaching")===0 && gs.budget===1000
-    ? true : "trotz leerem Konto ausgebaut";
-});
-
-check("Unbekannte Bereiche werden abgewiesen", () =>
-  win.upgradeFacility(gs,"quatsch").success===false ? true : "unbekannter Bereich akzeptiert");
+check("Unbekannte Bereiche werden abgewiesen", () => win.buildFacility(gs,"quatsch")===false ? true : "akzeptiert");
 
 console.log("\n--- Wirkungen ---");
 check("Stadion erhöht die Einnahmen", () => {
@@ -128,22 +127,17 @@ check("Talente sprengen ihre Obergrenze nicht", () => {
 });
 
 console.log("\n--- Anzeige und Ablauf ---");
-check("Die Karte zeigt alle Bereiche", () => {
-  win.switchTab("uebersicht");
+check("Die Seite zeigt alle Bereiche mit Wirkung", () => {
+  win.showPage("verein");
   const t=$("facilitiesPanel").textContent;
-  return Object.values(K.FACILITIES).every(f=>t.includes(f.label)) ? true : "Bereiche fehlen";
+  if(!Object.values(K.FACILITIES).every(f=>t.includes(f.label))) return "Bereiche fehlen";
+  return /30 % mehr Einnahmen/.test(t) && /fertig/.test(t) ? true : t.replace(/\s+/g," ").slice(0,160);
 });
 
-check("Ausgebaute Bereiche zeigen ihre Wirkung", () => {
-  const t=$("facilitiesPanel").textContent;
-  // Ausgebaut: die Wirkung steht ohne den Vorschau-Zusatz "Stufe 1:".
-  const zeilen=[...$("facilitiesPanel").querySelectorAll("p.muted")].map(p=>p.textContent.trim());
-  return zeilen.some(z=>/\+\d+%|−\d+%/.test(z) && !/^Stufe 1:/.test(z)) ? true : "keine Wirkung angezeigt";
-});
-
-check("Voll ausgebaut wird als solches markiert", () => {
-  const knoepfe=[...$("facilitiesPanel").querySelectorAll("button")];
-  return knoepfe.some(b=>/Ausgebaut/.test(b.textContent)) ? true : "keine Markierung";
+check("Gebaut wird mit einem Tipp, danach verschwinden die Knöpfe", () => {
+  gs.finance.built=null; gs.facilities.coaching=2; win.renderFacilities(gs); const vorher=$("facilitiesPanel").querySelectorAll("button").length;
+  win.handleBuild("coaching"); const nachher=$("facilitiesPanel").querySelectorAll("button").length;
+  return vorher>0 && nachher===0 && gs.facilities.coaching===3 ? true : `${vorher} → ${nachher} Knöpfe`;
 });
 
 check("Drei Saisons laufen mit Investitionen durch", () => {

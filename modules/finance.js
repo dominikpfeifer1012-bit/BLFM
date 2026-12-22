@@ -1,82 +1,114 @@
 // ============================================
-// FINANCE.JS - Sponsoren, Trainingslager, Unterhalt
+// FINANCE.JS - Vereinskonto, Abrechnung, Trainingslager, Gehaltsbudget
 // ============================================
-// Anlagen kosten Unterhalt, ein Trainingslager vor der Saison bringt einen
-// Formschub, die Sponsorenwahl ist eine Entscheidung zwischen Sicherheit und
-// Risiko. Ungenutztes Geld fliesst in die Vereinskasse (sonst lagen nach zehn
-// Jahren 150 bis 250 Mio. herum), der Gehaltsrahmen begrenzt den Kader.
+// Der Trainer hat zwei Toepfe: Transferbudget (gameState.budget) und
+// Gehaltsbudget (getSalaryFrame). Zuschauer, Siegpraemien, Gehaelter und
+// Unterhalt laufen ueber das Vereinskonto (gameState.clubFlow). Abgerechnet
+// wird zweimal im Jahr, vor dem Winterfenster und am Saisonende: Was uebrig
+// ist, kommt ins Transferbudget, was fehlt, geht davon ab. Zwischendurch
+// aendern nur Transfers und Pokalpraemien das Budget.
 
 // Alles, was pro Saison neu entschieden wird, liegt unter gameState.finance
-// und wird beim ersten Zugriff in einer neuen Saison frisch angelegt. So
-// braucht es keine eigenen Rueckstellungen beim Saisonwechsel.
+// und wird beim ersten Zugriff in einer neuen Saison frisch angelegt.
 function ensureSeasonFinance(gameState){
   if(!gameState.finance || gameState.finance.season !== gameState.season){
-    gameState.finance = { season: gameState.season, sponsor: null, camp: null, sponsorWins: 0 };
+    gameState.finance = { season: gameState.season, camp: null, built: null };
   }
   return gameState.finance;
 }
 
 function getFinanceScale(gameState){
-  const f = getOwnRevenueFactor();
-  return 0.2 + f;
+  return 0.2 + getOwnRevenueFactor();
 }
 
-function getSponsorOffers(gameState){
-  const basis = SPONSOR_BASE * getFinanceScale(gameState)
-    * getOwnProfile(gameState).revenue;
-  const rund = x => Math.round(x / 50000) * 50000;
-  return [
-    { key: "fix", label: "Festbetrag", icon: "🏦", upfront: rund(basis), perWin: 0, goalBonus: 0 },
-    { key: "leistung", label: "Leistung", icon: "📈", upfront: rund(basis * 0.25), perWin: rund(basis * 0.075), goalBonus: 0 },
-    { key: "ziel", label: "Saisonziel", icon: "🎯", upfront: rund(basis * 0.4), perWin: 0, goalBonus: rund(basis * 1.25) }
-  ];
+function roundBudget(x){ return Math.round(x / 50000) * 50000; }
+
+// ---------- Vereinskonto ----------
+
+function getSponsorMoney(gameState){
+  return roundBudget(SPONSOR_BASE * getFinanceScale(gameState) * getOwnProfile(gameState).revenue);
 }
 
-function chooseSponsor(gameState, key, still){
-  const fin = ensureSeasonFinance(gameState);
-  if(fin.sponsor) return { success: false, message: "Für diese Saison ist bereits ein Sponsor gewählt." };
-  const angebot = getSponsorOffers(gameState).find(o => o.key === key);
-  if(!angebot) return { success: false, message: "Unbekanntes Angebot." };
-  fin.sponsor = Object.assign({}, angebot);
-  gameState.budget = addToBudget(gameState.budget, angebot.upfront);
-  const text = `${angebot.icon} Sponsor gewählt: ${angebot.label} — ${fmtMoney(angebot.upfront)} sofort` +
-    (angebot.perWin ? `, ${fmtMoney(angebot.perWin)} pro Sieg` : "") +
-    (angebot.goalBonus ? `, ${fmtMoney(angebot.goalBonus)} bei erreichtem Saisonziel` : "") + ".";
-  return { success: true, message: still ? text + " (automatisch gewählt)" : text };
+// Ein Spieltag: Einnahmen und Siegpraemie gegen Gehaelter und Unterhalt.
+function bookMatchday(gameState, praemie){
+  // Das Stadion hebt nur die Kommerzeinnahmen, nicht das Preisgeld.
+  const einnahmen = Math.round(getMatchdayRevenue(getOwnRevenueFactor()) * getStadiumRevenueBonus(gameState) * getOwnProfile(gameState).revenue);
+  const kosten = getMatchdaySalaryCost(gameState.squad, gameState.youthSquad) + getFacilityUpkeep(gameState) + getAcademyUpkeep(gameState);
+  gameState.clubFlow = (gameState.clubFlow || 0) + einnahmen + praemie - kosten;
 }
 
-function getSponsorWinBonus(gameState){
-  const fin = ensureSeasonFinance(gameState);
-  if(!fin.sponsor || !fin.sponsor.perWin) return 0;
-  fin.sponsorWins = (fin.sponsorWins || 0) + 1;
-  return fin.sponsor.perWin;
+// Abrechnung mit dem Transferbudget. Ein Minus gleicht zuerst die
+// Vereinskasse aus, davon merkt der Trainer nichts.
+function settleClubFlow(gameState){
+  const saldo = Math.round((gameState.clubFlow || 0) / 10000) * 10000;
+  gameState.clubFlow = 0;
+  gameState.budget = addToBudget(gameState.budget, saldo);
+  coverDebtFromReserve(gameState);
+  return saldo;
 }
 
-function getSponsorGoalBonus(gameState, finalPosition, targetPosition){
-  const fin = ensureSeasonFinance(gameState);
-  if(!fin.sponsor || !fin.sponsor.goalBonus) return 0;
-  return finalPosition <= targetPosition ? fin.sponsor.goalBonus : 0;
+// Uebliches Transferbudget eines Vereins dieser Groesse.
+function getUsualTransferBudget(gameState){
+  const stature = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
+  return roundBudget(getClubStartBudget(gameState, gameState.clubName, stature) * getDifficulty(gameState).budget);
 }
+
+// Was am Saisonende ueber dem ueblichen Budget liegt, holt sich der Verein zur
+// Haelfte. Sonst lagen nach zehn Jahren 150 bis 250 Mio. herum. Aus der
+// Vereinskasse (gameState.clubReserve) kommen Bauprojekte, Hilfe bei Schulden
+// und das Extra vom Praesidenten.
+function sweepToReserve(gameState){
+  const ueber = gameState.budget - getUsualTransferBudget(gameState);
+  const betrag = ueber > 0 ? Math.floor(ueber * RESERVE_SWEEP_SHARE / 10000) * 10000 : 0;
+  gameState.budget -= betrag;
+  gameState.clubReserve = (gameState.clubReserve || 0) + betrag;
+  return betrag;
+}
+
+function coverDebtFromReserve(gameState){
+  if(gameState.budget >= 0 || !(gameState.clubReserve > 0)) return 0;
+  const betrag = Math.min(-gameState.budget, gameState.clubReserve);
+  gameState.budget += betrag;
+  gameState.clubReserve -= betrag;
+  return betrag;
+}
+
+// ---------- Saisonstart und Winter: der Praesident meldet sich ----------
+
+// Sponsor aufs Konto, dann die Ansage. weg: was der Verein einbehalten hat.
+function openSeasonBudget(gameState, art, weg){
+  gameState.budget = addToBudget(gameState.budget, getSponsorMoney(gameState));
+  const viel = (weg || 0) > gameState.budget * 0.1;
+  ring(gameState, "praesident", viel ? "seasonSwept" : art, { club: gameState.clubName, geld: chatMoney(gameState.budget),
+    gehalt: chatMoney(getSalaryFrame(gameState)), weg: chatMoney(weg || 0), ziel: gameState.board.goalLabel }, { must: true });
+  // Nach ein paar Spieltagen fragt er nicht mehr, gebaut werden kann trotzdem.
+  if(!getBuildBlock(gameState)) ring(gameState, "praesident", "build", null, { ask: ["bau", {}, BUILD_ASK_UNTIL] });
+  if(canBookCamp(gameState)) ring(gameState, "co", "camp", null, { ask: ["lager", {}, 0] });
+}
+
+function openWinterWindow(gameState){
+  const saldo = settleClubFlow(gameState), klein = Math.abs(saldo) < getUsualTransferBudget(gameState) * 0.02;
+  ring(gameState, "praesident", klein ? "winterZero" : saldo > 0 ? "winterPlus" : "winterMinus", { geld: chatMoney(saldo) }, { must: true });
+}
+
+// ---------- Trainingslager ----------
 
 function getCampOffers(gameState){
   const s = getFinanceScale(gameState);
-  return CAMP_TIERS.map(t => Object.assign({}, t, { cost: Math.round(t.costBase * s / 50000) * 50000 }));
+  return CAMP_TIERS.map(t => Object.assign({}, t, { cost: roundBudget(t.costBase * s) }));
 }
 
 function canBookCamp(gameState){
-  return gameState.matchday === 0 && !ensureSeasonFinance(gameState).camp;
+  return gameState.matchday === 0 && !gameState.seasonEnded && !ensureSeasonFinance(gameState).camp;
 }
 
 function bookCamp(gameState, key){
-  if(!canBookCamp(gameState)) return { success: false, message: "Trainingslager nicht mehr möglich." };
   const lager = getCampOffers(gameState).find(c => c.key === key);
-  if(!lager) return { success: false, message: "Unbekanntes Trainingslager." };
-  if(lager.cost > gameState.budget) return { success: false, message: `Nicht bezahlbar: ${fmtMoney(lager.cost)} nötig.` };
+  if(!lager || !canBookCamp(gameState) || lager.cost > gameState.budget) return false;
   gameState.budget -= lager.cost;
-  ensureSeasonFinance(gameState).camp = { key: lager.key, label: lager.label, boost: lager.boost, untilMatchday: lager.matchdays };
-  (gameState.squad || []).forEach(p => setMorale(p, getMorale(p) + lager.morale));
-  return { success: true, message: `🏕 ${lager.label}: ${fmtMoney(lager.cost)} — Stimmung +${lager.morale}` +
-    (lager.boost ? `, Stärke +${fmtDecimal(lager.boost)} für ${lager.matchdays} Spieltage` : "") + "." };
+  ensureSeasonFinance(gameState).camp = { key: lager.key, boost: lager.boost, untilMatchday: lager.matchdays };
+  gameState.squad.forEach(p => setMorale(p, getMorale(p) + lager.morale));
+  return true;
 }
 
 // Formschub aus dem Trainingslager fuer die ersten Spieltage.
@@ -86,87 +118,45 @@ function getCampBoost(gameState){
   return gameState.matchday < fin.camp.untilMatchday ? fin.camp.boost : 0;
 }
 
-// ---------- Vereinskasse ----------
-
-// Uebliches Transferbudget eines Vereins dieser Groesse.
-function getUsualTransferBudget(gameState){
-  const stature = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
-  return Math.round(getClubStartBudget(gameState, gameState.clubName, stature) * getDifficulty(gameState).budget / 50000) * 50000;
-}
-
-// Was am Saisonende in die Vereinskasse geht, wenn das Budget so bleibt.
-function getReserveSweep(gameState){
-  const ueber = gameState.budget - getUsualTransferBudget(gameState);
-  return ueber > 0 ? Math.floor(ueber * RESERVE_SWEEP_SHARE / 10000) * 10000 : 0;
-}
-
-function sweepToReserve(gameState){
-  const betrag = getReserveSweep(gameState);
-  if(betrag <= 0) return 0;
-  gameState.budget -= betrag;
-  gameState.clubReserve = (gameState.clubReserve || 0) + betrag;
-  return betrag;
-}
-
-// Ausbau zahlt zuerst die Vereinskasse, den Rest das Transferbudget.
-function payForProject(gameState, kosten){
-  const kasse = Math.min(gameState.clubReserve || 0, kosten);
-  const abbuchung = deductFromBudget(gameState.budget, kosten - kasse);
-  if(!abbuchung.success) return { success: false };
-  gameState.budget = abbuchung.newBudget;
-  gameState.clubReserve = (gameState.clubReserve || 0) - kasse;
-  return { success: true, fromReserve: kasse };
-}
-
-function canAffordProject(gameState, kosten){
-  return kosten <= Math.max(0, gameState.budget) + (gameState.clubReserve || 0);
-}
-
-// Schulden gleicht die Vereinskasse aus, bevor der Vorstand Spieler verkauft.
-function coverDebtFromReserve(gameState){
-  if(gameState.budget >= 0 || !(gameState.clubReserve > 0)) return 0;
-  const betrag = Math.min(-gameState.budget, gameState.clubReserve);
-  gameState.budget += betrag;
-  gameState.clubReserve -= betrag;
-  return betrag;
-}
-
-// ---------- Sonderbudget ----------
+// ---------- Extra vom Praesidenten ----------
+// Einmal je Saison bietet er etwas aus der Vereinskasse an, wenn er zufrieden
+// ist. Wer es nimmt, wird strenger beobachtet.
 
 function getSpecialBudget(gameState){
   const roh = Math.min((gameState.clubReserve || 0) * SPECIAL_BUDGET_SHARE,
     getUsualTransferBudget(gameState) * SPECIAL_BUDGET_MAX_SHARE);
-  const betrag = Math.floor(roh / 50000) * 50000;
-  const fin = ensureSeasonFinance(gameState), board = gameState.board;
-  const grund = gameState.seasonEnded ? "Erst zur neuen Saison."
-    : fin.specialBudget ? "Für diese Saison schon bewilligt."
-    : betrag < SPECIAL_BUDGET_MIN ? "Die Vereinskasse gibt nichts her."
-    : !board || board.dismissed || board.patience < SPECIAL_BUDGET_PATIENCE ? `Ab Geduld ${SPECIAL_BUDGET_PATIENCE}.` : null;
-  return { amount: betrag, blocked: grund };
+  const betrag = Math.floor(roh / 50000) * 50000, board = gameState.board;
+  return { amount: betrag, blocked: gameState.seasonEnded || !!ensureSeasonFinance(gameState).extra || betrag < SPECIAL_BUDGET_MIN
+    || !board || board.dismissed || board.patience < SPECIAL_BUDGET_PATIENCE || !isTransferWindowOpen(gameState.matchday + 1) };
 }
 
-function requestSpecialBudget(gameState){
+// Im Sommer mal so, mal so; wer da nichts hoerte, bekommt das Angebot im Winter.
+function maybeOfferSpecialBudget(gameState){
+  const fin = ensureSeasonFinance(gameState), s = getSpecialBudget(gameState);
+  // Einmal je Saison gewuerfelt, sonst kaeme das Angebot irgendwann sicher.
+  if(fin.extraInSummer == null) fin.extraInSummer = Math.random() < SPECIAL_BUDGET_SUMMER_CHANCE;
+  const sommer = gameState.matchday < getSeasonMatchdays(gameState) / 3;
+  if(s.blocked || fin.extraAsked || (sommer && !fin.extraInSummer)) return;
+  fin.extraAsked = true;
+  ring(gameState, "praesident", "extra", { geld: chatMoney(s.amount) }, { ask: ["extra"], id: "extra" });
+}
+
+function grantSpecialBudget(gameState){
   const s = getSpecialBudget(gameState);
-  if(s.blocked) return { success: false, message: s.blocked };
+  if(s.blocked) return 0;
   gameState.clubReserve -= s.amount;
   gameState.budget = addToBudget(gameState.budget, s.amount);
   gameState.board.patience -= SPECIAL_BUDGET_COST;
-  ensureSeasonFinance(gameState).specialBudget = s.amount;
-  return { success: true, message: `👔 Sonderbudget bewilligt: ${fmtMoney(s.amount)} aus der Vereinskasse. Geduld −${SPECIAL_BUDGET_COST}.` };
+  ensureSeasonFinance(gameState).extra = s.amount;
+  return s.amount;
 }
 
-function handleSpecialBudget(){
-  const r = requestSpecialBudget(gameState);
-  showToast(r.message, r.success ? "success" : "error");
-  if(!r.success) return;
-  addLogEntry(gameState, r.message, "win");
-  refreshSquadViews();
-  renderBoardPanel(gameState);
-  renderFacilities(gameState);
-  renderMarket(gameState);
+function declineSpecialBudget(gameState){
+  ensureSeasonFinance(gameState).extra = -1;
+  gameState.board.patience = Math.min(BOARD_MAX_PATIENCE, gameState.board.patience + SPECIAL_BUDGET_DECLINED);
 }
 
-// ---------- Gehaltsrahmen ----------
+// ---------- Gehaltsbudget ----------
 // Wird je Saison einmal festgelegt: nach Standing oder Kaderstaerke, aber nie
 // unter dem, was der Kader schon kostet. Er begrenzt Verpflichtungen, nicht
 // Vertraege. Ein Aufsteiger waechst damit um etwa fuenf Punkte je Saison.
@@ -178,7 +168,7 @@ function getSalaryFrame(gameState){
     const niveau = Math.max(stature, teamRating(gameState.squad, gameState.matchday + 1)) + SALARY_FRAME_MARGIN;
     const nachNiveau = SALARY_FRAME_PLAYERS * calculatePlayerSalary(niveau, SALARY_FULL_AGE + 1);
     const laufend = getSquadSalaryTotal(gameState.squad) * SALARY_FRAME_MIN_ROOM;
-    fin.salaryFrame = Math.round(Math.max(nachNiveau, laufend) / 50000) * 50000;
+    fin.salaryFrame = roundBudget(Math.max(nachNiveau, laufend));
   }
   return fin.salaryFrame;
 }
@@ -187,17 +177,24 @@ function getSalaryRoom(gameState){
   return getSalaryFrame(gameState) - getSquadSalaryTotal(gameState.squad);
 }
 
+function sayTooExpensive(wert){ return `${fmtMoney(wert)} haben wir nicht.`; }
+
+function saySalaryLimit(gameState){
+  const frei = getSalaryRoom(gameState);
+  return frei > 0 ? `Das Gehalt sprengt den Rahmen. Frei sind ${fmtMoney(frei)}.` : "Für neue Gehälter ist kein Geld mehr da.";
+}
+
 // Gehalt, das ein Spieler vom Markt bei uns verlangt.
 function getOfferedSalary(player){
   return getTermsSalary(player, getTermsStance(gameState, player).ask);
 }
 
-// Balken fuer Kader und Transfermarkt.
+// Balken fuer den Transfermarkt.
 function renderSalaryFrame(gameState){
   const rahmen = getSalaryFrame(gameState), stand = getSquadSalaryTotal(gameState.squad);
   const pct = Math.min(100, stand / rahmen * 100);
   const farbe = stand > rahmen ? "var(--loss)" : pct > 92 ? "#FCA311" : "var(--win)";
-  return `<div class="salaryFrame"><span>Gehaltsrahmen <b class="num">${fmtMoney(stand)}</b> von <b class="num">${fmtMoney(rahmen)}</b></span>
+  return `<div class="salaryFrame"><span>Gehälter <b class="num">${fmtMoney(stand)}</b> von <b class="num">${fmtMoney(rahmen)}</b></span>
     <span class="bar"><i style="width:${pct}%; background:${farbe};"></i></span></div>`;
 }
 
@@ -206,52 +203,4 @@ function getFacilityUpkeep(gameState){
   if(!gameState.facilities) return 0;
   const stufen = Object.values(gameState.facilities).reduce((s, v) => s + (v || 0), 0);
   return Math.round(stufen * FACILITY_UPKEEP_PER_LEVEL * Math.sqrt(getFinanceScale(gameState) + 0.05) / 1000) * 1000;
-}
-
-// ---------- Oberflaeche ----------
-
-function renderPreseasonPanel(gameState){
-  const el = document.getElementById("preseasonPanel");
-  if(!el) return;
-  const fin = ensureSeasonFinance(gameState);
-  const zeigeSponsor = !fin.sponsor;
-  const zeigeLager = canBookCamp(gameState);
-  const card = el.closest(".card");
-  if(!zeigeSponsor && !zeigeLager){
-    if(card) card.style.display = "none";
-    return;
-  }
-  if(card) card.style.display = "";
-  let html = "";
-  if(zeigeSponsor){
-    html += `<p class="eyebrow">Sponsor für ${gameState.season}/${String(gameState.season + 1).slice(2)}</p>
-      <div class="choiceGrid">${getSponsorOffers(gameState).map(o => `
-        <button class="ghost choiceBtn" onclick="handleChooseSponsor('${o.key}')">
-          <span class="choiceTitle">${o.icon} ${o.label}</span>
-          <span class="choiceSub">${fmtMoney(o.upfront)} sofort${o.perWin ? ` · ${fmtMoney(o.perWin)} pro Sieg` : ""}${o.goalBonus ? ` · ${fmtMoney(o.goalBonus)} bei Saisonziel` : ""}</span></button>`).join("")}</div>`;
-  }
-  if(zeigeLager){
-    html += `<p class="eyebrow" style="margin-top:14px;">Trainingslager</p>
-      <div class="choiceGrid">${getCampOffers(gameState).map(c => `
-        <button class="ghost choiceBtn" onclick="handleBookCamp('${c.key}')"${c.cost > gameState.budget ? " disabled" : ""}>
-          <span class="choiceTitle">${c.icon} ${c.label} · ${fmtMoney(c.cost)}</span>
-          <span class="choiceSub">Stimmung +${c.morale}${c.boost ? ` · Stärke +${fmtDecimal(c.boost)} für ${c.matchdays} Spieltage` : ""}</span></button>`).join("")}</div>`;
-  }
-  el.innerHTML = html;
-}
-
-function handleChooseSponsor(key){
-  const r = chooseSponsor(gameState, key);
-  showToast(r.message, r.success ? "success" : "error");
-  if(r.success) addLogEntry(gameState, r.message);
-  renderPreseasonPanel(gameState);
-  renderHeader(gameState);
-}
-
-function handleBookCamp(key){
-  const r = bookCamp(gameState, key);
-  showToast(r.message, r.success ? "success" : "error");
-  if(r.success) addLogEntry(gameState, r.message);
-  renderPreseasonPanel(gameState);
-  refreshSquadViews();
 }

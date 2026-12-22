@@ -54,6 +54,15 @@ function capPoolPlayer(player, clubStrength){
   return player;
 }
 
+// p.full: Staerke, in die ein Talent bis 23 hineinwaechst. Bis dahin steht es
+// so, wie es fuer sein Alter glaubhaft ist.
+function growIntoStrength(p){
+  const grenze = TEEN_LEVEL[p.age];
+  const jetzt = grenze == null || p.full <= grenze ? p.full : grenze + (p.full - grenze) * TEEN_SQUEEZE;
+  applyAttributeChange(p, jetzt - p.strength, true);
+  if(jetzt >= p.full) delete p.full;
+}
+
 function createWorldPool(gameState){
   const players = [];
   const clubs = buildPoolClubList(gameState);
@@ -211,23 +220,19 @@ function signPlayerFromPool(gameState, playerId, deal){
 
   const pool = gameState.pool;
   const player = getPoolPlayer(pool, playerId);
-  if(!player) return { success: false, message: "Dieser Spieler ist nicht mehr verfügbar." };
+  if(!player) return { success: false, message: "Zu spät, der ist weg." };
   if(isTalkBroken(gameState, playerId)) return { success: false, message: "Die Gespräche sind geplatzt." };
   if(gameState.squad.length >= MAX_SQUAD_SIZE){
-    return { success: false, message: `Kader voll (${MAX_SQUAD_SIZE} Spieler).` };
+    return { success: false, message: saySquadFull() };
   }
   if(!isWillingToJoin(gameState, player)){
-    return { success: false,
-      message: `${player.name} hat kein Interesse an einem Wechsel.` };
+    return { success: false, message: `${player.name} will nicht zu uns.` };
   }
 
   const vertrag = Object.assign({ fee: getTransferFee(player), rates: 1, share: 0,
     factor: getTermsStance(gameState, player).ask, years: getWishYears(player), role: null }, deal);
   const gehalt = getTermsSalary(player, vertrag.factor);
-  if(gehalt > getSalaryRoom(gameState)){
-    return { success: false,
-      message: `Gehaltsrahmen reicht nicht: ${player.name} verdient ${fmtMoney(gehalt)}, frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}.` };
-  }
+  if(gehalt > getSalaryRoom(gameState)) return { success: false, message: saySalaryLimit(gameState) };
 
   const fee = vertrag.fee;
   const sperre = getPaymentBlock(gameState, vertrag);
@@ -243,8 +248,9 @@ function signPlayerFromPool(gameState, playerId, deal){
   delete player.transferListed;
   player.contractYears = vertrag.years;
   player.salaryFactor = vertrag.factor;
-  // Zusagen aus einer frueheren Zeit bei uns gelten nicht mehr.
-  delete player.promise; delete player.sellOn;
+  // Zusagen aus einer frueheren Zeit bei uns gelten nicht mehr. Und ab jetzt
+  // waechst er durch Einsaetze bei uns.
+  delete player.promise; delete player.sellOn; delete player.full;
   if(vertrag.role) player.promise = { role: vertrag.role };
   if(vertrag.share > 0) player.sellOn = { club: herkunft, pct: vertrag.share };
   player.joinedSeason = gameState.season;
@@ -259,13 +265,13 @@ function signPlayerFromPool(gameState, playerId, deal){
   player.seasonStartStrength = player.strength;
   gameState.squad.push(player);
 
-  const zusatz = [vertrag.rates > 1 ? `${vertrag.rates} Raten` : "", vertrag.share > 0 ? `${vertrag.share} % Beteiligung` : ""].filter(Boolean).join(", ");
+  const zusatz = (vertrag.rates > 1 ? ` in ${vertrag.rates} Raten` : "") + (vertrag.share > 0 ? `, ${vertrag.share} % vom Weiterverkauf` : "");
   delete ensureTalks(gameState)["kauf:" + playerId];
   return {
     success: true, player: player, fee: fee,
     message: herkunft
-      ? `✅ ${player.name} (${player.pos}, ${Math.round(player.strength)}) kommt von ${herkunft} für ${fmtMoney(fee)}${zusatz ? ` (${zusatz})` : ""}.`
-      : `✅ ${player.name} (${player.pos}, ${Math.round(player.strength)}) ablösefrei verpflichtet, Handgeld ${fmtMoney(fee)}.`
+      ? `${player.name} kommt von ${herkunft}. Ablöse: ${fmtMoney(fee)}${zusatz}.`
+      : `${player.name} kommt ablösefrei. Handgeld: ${fmtMoney(fee)}.`
   };
 }
 
@@ -390,7 +396,8 @@ function advancePool(gameState){
     const rate = p.age <= 23 ? randFloat(0, POOL_DEV_YOUNG_GAIN)
                : p.age >= 31 ? -randFloat(0, POOL_DEV_DECLINE)
                : randFloat(-0.7, 0.7);
-    applyAttributeChange(p, rate);
+    if(p.full != null){ p.full = Math.min(p.maxStrength, p.full + rate); growIntoStrength(p); }
+    else applyAttributeChange(p, rate, true);
     refreshPlayerValue(p);
 
     if(!p.clubName){
@@ -503,6 +510,10 @@ function createPoolProspect(club){
   spieler.clubTier = club.tier;
   // Auch KI-Vereine bilden aus: Eigengewaechse mit Akademie-Aufschlag.
   markAiHomegrown(gameState, spieler, club);
+  spieler.full = spieler.strength;
+  growIntoStrength(spieler);
+  spieler.baseStrength = spieler.strength;
+  refreshPlayerValue(spieler);
   ensureMorale(spieler);
   return spieler;
 }
@@ -636,11 +647,12 @@ function getScoutingCost(gameState, player){
 function scoutPlayer(gameState, playerId){
   const p = getPoolPlayer(gameState.pool, playerId);
   if(!p) return { success: false, message: "Spieler nicht gefunden." };
-  if(isPlayerScouted(gameState, p)) return { success: false, message: "Bereits beobachtet." };
+  if(isPlayerScouted(gameState, p)) return { success: false, message: "Den kennen wir schon." };
   const kosten = getScoutingCost(gameState, p);
-  if(kosten > gameState.budget) return { success: false, message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
+  if(kosten > gameState.budget) return { success: false, message: sayTooExpensive(kosten) };
   gameState.budget -= kosten;
   gameState.scouted = gameState.scouted || {};
   gameState.scouted[p.id] = true;
-  return { success: true, message: `🔍 ${p.name} beobachtet (${fmtMoney(kosten)}): Potenzial +${Math.max(0, Math.round(p.maxStrength - p.strength))}.` };
+  const ziel = Math.round(p.maxStrength);
+  return { success: true, message: ziel > Math.round(p.strength) ? `${p.name} kann ${ziel} werden.` : `${p.name} ist fertig. Mehr wird das nicht.` };
 }

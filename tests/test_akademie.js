@@ -15,7 +15,7 @@ function neueWelt(verein){
   win.__errors=errors;
   win.document.getElementById("clubSelect").value=verein;
   win.startCareer();
-  win.gameState.liveMatches=false; win.gameState.pressConferences=false;
+  win.gameState.liveMatches=false;
   return win;
 }
 
@@ -38,13 +38,11 @@ check("Ein Drittligist beginnt fast bei null", () => {
   const v=neueWelt("SC Verl"); const a=v.gameState.academy;
   return a.infra<=1 && a.coaches<=1 && a.scouts.length===0 && a.reputation<a.repBase+1 ? true : JSON.stringify({infra:a.infra,coaches:a.coaches,scouts:a.scouts.length});
 });
-check("Jugendarbeit und Scouting sind keine Investitionen mehr", () =>
-  !K.FACILITIES.youth && !K.FACILITIES.scouting && !/Jugendarbeit|Scouting/.test($("facilitiesPanel").textContent) ? true : "noch vorhanden");
-check("Ausbau der Infrastruktur: mehr Plätze und Vorschläge, kostet Geld", () => {
-  gs.budget=50e6; gs.academy.infra=1;
-  const platz=w.getYouthSquadCapacity(gs), vorschlag=w.getYouthIntakeCount(gs), geld=gs.budget;
-  const r=w.upgradeAcademy(gs,"infra"); w.upgradeAcademy(gs,"infra");
-  return r.success && gs.academy.infra===3 && w.getYouthSquadCapacity(gs)>platz && w.getYouthIntakeCount(gs)>vorschlag && gs.budget<geld
+check("Das Jugendinternat hebt Plätze, Jahrgang und Trainer zusammen", () => {
+  gs.academy.infra=1; gs.academy.coaches=1;
+  const platz=w.getYouthSquadCapacity(gs), vorschlag=w.getYouthIntakeCount(gs);
+  const a=w.buildFacility(gs,"academy"); gs.finance.built=null; const b=w.buildFacility(gs,"academy"); gs.finance.built=null;
+  return a && b && gs.academy.infra===3 && gs.academy.coaches===3 && w.getYouthSquadCapacity(gs)>platz && w.getYouthIntakeCount(gs)>vorschlag
     ? true : `${platz}→${w.getYouthSquadCapacity(gs)}, ${vorschlag}→${w.getYouthIntakeCount(gs)}`;
 });
 check("Jugendtrainer verbessern Entwicklung und Einschätzung", () => {
@@ -306,15 +304,17 @@ check("Eine Saison mit Akademie läuft durch", () => {
     if(v.document.getElementById("liveOverlay").classList.contains("show")){ v.skipLiveMatch(); v.closeLiveMatch(); }
     v.document.querySelectorAll(".modalOverlay.show").forEach(e=>e.classList.remove("show")); }
   const l=g.youthLeague; const gespielt=l.teams.every(t=>t.played===2*(l.teams.length-1));
-  const meister=(g.news||[]).some(n=>/Meister der U19/.test(n.text)) && !(g.honours||[]).some(h=>/U19/.test(h.label));
-  return g.seasonEnded && gespielt && meister && (g.pendingYouthCandidates||[]).length>=5 && v.__errors.length===0
-    ? true : `beendet ${g.seasonEnded}, Liga ${gespielt}, Meister ${meister}, Fehler ${v.__errors.join("|")}`;
+  const nurJugend=!(g.honours||[]).some(h=>/U19/.test(h.label));
+  return g.seasonEnded && gespielt && nurJugend && (g.pendingYouthCandidates||[]).length>=5 && v.__errors.length===0
+    ? true : `beendet ${g.seasonEnded}, Liga ${gespielt}, Ehrentafel ${nurJugend}, Fehler ${v.__errors.join("|")}`;
 });
-check("Akademie-Tab zeigt Akademie, Scouts, Talente und Berichte", () => {
-  w.switchTab("akademie");
-  const t=$("tab-akademie").textContent;
-  return /Infrastruktur/.test(t) && /Jugendtrainer/.test(t) && /Ruf/.test(t) && $("scoutPanel").querySelectorAll("select").length>0
-    ? true : t.slice(0,200);
+check("Die Jugendseite zeigt Kader, Scouts, Talente und Tipps, die U19 erst nach einem Tipp", () => {
+  w.showPage("jugend");
+  const leer=["youthSquadPanel","scoutPanel","prospectPanel","reportPanel"].filter(id=>!$(id).textContent.trim());
+  if(leer.length) return "leer: "+leer.join(", ");
+  if(!$("scoutPanel").querySelectorAll("select").length) return "Scouts ohne Auftrag";
+  const block=$("youthPanel").closest("details"); block.open=true; w.renderPage(gs);
+  return /Ruf der Jugendarbeit/.test($("youthPanel").textContent) ? true : "U19 fehlt";
 });
 check("Jahrgang zeigt Potenzial als Spanne", () => {
   gs.academy.coaches=0;
@@ -328,7 +328,7 @@ check("Spielerprofil: Schätzung und Mentor-Auswahl", () => {
   const p=w.genYouthPlayer(75,"IV"); p.age=18; w.addToYouthSquad(gs,p);
   w.showPlayerDetail(p.id);
   const t=$("playerModalContent").innerHTML;
-  return /Schätzung/.test(t) && /Mentor/.test(t) ? true : "fehlt";
+  return /Potenzial <span class="num">\d+–\d+/.test(t) && /Mentor/.test(t) ? true : "fehlt";
 });
 check("Marktprofil zeigt den Scoutbericht", () => {
   const s=gs.academy.scouts[0]; s.region="iberia"; s.focus="jung";

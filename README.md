@@ -32,7 +32,7 @@ Speicher. `tests/test_build.js` prueft, dass alle drei zusammenpassen.
 ```
 index.html                      Oberflaeche und Einstiegspunkt
 manifest.json                   Angaben fuer den Startbildschirm
-modules/                        54 Module, klassische Skripte ohne Bundler
+modules/                        58 Module, klassische Skripte ohne Bundler
   config.js                     Alle Konstanten, Laender und Ligadefinitionen
   clubs-intl.js                 Vereine in England, Spanien, Italien, Frankreich
   players.js  squad.js          Spieler, Attribute, Kader, Aufstellung
@@ -44,15 +44,19 @@ modules/                        54 Module, klassische Skripte ohne Bundler
   own-match.js  ui-live.js      Eigenes Spiel Minute fuer Minute, Live-Fenster mit Eingriff
   league.js  cup.js             Ligen, Auf- und Abstieg je Land, Pokale
   uefa.js  ui-uefa.js           CL, EL, Conference League, Wertung, Supercups
-  board.js                      Vorstand und Trainer-Ruf
-  youth.js  facilities.js       Jugendkader, Investitionen
+  phone.js  phone-lines.js      Trainerhandy: Zustellung und alle Saetze
+  phone-asks.js  ui-phone.js    Fragen mit Antworten und Folgen, Chats
+  claims.js  idea.js            Ansagen an die Presse, Spielidee und Derbys
+  board.js  finance.js          Vorstand, Trainer-Ruf, Transfer- und Gehaltsbudget
+  youth.js  facilities.js       Jugendkader, Ausbau
   academy.js  scouting.js       Akademie, Scouts, Talentsichtung
   youth-comps.js                Jugendliga und UEFA Youth League
-  press.js  records.js          Pressekonferenzen, Bestmarken
+  records.js                    Bestmarken
   ui-*.js                       Oberflaeche, nach Bereichen getrennt
   game-*.js                     Spielablauf, Zustand, Eingaben
   fonts.css                     Schriften lokal eingebettet
-tests/                          23 Testsuiten fuer Node
+tests/                          24 Testsuiten fuer Node
+.claude/skills/spieltexte/      Textregel fuer alles, was im Spiel zu lesen ist
 ```
 
 Die Module werden als klassische Skripte geladen, nicht als ES-Module. Das ist
@@ -83,10 +87,16 @@ Rotationshilfe, eine Ligen-Ansicht
 mit allen Tabellen und Vereinskadern, Weltbestand mit rund 3800 Spielern, vier Spielerattribute, Vertraege,
 Gehaelter, Transferverhandlungen mit Raten, Weiterverkaufsbeteiligung und
 Mitbietern, Leihen mit Kaufoption, Vorstand mit Saisonziel und Entlassung, Jugendkader mit eigener
-Mannschaft, Moral, Trainingsschwerpunkte, taktische Konter, Pressekonferenzen,
-Investitionen in Stadion und Infrastruktur, Live-Spiele mit Wechseln und
-Umstellungen, Spielstatistik, Statistiken ueber
-mehrere Saisons.
+Mannschaft, Moral, taktische Konter, Live-Spiele mit Wechseln und
+Umstellungen, Spielstatistik, Statistiken ueber mehrere Saisons.
+
+Alles, was jemand vom Trainer will, landet auf seinem **Handy**: Der Kapitaen
+meldet dicke Luft, der Doc Diagnosen, der Sportchef Angebote, der Praesident
+rechnet ab. Man antwortet kurz oder laesst es liegen, beides hat Folgen. Drei,
+vier Mal je Saison will der Boulevard eine Ansage und misst einen daran.
+Eine **Spielidee** legt fest, wie die Mannschaft spielt und was sie trainiert.
+Geld gibt es in zwei Toepfen, Transfers und Gehaelter, gebaut wird eine
+Baustelle je Sommer.
 
 ## Eigene Kaderdatei (echte Spieler und Trainer)
 

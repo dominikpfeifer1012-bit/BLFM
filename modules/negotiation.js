@@ -198,10 +198,12 @@ function getTalkBlock(gs, player){
   const fenster = checkTransferWindow(gs);
   if(!fenster.open) return fenster.message + ".";
   if(isTalkBroken(gs, player.id)) return "Die Gespräche sind geplatzt.";
-  if(gs.squad.length >= MAX_SQUAD_SIZE) return `Kader voll (${MAX_SQUAD_SIZE} Spieler).`;
-  if(!isWillingToJoin(gs, player)) return `${player.name} hat kein Interesse.`;
+  if(gs.squad.length >= MAX_SQUAD_SIZE) return saySquadFull();
+  if(!isWillingToJoin(gs, player)) return `${player.name} will nicht zu uns.`;
   return null;
 }
+
+function saySquadFull(){ return `${MAX_SQUAD_SIZE} Mann, mehr Spinde haben wir nicht.`; }
 
 const DEAL_LINES = {
   // Verein, der abgibt
@@ -282,9 +284,9 @@ function startTalk(gs, playerId){
 // Reicht das Geld fuer die erste Rate, und ist fuer weitere Raten noch Luft?
 function getPaymentBlock(gs, paket){
   const plan = splitFee(paket.fee, paket.rates);
-  if(plan[0] > gs.budget) return `Budget reicht nicht (${fmtMoney(plan[0])}).`;
+  if(plan[0] > gs.budget) return sayTooExpensive(plan[0]);
   const spaeter = paket.fee - plan[0];
-  if(spaeter > 0 && spaeter > getInstalmentRoom(gs)) return `Der Vorstand trägt höchstens noch ${fmtMoney(getInstalmentRoom(gs))} an Raten mit.`;
+  if(spaeter > 0 && spaeter > getInstalmentRoom(gs)) return `So viel auf Raten macht der Präsident nicht mit. Höchstens noch ${fmtMoney(getInstalmentRoom(gs))}.`;
   return null;
 }
 
@@ -344,7 +346,6 @@ function advanceTalks(gs){
     if(!t.rival || t.phase === "aus") return;
     const player = getPoolPlayer(gs.pool, t.id);
     if(!player || dealRoll(t.id, gs.season, gs.matchday, "weg") >= DEAL_RIVAL_SIGNS) return;
-    addNews(gs, `${player.name} (${player.pos}, ${Math.round(player.strength)}) wechselt von ${player.clubName} zu ${t.rival}.`, "💼");
     payOutSellOnRight(gs, player, roundFee(t.limit), t.rival);
     Object.assign(player, { clubName: t.rival, clubTier: getClubFacts(gs, t.rival).tier, transferListed: false, contractYears: 4 });
     weg.push({ player, club: t.rival });
@@ -378,7 +379,7 @@ function offerTerms(gs, playerId, vertrag, letztes){
   if(!player || !t || t.phase !== "spieler") return { success: false, message: "Kein offenes Gespräch." };
   const gehalt = getTermsSalary(player, vertrag.factor);
   const sperre = getTalkBlock(gs, player) || getPaymentBlock(gs, t.deal)
-    || (gehalt > getSalaryRoom(gs) ? `Gehaltsrahmen: Frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gs)))}.` : null);
+    || (gehalt > getSalaryRoom(gs) ? saySalaryLimit(gs) : null);
   if(sperre) return { success: false, message: sperre };
 
   const r = haggle(t.terms, (vertrag.factor + getTermsBonus(player, t.wish, vertrag.role, vertrag.years)) * 1000, 1, letztes);
@@ -408,7 +409,7 @@ function trackPromise(gs, player, minuten){
   if(z.games < PROMISE_MIN_GAMES || z.load / z.games >= rolle.share * PROMISE_TOLERANCE) return;
   z.broken = true;
   setMorale(player, getMorale(player) - PROMISE_BROKEN_MORALE);
-  addLogEntry(gs, `🗣️ ${player.name}: „${z.role === "stamm" ? "Mir wurde ein Stammplatz versprochen." : "So war das nicht abgemacht."}“`, "loss");
+  ring(gs, "spieler", z.role === "stamm" ? "promiseStamm" : "promiseOther", null, { w: 78, who: callName(player) });
 }
 
 function getPromiseMoraleDelta(player, delta){
@@ -468,9 +469,7 @@ function payOutSellOnRight(gs, player, fee, neuerVerein){
   gs.budget = addToBudget(gs.budget, anteil);
   gs.seasonTransferIn = (gs.seasonTransferIn || 0) + anteil;
   dropSellOnRight(gs, player.id);
-  const text = `💸 ${player.name} wechselt für ${fmtMoney(fee)} zu ${neuerVerein}. ${recht.pct} % gehören uns: ${fmtMoney(anteil)}.`;
-  addLogEntry(gs, text, "win", true);
-  showToast(text, "success");
+  ring(gs, "sportchef", "sellOn", { name: callName(player), verein: neuerVerein, geld: chatMoney(fee), anteil: chatMoney(anteil) }, { w: 72 });
   return anteil;
 }
 
@@ -482,7 +481,6 @@ function resolveSellOnRights(gs){
     const p = getPoolPlayer(gs.pool, r.playerId);
     if(!p || p.clubName !== r.club){
       dropSellOnRight(gs, r.playerId);
-      addLogEntry(gs, `📄 Beteiligung an ${r.name} verfallen${p ? ": ablösefrei gewechselt" : ""}.`);
       return;
     }
     let chance = RESALE_CHANCE[sommer ? 0 : 1];
@@ -498,7 +496,7 @@ function resolveSellOnRights(gs){
 // Wechsel zwischen zwei anderen Vereinen, mit Meldung.
 function moveBetweenClubs(gs, player, ziel){
   const fee = roundFee(player.value * randFloat(1.0, 1.5));
-  addNews(gs, `${player.name} (${player.pos}, ${Math.round(player.strength)}) wechselt für ${fmtMoney(fee)} von ${player.clubName} zu ${ziel.name}.`, "💼");
+  tick(gs, `${player.name} wechselt für ${chatMoney(fee)} von ${player.clubName} zu ${ziel.name}.`, 10 + Math.max(0, player.strength - 74));
   payOutSellOnRight(gs, player, fee, ziel.name);
   Object.assign(player, { clubName: ziel.name, clubTier: ziel.tier, transferListed: false });
 }

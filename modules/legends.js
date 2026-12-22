@@ -31,7 +31,7 @@ function upsertLegend(gameState, player, extra){
     eintrag = { id: player.id, name: player.name, pos: player.pos, nat: player.nat, club: gameState.clubName,
       since: player.clubSince || gameState.season, active: true };
     gameState.legends.push(eintrag);
-    addLogEntry(gameState, `🏛️ ${player.name} ist jetzt Vereinslegende von ${gameState.clubName} (${apps} Spiele, ${goals} Tore).`, "win", true);
+    ring(gameState, "kurve", "legend", { name: callName(player), spiele: apps, tore: goals }, { w: 65 });
   }
   Object.assign(eintrag, { apps, goals, seasons: Math.max(eintrag.seasons || 0, player.clubSeasons || 0), last: gameState.season }, extra || {});
   return eintrag;
@@ -123,12 +123,9 @@ function applyHomecoming(gameState, clubName){
   if(!frueher.length || !gameState.board) return null;
   const titel = (gameState.honours || []).filter(h => h.mine && h.winner === clubName).length;
   const entlassen = frueher.some(s => s.dismissed);
-  let delta, text;
-  if(titel > 0){ delta = HOMECOMING_HERO_BONUS; text = `Rückkehr nach ${titel === 1 ? "einem Titel" : titel + " Titeln"}: Die Fans feiern den alten Trainer.`; }
-  else if(entlassen){ delta = -HOMECOMING_SKEPTIC_MALUS; text = "Rückkehr nach der Entlassung: Im Umfeld herrscht Skepsis."; }
-  else { delta = 3; text = "Rückkehr an die alte Wirkungsstätte."; }
+  const [delta, key] = titel > 0 ? [HOMECOMING_HERO_BONUS, "homeHero"] : entlassen ? [-HOMECOMING_SKEPTIC_MALUS, "homeSkeptic"] : [3, "homeBack"];
   gameState.board.patience = Math.max(10, Math.min(BOARD_MAX_PATIENCE, gameState.board.patience + delta));
-  return { delta, text };
+  return { delta, key };
 }
 
 // ---------- Oberflaeche ----------

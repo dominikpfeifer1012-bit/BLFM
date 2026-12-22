@@ -75,7 +75,7 @@ function getTeamStrength(gameState, teamName){
 }
 
 function getActiveTactic(gameState){
-  const key = activePitch ? activePitch.tactic : gameState && gameState.tactic;
+  const key = activePitch ? activePitch.tactic : getIdea(gameState).tactic;
   return TACTICS[key] || TACTICS[DEFAULT_TACTIC];
 }
 
@@ -102,11 +102,8 @@ function getTeamFormBonus(gameState, teamName){
 function getTeamSides(gameState, teamName, ohneForm){
   if(teamName === gameState.clubName){
     const ad = getTeamAttackDefence(gameState.squad, gameState.matchday + 1);
-    // Der Trainingsschwerpunkt wirkt sofort auf die Spielweise, nicht nur
-    // ueber die langsame Entwicklung der Attribute.
-    const training = getActiveTraining();
-    const effekt = (training && training.match) || { att: 0, def: 0 };
-    const lager = getCampBoost(gameState);
+    // Trainingslager, oder zwei freie Tage ohne Abschlusstraining.
+    const lager = getCampBoost(gameState) + getRestMalus(gameState);
     const form = ohneForm ? 0 : getTeamFormBonus(gameState, teamName);
     // Die Formation gibt der Mannschaft ihre Spielweise.
     const stil = getActiveFormation().style || { att: 0, def: 0 };
@@ -114,8 +111,8 @@ function getTeamSides(gameState, teamName, ohneForm){
     const xi = getStartingXI(gameState.squad, gameState.matchday + 1);
     const fuehrung = getLeadershipBonus(gameState, xi);
     const standards = getSetPieceBonus(gameState, xi);
-    return { attack: ad.attack + effekt.att + stil.att + lager + form + fuehrung + standards,
-             defence: ad.defence + effekt.def + stil.def + lager + form + fuehrung };
+    return { attack: ad.attack + stil.att + lager + form + fuehrung + standards,
+             defence: ad.defence + stil.def + lager + form + fuehrung };
   }
   const strength = getTeamStrength(gameState, teamName) + getTeamFormBonus(gameState, teamName);
   return { attack: strength, defence: strength };
@@ -123,13 +120,13 @@ function getTeamSides(gameState, teamName, ohneForm){
 
 // Torerwartung beider Teams. Getrennt vom Wuerfeln: Das eigene Spiel rechnet
 // sie waehrend der Partie immer wieder neu.
-function getMatchLambdas(gameState, home, away){
+function getMatchLambdas(gameState, home, away, neutral){
   let h = getTeamSides(gameState, home);
   let a = getTeamSides(gameState, away);
-  // Philosophie des Trainers, abhaengig vom Kraefteverhaeltnis.
-  if(home === gameState.clubName) h = applyPhilosophy(gameState, h, a);
-  else if(away === gameState.clubName) a = applyPhilosophy(gameState, a, h);
-  const basis = getBaseLambdas(h, a);
+  // Spielidee, abhaengig vom Kraefteverhaeltnis.
+  if(home === gameState.clubName) h = applyIdea(gameState, h, a);
+  else if(away === gameState.clubName) a = applyIdea(gameState, a, h);
+  const basis = getBaseLambdas(h, a, neutral);
   let lambdaHome = basis.home;
   let lambdaAway = basis.away;
 
@@ -153,8 +150,8 @@ function getMatchLambdas(gameState, home, away){
   return applyDerbyEqualizer(home, away, lambdaHome, lambdaAway);
 }
 
-function simulateMatch(gameState, home, away){
-  const l = getMatchLambdas(gameState, home, away);
+function simulateMatch(gameState, home, away, neutral){
+  const l = getMatchLambdas(gameState, home, away, neutral);
   return rollScore(l.home, l.away);
 }
 
@@ -200,7 +197,7 @@ function processInjuries(gameState, matchdayJustPlayed, faktor, spiel){
     if(player) eintragen(player, i.duration, { wasStarter: spiel.starters.includes(player.id), minute: i.minute });
   });
 
-  const chance = INJURY_CHANCE_BENCH * faktor * getActiveTraining().injury * getMedicalInjuryFactor(gameState);
+  const chance = INJURY_CHANCE_BENCH * faktor * getIdea(gameState).injury * getMedicalInjuryFactor(gameState);
   gameState.squad.forEach(player => {
     if(isInjured(player, matchdayJustPlayed) || spiel.minutes[player.id] != null) return;
     if(Math.random() < chance * getTraitInjuryFactor(player)){
@@ -349,9 +346,7 @@ function getNextOpponentInfo(gameState){
     opponentStrength,
     // Deterministisch, deshalb stimmt die Vorschau mit dem Spiel ueberein.
     opponentTactic: getAiTactic(opponentStrength, ownStrength, day, opponentName, gameState.clubName),
-    ownForm: getFormLabel(gameState.teams.find(t => t.name === gameState.clubName)),
-    opponentForm: getFormLabel(gameState.teams.find(t => t.name === opponentName)),
-    ownTactic: gameState.tactic || DEFAULT_TACTIC
+    ownTactic: getIdea(gameState).tactic
   };
 }
 
@@ -387,7 +382,7 @@ function getTacticMatchup(eigene, gegnerische){
 
 // Ausrichtung einer Mannschaft in einem konkreten Spiel.
 function getTeamTactic(gameState, teamName, gegnerName, ownStrength, oppStrength){
-  if(teamName === gameState.clubName) return (activePitch ? activePitch.tactic : gameState.tactic) || DEFAULT_TACTIC;
+  if(teamName === gameState.clubName) return activePitch ? activePitch.tactic : getIdea(gameState).tactic;
   if(activePitch) return activePitch.oppTactic;
   return getAiTactic(ownStrength, oppStrength, gameState.matchday, teamName, gegnerName);
 }

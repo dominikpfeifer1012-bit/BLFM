@@ -4,55 +4,17 @@
 // Teil der aufgeteilten Spiellogik. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
 
-// Hinweis auf Wechselwuensche — hoechstens einmal alle paar Spieltage,
-// damit die Meldung nicht bei jedem Klick erscheint.
-function reportUnhappyPlayers(){
-  const unzufrieden = getUnhappyPlayers(gameState);
-  if(unzufrieden.length === 0){ gameState.lastUnhappyReport = null; return; }
-
-  const letzte = gameState.lastUnhappyReport || -99;
-  if(gameState.matchday - letzte < 5) return;
-  gameState.lastUnhappyReport = gameState.matchday;
-
-  const namen = unzufrieden.slice(0, 3).map(p => `${p.name} (${Math.round(getMorale(p))})`).join(", ");
-  addLogEntry(gameState,
-    `\u{1F621} Unzufrieden im Kader: ${namen}${unzufrieden.length > 3 ? ` und ${unzufrieden.length - 3} weitere` : ""}. Mehr Einsatzzeit oder ein Wechsel würde helfen.`,
-    "loss");
-  showToast(`\u{1F621} ${unzufrieden.length} Spieler wollen mehr Einsatzzeit.`, "info");
-}
-
 function runBoardCheckpoint(){
   if(!isBoardCheckpoint(gameState.matchday)) return;
-  const result = evaluateBoard(gameState);
-  if(!result) return;
-
-  const board = gameState.board;
-  const richtung = result.swing >= 0 ? "+" : "";
-  addLogEntry(gameState,
-    `\u{1F454} Vorstand: Platz ${result.position}, erwartet wird ${result.target}. Geduld ${richtung}${result.swing} auf ${result.patienceAfter}.`,
-    result.swing >= 0 ? "win" : "loss", true);
-
-  if(result.reward > 0){
-    addLogEntry(gameState,
-      `\u{1F454} Der Vorstand ist beeindruckt: ${fmtMoney(result.reward)} zusätzliches Transferbudget.`,
-      "win");
-    showToast(`\u{1F454} Bonus vom Vorstand: ${fmtMoney(result.reward)}`, "success");
-  }
-
-  if(result.dismissed){
-    addLogEntry(gameState, `\u{1F454} Der Vorstand hat dich freigestellt. Ziel verfehlt: ${board.goalLabel}.`, "loss", true);
+  const e = evaluateBoard(gameState);
+  if(!e) return;
+  if(e.dismissed){
     changeReputation(gameState, -10);
-    queueModal(() => showDismissalModal(result));
+    queueModal(() => showDismissalModal(e));
     return;
   }
-
-  if(board.patience < BOARD_WARN_THRESHOLD){
-    showToast(`\u26A0\uFE0F Der Vorstand ist unzufrieden (Geduld ${board.patience}). Ziel: ${board.goalLabel}.`, "error");
-  } else if(result.swing >= 0){
-    showToast(`\u{1F454} Vorstand zufrieden \u2014 Platz ${result.position} bei Ziel ${result.target}.`, "success");
-  } else {
-    showToast(`\u{1F454} Vorstand mahnt: Platz ${result.position}, erwartet ${result.target}.`, "info");
-  }
+  const art = e.reward > 0 ? "checkReward" : e.position <= e.target ? "checkGood" : e.swing >= 0 ? "checkOkay" : gameState.board.patience < BOARD_WARN_THRESHOLD ? "checkWarn" : "checkBad";
+  ring(gameState, "praesident", art, { platz: e.position, soll: e.target, geld: chatMoney(e.reward) }, { must: true });
 }
 
 // Nach einer Entlassung geht die Karriere bei einem anderen Verein weiter.
@@ -61,7 +23,7 @@ function runBoardCheckpoint(){
 function acceptJobOffer(clubName){
   const alle = getAllLeagueClubs(gameState);
   const club = alle.find(c => c.name === clubName);
-  if(!club){ showToast("Dieser Verein ist nicht mehr verfügbar.", "error"); return; }
+  if(!club){ showToast("Die Stelle ist weg.", "error"); return; }
 
   const division = getClubDivision(gameState, clubName) || 1;
 
@@ -94,6 +56,7 @@ function acceptJobOffer(clubName){
   gameState.clubStature = club.strength;
   gameState.clubAmbition = getInitialAmbition(club);
   gameState.clubReserve = 0;
+  gameState.clubFlow = 0;
   gameState.finance = null;
   // Der neue Verein hat sein eigenes System und einen Kader mit Eigenheiten.
   ensureClubFormations(gameState);
@@ -105,8 +68,7 @@ function acceptJobOffer(clubName){
   gameState.captainId = null;
   gameState.lineup = {};
   gameState.formation = plan.formation;
-  gameState.tactic = DEFAULT_TACTIC;
-  gameState.training = DEFAULT_TRAINING;
+  gameState.ideaGames = null;
   gameState.board = createFreshBoard(getBoardReferenceStrength(gameState), division);
   const heimkehr = applyHomecoming(gameState, clubName);
   gameState.youth = createFreshYouthTeam();
@@ -123,8 +85,6 @@ function acceptJobOffer(clubName){
   gameState.lastSeasonWasDivision1 = isTopDivision(division);
   gameState.seasonEnded = false;
   gameState.lastSeasonSummary = null;
-  gameState.ratingHistory = [];
-  gameState.budgetHistory = [];
 
   gameState.season += 1;
   gameState.matchday = 0;
@@ -136,28 +96,20 @@ function acceptJobOffer(clubName){
   gameState.fixtures = generateFixtures(gameState.teams.map(t => t.name));
   gameState.shadowLeagues = createShadowLeagues(gameState);
   gameState.cup = createFreshCup(gameState);
-  startUefaSeasonForClub(gameState);
-  createYouthCompetitions(gameState);
-  setupSideGoals(gameState);
-  gameState.marketRefreshedOnMatchday = -1;
   if(gameState.pool) advancePool(gameState);
   const folger = markFollowers(gameState, folgerIds, clubName);
 
   gameState.clubHistory = gameState.clubHistory || [];
   gameState.clubHistory.push({ club: clubName, seit: gameState.season });
 
-  addLogEntry(gameState, `📋 Kader: ${describeSquadPlan(plan)}.`);
-  if(heimkehr){
-    addLogEntry(gameState, `🏠 ${heimkehr.text} Vorstand ${heimkehr.delta >= 0 ? "+" : ""}${heimkehr.delta}.`, heimkehr.delta >= 0 ? "win" : "loss", true);
-    addNews(gameState, `${clubName}: ${heimkehr.text}`, "🏠");
-  }
-  if(folger.length){
-    addLogEntry(gameState, `🤝 ${folger.map(p => p.name).join(" und ")} ${folger.length === 1 ? "würde" : "würden"} dir von ${alterVerein} folgen. ${folger.length === 1 ? "Er steht" : "Sie stehen"} auf dem Transfermarkt, mit Nachlass.`, "win", true);
-  }
-  addLogEntry(gameState,
-    `\u{1F91D} Neuer Verein: ${clubName} (${getDivisionLabel(division)}). Saisonziel: ${gameState.board.goalLabel}.`,
-    "win", true);
-  showToast(`Neuer Verein: ${clubName}`, "success");
+  // Das Handy bleibt, die Leute sind neu.
+  gameState.phone = null;
+  withPhone(() => {
+    if(heimkehr) ring(gameState, "kurve", heimkehr.key, null, { w: 90 });
+    if(folger.length) ring(gameState, "berater", "followers", { liste: chatList(chatNames(folger)) }, { w: 80 });
+    openSeasonBudget(gameState, "welcome");
+    startUefaSeasonForClub(gameState);
+  });
 
   gameState.successOffers = [];
   ensureCoaches(gameState);
@@ -166,6 +118,7 @@ function acceptJobOffer(clubName){
   closeDismissalModal();
   hideSeasonSummary();
   renderAll(gameState);
+  switchTab("spieltag");
   autoSave();
 }
 
@@ -174,7 +127,7 @@ function unlockAchievement(key){
   if(gameState.achievements.includes(key)) return;
   gameState.achievements.push(key);
   const def = ACHIEVEMENTS.find(a => a.key === key);
-  if(def) showToast(`Erfolg: ${def.label}`, "success");
+  if(def) showToast(`Erfolg: ${def.label}. ${def.desc}`, "success");
   renderAchievements(gameState);
 }
 
@@ -185,7 +138,6 @@ function processSquadTurnover(){
   gameState.squad = contracts.remaining;
   contracts.leaving.forEach(p => {
     noteDeparture(gameState, p, "Vertragsende");
-    addLogEntry(gameState, `📝 Vertragsende: ${p.name} (${p.pos}, Bewertung ${Math.round(p.strength)}) verlässt den Verein ablösefrei.`);
     // Der Spieler verschwindet nicht, sondern taucht wieder im Bestand auf.
     if(gameState.pool){
       p.clubName = null;
@@ -199,47 +151,37 @@ function processSquadTurnover(){
       gameState.pool.players.push(p);
     }
   });
-  if(contracts.leaving.length > 0){
-    pruneLineup(gameState);
-    showToast(`📝 ${contracts.leaving.length} Spieler verlassen den Verein ablösefrei.`, "info");
-  }
+  if(contracts.leaving.length > 0) pruneLineup(gameState);
+  reportNames("gone", contracts.leaving, 60);
 
   const { retired, remaining } = processRetirements(gameState.squad);
   gameState.squad = remaining;
 
   retired.forEach(p => {
     noteDeparture(gameState, p, "Karriereende");
-    addLogEntry(gameState, `🏁 Karriereende: ${p.name} (${p.pos}, ${p.age} Jahre, Bewertung ${Math.round(p.strength)}) beendet seine Laufbahn.`);
     releasePlayerName(p.name);
   });
-  if(retired.length > 0){
-    pruneLineup(gameState);
-    showToast(`🏁 ${retired.length} Spieler beenden ihre Karriere.`, "info");
-  }
+  if(retired.length > 0) pruneLineup(gameState);
+  retired.slice().sort((a, b) => (b.clubApps || 0) - (a.clubApps || 0)).slice(0, 1).forEach(p => ring(gameState, "kurve",
+    p.clubApps >= HERO_MIN_APPS ? "heroRetires" : "retires", { name: callName(p), alter: p.age, spiele: p.clubApps || 0 }, { w: p.clubApps >= HERO_MIN_APPS ? 70 : 35 }));
 
   // Der Nachwuchs kommt nicht mehr automatisch in den Profikader, sondern
   // wird am Saisonende ausgewaehlt und landet im eigenen Jugendkader.
-  const jugendWechsel = advanceYouthSquad(gameState);
-  jugendWechsel.hochgezogen.forEach(p => {
-    addLogEntry(gameState, `\u2B06\uFE0F ${p.name} rückt aus der Jugend in den Profikader.`);
-  });
-  jugendWechsel.abgaenge.forEach(p => {
-    addLogEntry(gameState, `\u{1F44B} ${p.name} verlässt den Verein (${p.vertragsende ? "Vertragsende" : "Altersgrenze Jugend, kein Platz im Kader"}).`, "loss");
-  });
+  advanceYouthSquad(gameState);
 
   // Nach allen Abgaengen pruefen, ob der Kader noch spielfaehig ist.
-  const aufgefuellt = ensureMinimumSquad(gameState);
-  aufgefuellt.hochgezogen.forEach(p => {
-    addLogEntry(gameState, `\u2B06\uFE0F Personalnot: ${p.name} rückt aus der Jugend nach.`);
-  });
-  if(aufgefuellt.verpflichtet.length > 0){
-    addLogEntry(gameState,
-      `\u{1F4DD} Der Kader war zu klein — ${aufgefuellt.verpflichtet.length} ablösefreie Spieler verpflichtet: ` +
-      aufgefuellt.verpflichtet.map(p => `${p.name} (${p.pos})`).join(", "), "loss");
-    showToast(`Kader aufgefüllt: ${aufgefuellt.verpflichtet.length} ablösefreie Verpflichtungen.`, "info");
-  }
+  const neu = ensureMinimumSquad(gameState).verpflichtet;
+  if(neu.length > 0) ring(gameState, "sportchef", "refill", { liste: chatList(chatNames(neu)) }, { must: true });
 
   gameState.pendingYouthCandidates = createYouthCandidates(gameState);
+}
+
+// "Ablösefrei weg: Kunz, Moretti und drei andere"
+function reportNames(key, spieler, w){
+  if(!spieler.length) return;
+  const namen = chatNames(spieler.slice().sort((a, b) => b.strength - a.strength));
+  const rest = namen.length - 3;
+  ring(gameState, "sportchef", key, { liste: chatList(rest > 1 ? namen.slice(0, 3).concat(`${chatNumber(rest)} andere`) : namen) }, { w });
 }
 
 function checkYouthStarAchievement(){
@@ -251,7 +193,7 @@ function checkYouthStarAchievement(){
 function describeCupExit(cup){
   const runde = cup.exitRound || cup.round;
   const label = CUP_ROUND_LABELS[Math.max(0, runde - 1)] || `Runde ${runde}`;
-  return label === "1. Runde" ? "Aus in der 1. Runde" : `Aus im ${label}`;
+  return label;
 }
 
 // Das Saisonende veraendert viel auf einmal (Alter, Vertraege, Auf- und
@@ -345,10 +287,7 @@ function repairInterruptedSeasonEnd(gs){
   });
   zurJugend.forEach(p => { p.isYouthSquad = true; gs.youthSquad.push(p); });
 
-  // Meldungen der Anlaeufe entfernen, das echte Saisonende schreibt sie neu.
-  gs.news = (gs.news || []).filter(n => !(n.season === saison && n.matchday >= gs.matchday));
   gs.lineup = {};
-  addLogEntry(gs, `🔧 Abgebrochenes Saisonende repariert (${anlaeufe} ${anlaeufe === 1 ? "Anlauf" : "Anläufe"}): ${bericht.zurueck} Spieler zurückgeholt, ${bericht.abgegeben} Notverpflichtungen aufgelöst, Alter und Verträge zurückgesetzt.`, null, true);
   return bericht;
 }
 
@@ -365,19 +304,20 @@ function finishSeason(){
   // Auszeichnungen vor dem Saisonwechsel (Tore und Entwicklung zaehlen noch).
   gameState.lastAwards = computeSeasonAwards(gameState);
   const tabelle = getSortedStandings(gameState.teams);
-  if(tabelle[0]) addNews(gameState, `${tabelle[0].name} ist Meister der ${getDivisionLabel(playedDivision)} ${gameState.season}/${String(gameState.season + 1).slice(2)}.`, "🏆");
-  if(gameState.cup && gameState.cup.champion) addNews(gameState, `${gameState.cup.champion} gewinnt den ${getCupName(gameState)}.`, "🏆");
+  const wir = gameState.clubName;
+  if(tabelle[0].name === wir) ring(gameState, "kurve", isTopDivision(playedDivision) ? "champion" : "championLow", { liga: getDivisionLabel(playedDivision) }, { must: true });
+  else tick(gameState, `${tabelle[0].name} ist Meister.`, 40);
   // Die Pokale der anderen Laender werden im Hintergrund ausgespielt.
   gameState.cupWinners = { [getOwnCountry(gameState)]: gameState.cup ? gameState.cup.champion : null };
   COUNTRIES.filter(l => l.key !== getOwnCountry(gameState)).forEach(l => {
     const sieger = simulateForeignCup(gameState, l.key);
-    if(sieger){ gameState.cupWinners[l.key] = sieger; addNews(gameState, `${sieger} gewinnt den ${l.cup}.`, "🏆"); }
+    if(sieger){ gameState.cupWinners[l.key] = sieger; tick(gameState, `${sieger} holt den ${l.cup}.`, 12); }
   });
 
   // Leihspieler kehren vor dem Altern und den Vertragslaeufen zurueck.
-  returnLoans(gameState).forEach(r => addLogEntry(gameState,
-    `🔁 ${r.name} kehrt von ${r.club} zurück: Bewertung ${r.vorher} → ${r.nachher}.`, r.nachher > r.vorher ? "win" : null));
-  returnBorrowedPlayers(gameState).forEach(p => addLogEntry(gameState, `🔁 Leihe beendet: ${p.name} geht zurück zu ${p.clubName}.`));
+  const zurueck = returnLoans(gameState);
+  if(zurueck.length) ring(gameState, "sportchef", "loansBack", { liste: chatList(zurueck.map(r => `${lastName(r.name)} (${r.vorher} auf ${r.nachher})`)) }, { w: 45 });
+  returnBorrowedPlayers(gameState);
 
   updateLegendsAtSeasonEnd(gameState);
   // Akademie: Jugendtitel, Durchbruch/Stagnation, Perspektive, Ruf, Scouting.
@@ -386,16 +326,10 @@ function finishSeason(){
   processSquadTurnover();
   healAllInjuries(gameState.squad);
   resetSeasonalPlayerState(gameState.squad);
-  gameState.budget = addToBudget(gameState.budget, bonus);
-
-  const sponsorBonus = gameState.board ? getSponsorGoalBonus(gameState, finalPosition, gameState.board.targetPosition) : 0;
-  if(sponsorBonus > 0){
-    gameState.budget = addToBudget(gameState.budget, sponsorBonus);
-    addLogEntry(gameState, `🎯 Sponsorbonus Saisonziel: +${fmtMoney(sponsorBonus)}`, "win", true);
-  }
-  // Raten sind faellig, bevor der Ueberschuss in die Vereinskasse geht.
-  settleInstalments(gameState).forEach(z => addLogEntry(gameState, z.dir < 0
-    ? `💸 Rate für ${z.name}: ${fmtMoney(z.amount)} an ${z.club}.` : `💰 Rate für ${z.name}: ${fmtMoney(z.amount)} von ${z.club}.`));
+  // Preisgeld und Vereinskonto abrechnen, dann die faelligen Raten.
+  gameState.clubFlow = (gameState.clubFlow || 0) + bonus;
+  settleClubFlow(gameState);
+  settleInstalments(gameState);
 
   // Standing fortschreiben, bevor Auf-/Abstieg die Liga wechselt.
   const statureBefore = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
@@ -405,7 +339,6 @@ function finishSeason(){
   // Niveau der Platzierung, bevor Auf- und Abstieg die Liga veraendern.
   const leistungsNiveau = getPerformanceLevel(gameState, finalPosition, playedDivision);
 
-  // Ueberschuss an die Vereinskasse, dann den Anspruch fortschreiben.
   const anspruchVorher = ensureClubAmbition(gameState);
   updateClubAmbition(gameState);
   // Geld da, aber der Kader verfaellt: das nimmt der Vorstand uebel.
@@ -413,7 +346,9 @@ function finishSeason(){
   const vernachlaessigt = luecke >= NEGLECT_MIN_GAP && gameState.budget >= getUsualTransferBudget(gameState)
     && gameState.board && !gameState.board.dismissed;
   if(vernachlaessigt) gameState.board.patience = Math.max(1, gameState.board.patience - NEGLECT_PATIENCE);
-  const inKasse = sweepToReserve(gameState);
+  // Was ueber dem Ueblichen liegt, holt sich der Verein zur Haelfte.
+  gameState.sweptLast = sweepToReserve(gameState);
+  coverDebtFromReserve(gameState);
 
   // Europapokal abschliessen, bevor sich Ligen und Vereine aendern.
   finishUefaSeason(gameState);
@@ -422,13 +357,11 @@ function finishSeason(){
   const promoRelResult = processPromotionRelegation(gameState);
 
   gameState.seasonEnded = true;
-  gameState.lastSeasonSummary = { finalPosition, totalTeams, bonus, season: gameState.season, sideGoals: nebenziele, reserve: inKasse };
+  gameState.lastSeasonSummary = { finalPosition, totalTeams, bonus, season: gameState.season, sideGoals: nebenziele, budget: gameState.budget };
   // Eigentuemerwechsel beim eigenen Verein (Investor steigt ein oder aus).
   const eigentum = rollOwnClubOwnership(gameState);
-  if(eigentum){
-    addLogEntry(gameState, `${eigentum.type === "einstieg" ? "💼" : "📉"} ${eigentum.text}`, eigentum.type === "einstieg" ? "win" : "loss", true);
-    addNews(gameState, eigentum.text, eigentum.type === "einstieg" ? "💼" : "📉");
-  }
+  if(eigentum) ring(gameState, "praesident", eigentum.type === "einstieg" ? "investorIn" : "investorOut",
+    { geld: chatMoney(eigentum.geld || 0), profil: `ein ${getOwnProfile(gameState).label}` }, { must: true });
   gameState.lastTopFour = sorted.slice(0, 4).map(t => t.name);
   gameState.lastSeasonWasDivision1 = isTopDivision(playedDivision);
   // Ehrentafel: Meister aller Ligen und alle Pokalsieger.
@@ -452,7 +385,7 @@ function finishSeason(){
   // Meister der anderen Ligen fuer die Nachrichten.
   DIVISIONS.filter(d => d.nr !== playedDivision && d.tier === 1).forEach(d => {
     const meister = (promoRelResult.standings[d.nr] || [])[0];
-    if(meister) addNews(gameState, `${meister.name} ist Meister der ${d.label}.`, getCountryBadge(d.country));
+    if(meister) tick(gameState, `${d.label}: ${meister.name} ist Meister.`, 12);
   });
 
   let movement = "stayed";
@@ -492,44 +425,21 @@ function finishSeason(){
   updateSeasonRecords(gameState, saisonEintrag);
   gameState.seasonHistory.push(saisonEintrag);
 
-  addLogEntry(gameState, `🏁 Saison ${gameState.season}/${gameState.season+1} beendet · Platz ${finalPosition} von ${totalTeams} (${getDivisionLabel(playedDivision)}).`, null, true);
-  addLogEntry(gameState, `💰 Platzierungs-Preisgeld: +${fmtMoney(bonus)}`);
-
-  if(inKasse > 0) addLogEntry(gameState, `🏦 Überschuss: ${fmtMoney(inKasse)} gehen in die Vereinskasse (Stand ${fmtMoney(gameState.clubReserve)}).`);
-  if(vernachlaessigt) addLogEntry(gameState, `👔 Geld ist da, der Kader liegt aber ${Math.round(luecke)} unter dem Anspruch: Geduld −${NEGLECT_PATIENCE}.`, "loss");
-  if(gameState.clubAmbition - anspruchVorher >= 1) addLogEntry(gameState, `👔 Der Anspruch des Vereins steigt auf ${Math.round(gameState.clubAmbition)}.`, "win");
-
-  if(Math.abs(gameState.clubStature - statureBefore) >= 0.1){
-    const rising = gameState.clubStature > statureBefore;
-    addLogEntry(gameState,
-      `📈 Vereinsstanding ${rising ? "gestiegen" : "gesunken"}: ${fmtNum(statureBefore)} → ${fmtNum(gameState.clubStature)} — ${rising ? "höhere" : "geringere"} TV- und Sponsoreneinnahmen.`,
-      rising ? "win" : "loss");
-  }
+  if(vernachlaessigt) ring(gameState, "praesident", "neglect", null, { must: true });
+  else if(gameState.clubAmbition - anspruchVorher >= 1) ring(gameState, "praesident", "ambition", null, { w: 40 });
 
   const neueLiga = getDivisionLabel(promoRelResult.ownDivisionNow);
   const reserveName = promoRelResult.reserveLabel || "Regionalliga";
-  if(promoRelResult.ownRelegatedToRegional){
-    addLogEntry(gameState, `⬇️ Abstieg in die ${reserveName} · der Verein löst den Vertrag auf.`, "loss", true);
-    showToast(`⬇️ Abstieg in die ${reserveName} · Vertrag aufgelöst`, "error");
-  } else if(promoRelResult.ownWasRelegated){
-    addLogEntry(gameState, `⬇️ Abstieg in die ${neueLiga}`, "loss", true);
-    showToast(`⬇️ Abstieg in die ${neueLiga}`, "error");
-  } else if(promoRelResult.ownWasPromoted){
-    addLogEntry(gameState, `⬆️ Aufstieg in die ${neueLiga}`, "win", true);
-    showToast(`⬆️ Aufstieg in die ${neueLiga}`, "success");
+  const abgestiegen = promoRelResult.ownWasRelegated || promoRelResult.ownRelegatedToRegional;
+  settleSeasonClaim(gameState, abgestiegen, finalPosition);
+  if(abgestiegen) ring(gameState, "kurve", "relegated", { liga: promoRelResult.ownRelegatedToRegional ? reserveName : neueLiga }, { must: true });
+  if(promoRelResult.ownWasPromoted){
+    ring(gameState, "kurve", "promoted", { liga: getDivisionLabel(playedDivision) }, { must: true });
     unlockAchievement("promotion");
   }
-  if(promoRelResult.regionalDown && promoRelResult.regionalDown.length){
-    addLogEntry(gameState, `🔻 In die ${reserveName}: ${promoRelResult.regionalDown.join(", ")} · 🔺 Aus der ${reserveName}: ${promoRelResult.regionalUp.join(", ")}`);
-    addNews(gameState, `Aufsteiger aus der ${reserveName}: ${promoRelResult.regionalUp.join(", ")}.`, "🔺");
-  }
-
-  logStrengthDrift(promoRelResult.driftChanges);
-
-  if(promoRelResult.promotedNames.length || promoRelResult.relegatedNames.length){
-    addLogEntry(gameState, `📋 Aufsteiger: ${promoRelResult.promotedNames.join(", ")} · Absteiger: ${promoRelResult.relegatedNames.join(", ")}`
-      + (promoRelResult.playoffWinnerName ? ` · ${promoRelResult.playoffLabel || "Relegation"}: ${promoRelResult.playoffWinnerName} setzt sich durch` : ""));
-  }
+  if(promoRelResult.promotedNames.length) tick(gameState, `Aufsteiger: ${promoRelResult.promotedNames.join(", ")}. Absteiger: ${promoRelResult.relegatedNames.join(", ")}.`, 20);
+  if(promoRelResult.regionalUp && promoRelResult.regionalUp.length) tick(gameState, `Neu aus der ${reserveName}: ${promoRelResult.regionalUp.join(", ")}.`, 10);
+  announceClubEvents(promoRelResult.driftChanges);
 
   if(isTopDivision(playedDivision) && finalPosition === 1) unlockAchievement("champion");
   if(isTopDivision(playedDivision) && finalPosition <= 4) unlockAchievement("topFour");
@@ -542,18 +452,16 @@ function finishSeason(){
     champion: isTopDivision(playedDivision) && finalPosition === 1,
     cupWinner: cup.champion === gameState.clubName,
     europeWinner: !!(uefaErgebnis && uefaErgebnis.endsWith("Sieger")),
-    promoted: promoRelResult.ownWasPromoted, relegated: promoRelResult.ownWasRelegated || promoRelResult.ownRelegatedToRegional
+    promoted: promoRelResult.ownWasPromoted, relegated: abgestiegen
   });
-  if(Math.abs(ruf.delta) >= 1){
-    addLogEntry(gameState, `🎓 Trainer-Ruf ${ruf.delta > 0 ? "steigt" : "sinkt"} auf ${Math.round(ruf.neu)} (${getReputationLabel(ruf.neu)}): ${ruf.teile.map(t => `${t.text} ${t.wert > 0 ? "+" : "−"}${fmtNum(Math.abs(t.wert), 0)}`).join(", ")}.`, ruf.delta > 0 ? "win" : "loss");
-  }
+  if(Math.abs(ruf.delta) >= 4) ring(gameState, "berater", ruf.delta > 0 ? "repUp" : "repDown", null, { w: 35 });
   // Zusagen vom Stellenmarkt stehen neben den Anfragen.
   const zusagen = getAcceptedJobOffers(gameState);
   gameState.successOffers = zusagen.concat(generateSuccessOffers(gameState, finalPosition, ziel)
     .filter(o => !zusagen.some(z => z.name === o.name)));
-  if(gameState.successOffers.length > 0){
-    addLogEntry(gameState, `📞 Anfragen anderer Vereine: ${gameState.successOffers.map(o => o.name).join(", ")}.`, "win", true);
-    showToast(`📞 ${gameState.successOffers.length} ${gameState.successOffers.length === 1 ? "Anfrage" : "Anfragen"} anderer Vereine`, "success");
+  if(gameState.successOffers.length > 0 && !promoRelResult.ownRelegatedToRegional){
+    const namen = gameState.successOffers.map(o => o.name);
+    ring(gameState, "berater", namen.length === 1 ? "jobCall" : "jobCalls", { verein: namen[0], liste: chatList(namen) }, { must: true });
   }
 
   if(promoRelResult.ownRelegatedToRegional){
@@ -573,28 +481,19 @@ function finishSeason(){
   renderSeasonHistory(gameState);
 }
 
-function logStrengthDrift(changes){
-  if(!changes || changes.length === 0) return;
-  const land = getOwnCountry(gameState);
-  const texte = {
-    investor: (n, e) => e.profile ? `Investor steigt bei ${n} ein. Der Verein wird zum Investorenklub.` : `${n} investiert kräftig in den Kader.`,
-    krise: (n, e) => `Sparkurs bei ${n}: Der Verein muss Leistungsträger abgeben.${e.profile ? " Der Investor zieht sich zurück." : ""}`,
-    umbruch: (n) => `Umbruch bei ${n}: Leistungsträger verlassen den Serienmeister.`
+// Investor, Sparkurs, Umbruch: was bei den anderen Vereinen passiert.
+function announceClubEvents(changes){
+  const land = getOwnCountry(gameState), texte = {
+    investor: n => `${n}: Ein Investor steigt ein.`,
+    krise: n => `${n} muss sparen und gibt Leistungsträger ab.`,
+    umbruch: n => `Umbruch bei ${n}: Die halbe Meistermannschaft geht.`
   };
-  const icons = { investor: "💰", krise: "📉", umbruch: "🔄" };
-  (changes.events || []).filter(e => e.division && (isTopDivision(e.division) || getDivisionCountry(e.division) === land))
-    .forEach(e => addNews(gameState, texte[e.type](e.name, e), icons[e.type]));
-  const sorted = changes.filter(c => c.division && getDivisionCountry(c.division) === land).sort((a, b) => b.delta - a.delta);
-  const fmt = c => `${c.name} ${c.delta > 0 ? "+" : ""}${fmtNum(c.delta)} (jetzt ${fmtNum(c.after)})`;
-  const risers = sorted.filter(c => c.delta > 0.5).slice(0, 3);
-  const fallers = sorted.filter(c => c.delta < -0.5).slice(-3).reverse();
-  if(risers.length > 0) addLogEntry(gameState, `📈 Im Aufwind: ${risers.map(fmt).join(" · ")}`);
-  if(fallers.length > 0) addLogEntry(gameState, `📉 Im Umbruch: ${fallers.map(fmt).join(" · ")}`);
+  ((changes && changes.events) || []).filter(e => e.division && (isTopDivision(e.division) || getDivisionCountry(e.division) === land))
+    .forEach(e => tick(gameState, texte[e.type](e.name), 30));
 }
 
 function startNextSeason(){
   if(gameState.board && gameState.board.dismissed){
-    showToast("Vertrag aufgelöst.", "error");
     showDismissalModal({ matchday: gameState.matchday, position: getOwnTeamRow(gameState).position, regional: !!gameState.board.dismissedRegional, reserveLabel: gameState.board.reserveLabel });
     return;
   }
@@ -614,46 +513,37 @@ function startNextSeason(){
   gameState.board = createFreshBoard(getBoardReferenceStrength(gameState), gameState.division,
     gameState.board ? gameState.board.patience : null);
 
-  startUefaSeasonForClub(gameState);
-  setupSideGoals(gameState);
-
-  resetYouthSeason(gameState);
+  gameState.youth = createFreshYouthTeam();
   resetMoraleForNewSeason(gameState.squad);
   gameState.seasonTransferIn = 0;
   gameState.seasonTransferOut = 0;
   resetPoolSeasonStats(gameState.pool);
-  const poolWechsel = advancePool(gameState);
-  addLogEntry(gameState,
-    `🌍 Transfermarkt: ${getPoolStats(gameState.pool).gelistet} Spieler stehen diese Saison zur Verfügung` +
-    ` (${poolWechsel.abgaenge} Karriereenden, ${poolWechsel.zugaenge} Neuzugänge im Bestand).`);
-
-  addLogEntry(gameState, `🆕 Saison ${gameState.season}/${gameState.season+1} · ${getDivisionLabel(gameState.division)}`, null, true);
-
-  if(isTransferWindowOpen(1)){
-    const end = getCurrentWindowEnd(1);
-    addLogEntry(gameState, `📢 Transferfenster geöffnet bis Spieltag ${end}.`);
-  }
+  advancePool(gameState);
+  withPhone(() => {
+    openSeasonBudget(gameState, "seasonStart", gameState.sweptLast);
+    startUefaSeasonForClub(gameState);
+    maybeOfferSpecialBudget(gameState);
+    simulateAiTransfers(gameState);
+  });
+  delete gameState.sweptLast;
 
   gameState.successOffers = [];
   ensureCoaches(gameState);
   markSeasonStart(gameState);
-  simulateAiTransfers(gameState);
   renderAll(gameState);
   hideSeasonSummary();
   autoSave();
 }
 
 // Europapokal und Supercups einer neuen Saison anlegen (Saisonstart,
-// Vereinswechsel, neue Karriere).
+// Vereinswechsel, neue Karriere). Youth League und Nebenziele richten sich
+// danach, wo der Verein europaeisch spielt, deshalb erst am Schluss.
 function startUefaSeasonForClub(gameState){
   createUefaSeason(gameState, gameState.uefaQualification);
   createSupercups(gameState);
   playBackgroundSupercups(gameState);
   advanceUefaBackground(gameState);
-  const uefa = gameState.uefa;
-  if(uefa && uefa.own){
-    const cfg = UEFA_COMPS[uefa.own];
-    addLogEntry(gameState, `${cfg.icon} Qualifiziert für die ${cfg.name}`, "win", true);
-    queueUefaDrawModal(gameState, uefa.own, -1);
-  }
+  if(gameState.uefa && gameState.uefa.own) queueUefaDrawModal(gameState, gameState.uefa.own, -1);
+  createYouthCompetitions(gameState);
+  setupSideGoals(gameState);
 }

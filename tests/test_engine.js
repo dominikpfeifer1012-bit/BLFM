@@ -24,7 +24,7 @@ function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
 const w=neueWelt();
 const $=id=>w.document.getElementById(id);
 $("clubSelect").value="Eintracht Frankfurt"; w.startCareer();
-const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=w.gameState; gs.liveMatches=false;
 
 console.log("--- Gemeinsame Torformel ---");
 check("Gleich starke Teams: Heimteam erwartet mehr Tore", () => {

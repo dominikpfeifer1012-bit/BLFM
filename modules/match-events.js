@@ -12,10 +12,8 @@ function minuteShare(von, bis){
 }
 
 function getStarterInjuryChance(gameState, faktor){
-  const training = getActiveTraining().injury;
   const medizin = getMedicalInjuryFactor(gameState);
-  const stil = getPhilosophy(gameState).injury;
-  return INJURY_CHANCE_STARTER * (faktor != null ? faktor : 1) * training * medizin * stil;
+  return INJURY_CHANCE_STARTER * (faktor != null ? faktor : 1) * medizin * getIdea(gameState).injury;
 }
 
 // ============================================
@@ -34,11 +32,9 @@ function getFormBonus(row){
   return Math.max(-FORM_MAX_BONUS, Math.min(FORM_MAX_BONUS, bonus));
 }
 
-function getFormLabel(row){
-  const b = getFormBonus(row);
-  if(b >= 1.2) return "🔥 in Form";
-  if(b <= -1.2) return "🥶 in der Krise";
-  return null;
+// Letzte Ergebnisse als kleine Marken: S, U, N.
+function renderFormMarks(row){
+  return ((row && row.form) || []).map(p => p === 3 ? '<span class="badge win">S</span>' : p === 1 ? '<span class="badge draw">U</span>' : '<span class="badge loss">N</span>').join("");
 }
 
 // ============================================

@@ -1,36 +1,14 @@
 // ============================================
-// GAME-ACTIONS.JS - Eingaben des Spielers: Taktik, Transfers, Spielstaende
+// GAME-ACTIONS.JS - Eingaben des Spielers: Formation, Transfers, Spielstaende
 // ============================================
 // Teil der aufgeteilten Spiellogik. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
 
-// Wichtig: eigene Objekte, damit die Staerke-Drift nicht die Konstante
-// CLUBS ueberschreibt und in die naechste Karriere durchschlaegt.
-// Die drei weiteren Bundesliga-Startplaetze gehen an die restlichen
-// Top-4-Vereine der Vorsaison.
 function handleFormationChange(name){
   if(!FORMATIONS[name]) return;
   gameState.formation = name;
   // Die Slot-Schluessel unterscheiden sich je Formation, alte Vorgaben passen nicht mehr.
   clearLineup(gameState);
-  addLogEntry(gameState, `📋 Formation umgestellt auf ${name}.`);
-  showToast(`Formation ${name} — Aufstellung wieder automatisch.`, "info");
-  refreshSquadViews();
-}
-
-function handleTrainingChange(key){
-  if(!TRAINING_FOCUS[key]) return;
-  gameState.training = key;
-  addLogEntry(gameState, `\u{1F3CB} Trainingsschwerpunkt: ${TRAINING_FOCUS[key].label}.`);
-  showToast(`Training: ${TRAINING_FOCUS[key].label}`, "info");
-  refreshSquadViews();
-}
-
-function handleTacticChange(key){
-  if(!TACTICS[key]) return;
-  gameState.tactic = key;
-  addLogEntry(gameState, `📋 Ausrichtung: ${TACTICS[key].label}.`);
-  showToast(`Ausrichtung: ${TACTICS[key].label}`, "info");
   refreshSquadViews();
 }
 
@@ -40,7 +18,6 @@ function handleRenewContract(playerId, jahre){
   if(result.success && spieler) applyRenewalMoraleBoost(spieler);
   showToast(result.message, result.success ? "success" : "error");
   if(result.success){
-    addLogEntry(gameState, result.message);
     // Nur das offene Profil auffrischen; aus der Vertragsliste heraus kein neues Fenster.
     const profil = document.getElementById("playerModalOverlay");
     if(profil && profil.classList.contains("show")) showPlayerDetail(playerId);
@@ -57,7 +34,6 @@ function openTransferMarket(pos){
     document.getElementById("marketList").innerHTML = "";
   }
   switchTab("transfers");
-  renderMarket(gameState);
 }
 
 // deal: ausgehandelter Vertrag, siehe signPlayerFromPool.
@@ -68,16 +44,18 @@ function handleSignPlayer(playerId, deal){
   return result;
 }
 
-// Nach jedem Zugang (Kauf, Leihe, Kaufoption): Protokoll, Rekorde, Bilanz.
+// Nach jedem Zugang (Kauf, Leihe, Kaufoption): Rekorde, Bilanz, Kurve.
 function noteSigning(result){
-  addLogEntry(gameState, result.message, "win", true);
   showToast(result.message, "success");
   if(!result.player.isOnLoan){
     if(result.fee > (gameState.budget + result.fee) * 0.5) unlockAchievement("bigSigning");
+    const rekord = gameState.records && gameState.records.mostExpensiveSigning;
+    if(result.fee >= getUsualTransferBudget(gameState) * 0.4 && (!rekord || result.fee > rekord.fee)){
+      ring(gameState, "kurve", "bigSigning", { name: callName(result.player) });
+    }
     updateTransferRecords(gameState, result.player, result.fee);
   }
   gameState.seasonTransferOut = (gameState.seasonTransferOut || 0) + result.fee;
-  renderMarket(gameState);
   refreshSquadViews();
 }
 
@@ -105,11 +83,11 @@ function handleSaveToSlot(slot){
 
 function handleLoadFromSlot(slot){
   const geladen = loadGameState(slot);
-  if(!geladen.found){ showToast("Auf diesem Platz liegt kein Spielstand.", "error"); return; }
+  if(!geladen.found){ showToast("Der Platz ist leer.", "error"); return; }
   applyLoadedState(geladen.state);
   if(slot !== AUTOSAVE_SLOT) gameState.saveSlot = slot;
   closeSaveModal();
-  showToast(slot === AUTOSAVE_SLOT ? "Automatisch gespeicherten Stand geladen." : `Spielstand von Platz ${slot} geladen.`, "success");
+  showToast("Geladen.", "success");
 }
 
 function handleDeleteSlot(slot){
@@ -131,9 +109,9 @@ function handleImportSave(input){
     if(!ergebnis.success){ showToast(ergebnis.message, "error"); return; }
     applyLoadedState(ergebnis.state);
     closeSaveModal();
-    showToast("Spielstand importiert.", "success");
+    showToast("Geladen.", "success");
   };
-  leser.onerror = function(){ showToast("Die Datei ließ sich nicht lesen.", "error"); };
+  leser.onerror = function(){ showToast("Die Datei lässt sich nicht lesen.", "error"); };
   leser.readAsText(datei);
   input.value = "";
 }
@@ -155,9 +133,8 @@ function showUpdateNotice(){
   box.id = "updateNotice";
   box.className = "modalOverlay show";
   box.innerHTML = `<div class="modalBox" style="max-width:420px; text-align:center;">
-    <p class="eyebrow">Update</p>
-    <h3 style="margin:6px 0 10px;">Das Spiel wurde aktualisiert</h3>
-    <p class="muted" style="margin:0 0 16px;">Dein Browser hat noch alte Dateien geladen. Einmal neu laden, dann passt alles. Spielstände bleiben erhalten.</p>
+    <h3 style="margin:6px 0 10px;">Neue Version</h3>
+    <p class="muted" style="margin:0 0 16px;">Einmal neu laden. Deine Spielstände bleiben.</p>
     <button onclick="reloadFresh()">Neu laden</button>
   </div>`;
   document.body.appendChild(box);
@@ -182,6 +159,8 @@ window.onload = function(){
     String(b.savedAt || "").localeCompare(String(a.savedAt || "")))[0];
   const geladen = loadGameState(juengster.slot);
   if(!geladen.found) return;
+  // Fuer eine neue Karriere steht der Name vom letzten Mal schon da.
+  document.getElementById("managerName").value = juengster.manager || "";
 
   pendingLoad = geladen;
   const info = document.getElementById("loadConfirmInfo");
@@ -194,24 +173,12 @@ window.onload = function(){
 function applyLoadedState(state){
   gameState = state;
 
-    if(Array.isArray(gameState.log)){
-      gameState.log = gameState.log.map(entry =>
-        typeof entry === "string" ? { msg: entry, result: null, isNewDay: false } : entry
-      );
-    }
-    gameState.ratingHistory = gameState.ratingHistory || [];
-    gameState.budgetHistory = gameState.budgetHistory || [];
     gameState.seasonHistory = gameState.seasonHistory || [];
     gameState.achievements = gameState.achievements || [];
     gameState.currentWinStreak = gameState.currentWinStreak || 0;
     gameState.lineup = gameState.lineup || {};
-    if(gameState.marketRefreshedOnMatchday == null) gameState.marketRefreshedOnMatchday = -1;
     if(!FORMATIONS[gameState.formation]) gameState.formation = DEFAULT_FORMATION;
-    if(!TACTICS[gameState.tactic]) gameState.tactic = DEFAULT_TACTIC;
-    if(!TRAINING_FOCUS[gameState.training]) gameState.training = DEFAULT_TRAINING;
-    if(gameState.pressConferences == null) gameState.pressConferences = true;
-    if(gameState.lastPressMatchday == null) gameState.lastPressMatchday = -99;
-    gameState.pressHistory = gameState.pressHistory || [];
+    dropOldFields(gameState);
     ensureFacilities(gameState);
     if(!Array.isArray(gameState.youthSquad)) gameState.youthSquad = [];
     ensureAcademy(gameState);
@@ -219,7 +186,7 @@ function applyLoadedState(state){
     // Abgebrochenes, mehrfach angelaufenes Saisonende zurueckdrehen. Vor dem
     // Aufraeumen des Bestands, sonst waeren die Abgewanderten schon verteilt.
     const reparatur = repairInterruptedSeasonEnd(gameState);
-    if(reparatur) setTimeout(() => showToast(`🔧 Spielstand repariert: ${reparatur.zurueck} Spieler zurück im Kader.`, "success"), 300);
+    if(reparatur) setTimeout(() => showToast(`Repariert: ${reparatur.zurueck} Spieler sind zurück im Kader.`, "success"), 300);
     ensureSquadAttributes(gameState.youthSquad);
     ensureSquadMorale(gameState.youthSquad);
     registerExistingNames(gameState.youthSquad);
@@ -313,7 +280,19 @@ function applyLoadedState(state){
   document.getElementById("setup").style.display = "none";
   document.getElementById("stickyBar").style.display = "block";
   document.getElementById("game").style.display = "block";
+  // Erster Start mit dem neuen Handy: Der Co-Trainer meldet sich.
+  if(!gameState.phone) ring(gameState, "co", "newPhone", null);
+  phoneQueue = [];
   renderAll(gameState);
+}
+
+// Felder, die es nicht mehr gibt: Protokoll und Liga-News (jetzt Handy),
+// Pressekonferenzen, Sponsorwahl, Verlaufskurven der Saison.
+function dropOldFields(gs){
+  migrateIdea(gs);
+  ["log", "news", "pressConferences", "lastPressMatchday", "pressHistory", "ratingHistory", "budgetHistory",
+    "marketRefreshedOnMatchday", "lastUnhappyReport"].forEach(k => delete gs[k]);
+  if(gs.finance) ["sponsor", "sponsorWins", "specialBudget"].forEach(k => delete gs.finance[k]);
 }
 
 function confirmLoadGame(accepted){
@@ -322,43 +301,10 @@ function confirmLoadGame(accepted){
   pendingLoad = null;
 }
 
-// --- Pressekonferenzen ---
-
-function maybeOpenPressConference(){
-  if(gameState.board && gameState.board.dismissed) return;
-  if(isBatchRunning()) return;
-  const situation = pickPressSituation(gameState);
-  if(!situation) return;
-  queueModal(() => showPressConference(situation));
-}
-
-function answerPressConference(situationKey, index){
-  const antwort = applyPressAnswer(gameState, situationKey, index);
-  closePressModal();
-  if(!antwort) return;
-
-  const teile = [];
-  if(antwort.morale) teile.push(`Stimmung ${antwort.morale > 0 ? "+" : ""}${antwort.morale}`);
-  if(antwort.patience) teile.push(`Vorstand ${antwort.patience > 0 ? "+" : ""}${antwort.patience}`);
-
-  addLogEntry(gameState,
-    `\u{1F399} Pressekonferenz: „${antwort.text}"${teile.length ? ` (${teile.join(", ")})` : ""}`);
-  showToast(antwort.folge, antwort.morale >= 0 ? "success" : "info");
-  refreshSquadViews();
-  renderBoardPanel(gameState);
-}
-
 // Rotation: in englischen Wochen muede Stammspieler automatisch schonen.
 function toggleAutoRotate(){
   gameState.autoRotate = !gameState.autoRotate;
-  showToast(gameState.autoRotate ? "Rotation an" : "Rotation aus", "info");
-  renderAll(gameState);
-}
-
-function togglePressConferences(){
-  gameState.pressConferences = !isPressEnabled(gameState);
-  showToast(isPressEnabled(gameState) ? "Pressekonferenzen an" : "Pressekonferenzen aus", "info");
-  renderHeader(gameState);
+  refreshSquadViews();
 }
 
 // --- Jugendkader ---
@@ -367,7 +313,6 @@ function handlePromoteYouth(playerId){
   const result = promoteYouthPlayer(gameState, playerId);
   showToast(result.message, result.success ? "success" : "error");
   if(result.success){
-    addLogEntry(gameState, result.message, "win");
     closePlayerModal();
     refreshSquadViews();
   }
@@ -377,7 +322,6 @@ function handleDemoteToYouth(playerId){
   const result = demoteToYouthSquad(gameState, playerId);
   showToast(result.message, result.success ? "success" : "error");
   if(result.success){
-    addLogEntry(gameState, result.message);
     closePlayerModal();
     refreshSquadViews();
   }
@@ -390,7 +334,7 @@ function handlePickYouthCandidate(index){
 
   const gewaehlt = kandidaten.filter(k => k.__gewaehlt).length;
   if(gewaehlt >= YOUTH_INTAKE_MAX_PICK){
-    showToast(`Du kannst höchstens ${YOUTH_INTAKE_MAX_PICK} Talente aufnehmen.`, "info");
+    showToast(`Mehr als ${chatNumber(YOUTH_INTAKE_MAX_PICK)} gehen nicht.`, "info");
     return;
   }
 
@@ -398,30 +342,22 @@ function handlePickYouthCandidate(index){
   if(!result.success){ showToast(result.message, "error"); return; }
 
   spieler.__gewaehlt = true;
-  const schaetzung = getPotentialEstimate(gameState, spieler);
-  addLogEntry(gameState, `\u{1F331} Aus der Jugendabteilung: ${spieler.name} (${spieler.pos}, Potenzial ${schaetzung.exact ? schaetzung.lo : `${schaetzung.lo}–${schaetzung.hi}`}).`);
   renderYouthIntakeModal();
 }
 
 function finishYouthIntake(){
   const kandidaten = gameState.pendingYouthCandidates || [];
-  const gewaehlt = kandidaten.filter(k => k.__gewaehlt).length;
   kandidaten.forEach(k => { if(!k.__gewaehlt) releasePlayerName(k.name); });
 
   gameState.pendingYouthCandidates = null;
   closeYouthIntakeModal();
-  if(gewaehlt === 0) addLogEntry(gameState, "\u{1F331} Kein Talent aus dem Jahrgang übernommen.");
   refreshSquadViews();
 }
 
-// --- Investitionen ---
+// --- Ausbau ---
 
-function handleUpgradeFacility(key){
-  const result = upgradeFacility(gameState, key);
-  showToast(result.message, result.success ? "success" : "error");
-  if(result.success){
-    addLogEntry(gameState, result.message, "win");
-    renderFacilities(gameState);
-    refreshSquadViews();
-  }
+function handleBuild(key){
+  if(!buildFacility(gameState, key)) return;
+  showToast(`${FACILITIES[key].label}: Es wird gebaut.`, "success");
+  renderAll(gameState);
 }

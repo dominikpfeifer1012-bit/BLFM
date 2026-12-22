@@ -98,7 +98,7 @@ check("Entlassungsdialog zeigt die Angebote", () => {
   if(!r.dismissed) return "keine Entlassung";
   win.showDismissalModal(r);
   const t=$("dismissalContent").textContent;
-  return /Angebote/.test(t) && $("dismissalOverlay").classList.contains("show")
+  return /Berater/.test(t) && $("dismissalContent").querySelectorAll("button").length>0 && $("dismissalOverlay").classList.contains("show")
     ? true : "Angebote fehlen im Dialog";
 });
 

@@ -104,13 +104,6 @@ function repairExClubStrengths(gameState){
 
 // ---------- Oberflaeche ----------
 
-function showCareer(){
-  switchTab("statistik");
-  showStatsPage("karriere");
-  const el = document.getElementById("careerPanel");
-  if(el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
 function formatCareerPeriod(st){
   const kurz = s => `${s}/${String(s + 1).slice(2)}`;
   return st.laufend ? `seit ${kurz(st.from)}` : st.from === st.to ? kurz(st.from) : `${kurz(st.from)} – ${kurz(st.to)}`;
@@ -123,9 +116,9 @@ function renderCareer(gameState){
   const saisons = stationen.reduce((s, st) => s + st.saisons, 0);
   const titel = stationen.reduce((s, st) => s + st.titelAnzahl, 0);
   el.innerHTML = `
-    <p class="muted" style="margin:0 0 10px;">${stationen.length} ${stationen.length === 1 ? "Station" : "Stationen"} · ${saisons} ${saisons === 1 ? "Saison" : "Saisons"} · ${titel} ${titel === 1 ? "Titel" : "Titel"}</p>
+    <p class="muted" style="margin:0 0 10px;">${saisons} ${saisons === 1 ? "Saison" : "Saisons"} · ${titel} Titel · Ruf <b>${Math.round(getReputation(gameState))}</b> (${getReputationLabel(getReputation(gameState))})</p>
     <div class="tableWrap"><table id="careerTable">
-      <tr><th>Verein</th><th>Zeitraum</th><th class="n">Saisons</th><th class="hideMobile">Beste Platzierung</th><th class="hideMobile">Auf/Ab</th><th>Titel</th></tr>
+      <tr><th>Verein</th><th>Zeitraum</th><th class="n">Saisons</th><th class="hideMobile">Bester Platz</th><th class="hideMobile">Auf/Ab</th><th>Titel</th></tr>
       ${[...stationen].reverse().map(st => `<tr${st.laufend ? ' class="highlight"' : ""}>
         <td><b>${st.club}</b></td>
         <td>${formatCareerPeriod(st)}</td>

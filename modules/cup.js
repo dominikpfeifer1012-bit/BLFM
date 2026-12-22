@@ -89,6 +89,11 @@ function getCupDraw(gameState){
   return drawCupRound(gameState, cup);
 }
 
+// Das Finale steigt auf neutralem Platz.
+function isCupFinal(gameState){
+  return !!gameState.cup && gameState.cup.round === CUP_ROUND_LABELS.length - 1;
+}
+
 function getOwnCupPair(gameState){
   const d = getCupDraw(gameState);
   return d ? d.pairs.find(x => x.home === gameState.clubName || x.away === gameState.clubName) || null : null;
@@ -118,14 +123,14 @@ function simulateCupRound(gameState, spiel){
 
   auslosung.pairs.forEach(({ home, away }) => {
     const eigenes = spiel && spiel.home === home && spiel.away === away ? spiel : null;
-    let { homeGoals, awayGoals } = eigenes || simulateMatch(gameState, home, away);
+    let { homeGoals, awayGoals } = eigenes || simulateMatch(gameState, home, away, isCupFinal(gameState));
     let winner, ko = null;
     if(eigenes){
       ko = eigenes.extraTime ? eigenes : null;
       winner = eigenes.ownWins ? gameState.clubName : home === gameState.clubName ? away : home;
     } else if(homeGoals === awayGoals){
       // Verlaengerung und, wenn noetig, Elfmeterschiessen.
-      const l = getMatchLambdas(gameState, home, away);
+      const l = getMatchLambdas(gameState, home, away, isCupFinal(gameState));
       ko = resolveKnockoutDraw(l.home, l.away, getTeamStrength(gameState, home), getTeamStrength(gameState, away));
       homeGoals += ko.etHome; awayGoals += ko.etAway;
       winner = ko.homeWins ? home : away;

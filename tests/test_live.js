@@ -12,7 +12,7 @@ function neueWelt(verein){
   const w=dom.window; w.addEventListener("error",e=>fehler.push(e.message)); w.__fehler=fehler;
   w.eval("try{localStorage.clear();}catch(e){}"); w.eval(code);
   w.document.getElementById("clubSelect").value=verein; w.startCareer();
-  w.gameState.liveMatches=false; w.gameState.pressConferences=false;
+  w.gameState.liveMatches=false;
   return w;
 }
 let fails=0;
@@ -61,7 +61,7 @@ check("Fünf Wechsel in drei Unterbrechungen, dann ist Schluss", () => {
 check("Nach drei Unterbrechungen kein Wechsel mehr, auch wenn welche übrig sind", () => {
   const m=neu(); [50,55,60].forEach((t,i)=>{ bis(m,t); wechsle(m,1,i); }); bis(m,70);
   if(m.subsUsed!==3) return `${m.subsUsed} Wechsel`;
-  return /Unterbrechung/.test(wechsle(m,1,4).message||"") ? true : "vierte Unterbrechung möglich";
+  return /Wechselpause/.test(wechsle(m,1,4).message||"") ? true : "vierte Unterbrechung möglich";
 });
 check("Wechsel in der Halbzeit kosten keine Unterbrechung", () => {
   const m=bis(neu(),45);

@@ -23,10 +23,9 @@ function getFatiguePenalty(player){
   const starts = player.consecutiveStarts || 0;
   if(starts <= FATIGUE_THRESHOLD_MATCHES) return 0;
   const over = starts - FATIGUE_THRESHOLD_MATCHES;
-  const training = getActiveTraining().fatigue;
   const robust = getTraitFatigueFactor(player);
-  const stil = getPhilosophy().fatigue;
-  return Math.min(FATIGUE_MAX_PENALTY, over * FATIGUE_PENALTY_PER_EXTRA_MATCH * training * robust * stil);
+  const stil = getIdea().fatigue;
+  return Math.min(FATIGUE_MAX_PENALTY, over * FATIGUE_PENALTY_PER_EXTRA_MATCH * robust * stil);
 }
 
 // --- Aufstellung ----------------------------------------------------
@@ -200,6 +199,7 @@ function resetSeasonalPlayerState(squad){
     delete player.goalsFolded;
     player.gradeSum = 0;
     player.gradeCount = 0;
+    player.starts = 0;
     player.motmCount = 0;
     player.yellowCards = 0;
     player.suspendedUntilMatchday = 0;

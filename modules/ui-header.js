@@ -1,5 +1,5 @@
 // ============================================
-// UI-HEADER.JS - Kopfbereich: Vereinszeile, Formband, naechstes Spiel
+// UI-HEADER.JS - Kopfbereich, Formband, naechstes Spiel
 // ============================================
 // Teil der aufgeteilten Oberflaeche. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
@@ -12,18 +12,16 @@ function renderHeader(gameState){
   const spieltage = getSeasonMatchdays(gameState);
   const tag = Math.min(gameState.matchday + 1, spieltage);
   document.getElementById("statusLine").innerHTML =
-    `<span class="hideMobile">${getManagerLabel(gameState)} · Saison <span class="num">${gameState.season}/${gameState.season + 1}</span> · Spieltag <span class="num">${tag}</span> von <span class="num">${spieltage}</span></span>` +
-    `<span class="onlyMobile">Saison ${String(gameState.season).slice(2)}/${String(gameState.season + 1).slice(2)} · Spieltag ${tag}/${spieltage}</span>`;
+    `<span class="hideMobile">${gameState.manager ? gameState.manager + " · " : ""}</span>Saison ${String(gameState.season).slice(2)}/${String(gameState.season + 1).slice(2)} · Spieltag ${tag}/${spieltage}`;
 
   const chips = document.getElementById("headerChips");
   if(chips){
-    const rating = teamRating(gameState.squad, gameState.matchday + 1);
-    const negBudget = gameState.budget < 0 ? " neg" : "";
+    const frei = getSalaryRoom(gameState);
     chips.innerHTML = `
       <span class="divisionBadge ${isTopDivision(gameState.division) ? "div1" : "div2"}">${getDivisionTag(gameState.division)}</span>
-      <span class="chip">Team <b>${rating}</b></span>
-      <span class="chip${negBudget}"><span class="chipLabel">Budget </span><b>${fmtMoney(gameState.budget)}</b></span>
-      <span class="chip chipSalary">Gehalt <b>${fmtMoney(getMatchdaySalaryCost(gameState.squad, gameState.youthSquad))}</b>/ST</span>`;
+      <span class="chip">Team <b>${teamRating(gameState.squad, gameState.matchday + 1)}</b></span>
+      <span class="chip${gameState.budget < 0 ? " neg" : ""}"><span class="chipLabel">Transfers </span><b>${fmtMoney(gameState.budget)}</b></span>
+      <span class="chip chipSalary${frei < 0 ? " neg" : ""}">Gehälter frei <b>${fmtMoney(Math.max(0, frei))}</b></span>`;
   }
 
   renderFormBand(gameState);
@@ -31,29 +29,24 @@ function renderHeader(gameState){
   const simBtn = document.getElementById("simulateBtn");
   if(simBtn && !simBtn.disabled) simBtn.textContent = getNextEventLabel();
 
-  // Symbol plus Beschriftung; auf dem Handy kurz unter dem Symbol, der
-  // Aus-Zustand ist dort am abgeblendeten Knopf erkennbar.
-  const toggle = (btn, icon, label, an) => {
-    if(!btn) return;
-    btn.innerHTML = `<span class="btnIcon">${icon}</span><span class="btnLabel">${label}: ${an ? "an" : "aus"}</span><span class="btnShort">${label}</span>`;
-    btn.classList.toggle("off", !an);
-    btn.setAttribute("aria-label", `${label} ${an ? "an" : "aus"}`);
-  };
-  toggle(document.getElementById("pressToggleBtn"), "🎤", "Presse", isPressEnabled(gameState));
-  toggle(document.getElementById("liveToggleBtn"), "📡", "Live", isLiveEnabled());
+  // Auf dem Handy kurz unter dem Symbol, aus ist der abgeblendete Knopf.
+  const live = document.getElementById("liveToggleBtn"), an = isLiveEnabled();
+  if(live){
+    live.innerHTML = `<span class="btnIcon">📡</span><span class="btnLabel">Live: ${an ? "an" : "aus"}</span><span class="btnShort">Live</span>`;
+    live.classList.toggle("off", !an);
+    live.setAttribute("aria-label", `Live ${an ? "an" : "aus"}`);
+  }
 
   const badgeEl = document.getElementById("transferWindowBadge");
   if(badgeEl){
     const currentDay = gameState.matchday + 1;
     if(isTransferWindowOpen(currentDay)){
       badgeEl.className = "windowBadge open";
-      badgeEl.textContent = `Transferfenster offen bis Spieltag ${getCurrentWindowEnd(currentDay)}`;
+      badgeEl.textContent = `Fenster offen bis Spieltag ${getCurrentWindowEnd(currentDay)}`;
     } else {
       const nextStart = getNextWindowStart(currentDay);
       badgeEl.className = "windowBadge closed";
-      badgeEl.textContent = nextStart
-        ? `Transferfenster geschlossen — öffnet Spieltag ${nextStart}`
-        : "Transferfenster geschlossen";
+      badgeEl.textContent = nextStart ? `Fenster zu bis Spieltag ${nextStart}` : "Fenster zu bis zum Sommer";
     }
   }
 }
@@ -95,171 +88,69 @@ function renderFormBand(gameState){
   band.innerHTML = html;
 }
 
-function renderNextMatch(gameState){
-  const el = document.getElementById("nextMatchCard");
-  const dayEl = document.getElementById("nextMatchDay");
-  if(!el) return;
+// ---------- Naechstes Spiel ----------
 
+function renderNextMatch(gameState){
+  const el = document.getElementById("nextMatchCard"), dayEl = document.getElementById("nextMatchDay");
+  if(!el) return;
   if(gameState.seasonEnded){
-    el.innerHTML = `<p class="muted">Saison beendet.</p>`;
+    el.innerHTML = `<p class="muted" style="margin:0;">Sommerpause.</p>`;
     if(dayEl) dayEl.textContent = "";
     return;
   }
 
-  const warnung = renderLineupWarning(gameState, getStartingXIInfo(gameState.squad, gameState.matchday + 1), true);
-  const evt = getNextEvent(gameState);
-  if(evt.type === "cup" || evt.type === "europe" || evt.type === "supercup"){
-    const isCup = evt.type === "cup";
-    if(dayEl) dayEl.textContent = `vor Spieltag ${evt.beforeMatchday}`;
-    const spiel = getOwnMatchSpec(gameState, evt);
-    let gegner = "", staerke = "";
-    if(spiel){
-      const daheim = spiel.home === gameState.clubName, name = daheim ? spiel.away : spiel.home;
-      const liga = isCup ? getClubDivision(gameState, name) : null;
-      gegner = `<p class="muted" style="margin:0 0 10px;">Gegner: <b>${name}</b>${liga ? ` (${getDivisionTag(liga)})` : ""}
-        · ${spiel.neutral ? "neutraler Platz" : daheim ? "Heimspiel" : "Auswärtsspiel"}${spiel.note ? ` · ${spiel.note}` : ""}</p>`;
-      staerke = statBox("Gegner", Math.round(isCup ? getTeamStrength(gameState, name) : uefaClubStrength(gameState, name)));
-    }
-    el.innerHTML = `
-      <p class="eyebrow">${isCup ? getCupName(gameState) : evt.type === "supercup" ? "Supercup" : UEFA_COMPS[evt.comp].name}</p>
-      <h2 style="margin:2px 0 6px;">${evt.label}</h2>
-      ${gegner}
-      <div class="statGrid">
-        ${statBox("Eigene Stärke", teamRating(gameState.squad, gameState.matchday + 1), null, true)}
-        ${staerke}
-      </div>
-      ${warnung}`;
-    return;
-  }
+  const evt = getNextEvent(gameState), spiel = getOwnMatchSpec(gameState, evt);
+  if(!spiel){ el.innerHTML = `<p class="muted" style="margin:0;">Kein Spiel.</p>`; return; }
+  const liga = evt.type === "league", heim = spiel.home === gameState.clubName, gegner = heim ? spiel.away : spiel.home;
+  if(dayEl) dayEl.textContent = liga ? `Spieltag ${evt.matchday}` : evt.type === "cup" ? getCupName(gameState) : evt.type === "supercup" ? "" : UEFA_COMPS[evt.comp].name;
 
-  const info = getNextOpponentInfo(gameState);
-  if(!info){ el.innerHTML = `<p class="muted">Kein Spiel angesetzt.</p>`; return; }
-  if(dayEl) dayEl.textContent = `Spieltag ${gameState.matchday + 1}`;
-
-  const diff = info.ownStrength - info.opponentStrength;
-  let cls = "neutral", label = "Ausgeglichen";
-  if(diff >= 3){ cls = "favored"; label = "Favorit"; }
-  else if(diff <= -3){ cls = "underdog"; label = "Außenseiter"; }
-
+  const staerke = teamRating(gameState.squad, gameState.matchday + 1);
+  const andere = Math.round(evt.type === "europe" || evt.type === "supercup" ? uefaClubStrength(gameState, gegner) : getTeamStrength(gameState, gegner));
+  const derby = liga ? getDerby(spiel.home, spiel.away) : null;
+  const marken = [derby ? `<span class="matchupTag underdog">${derby.name}</span>` : "", spiel.note ? `<span class="matchupTag neutral">${spiel.note}</span>` : ""].join("");
   el.innerHTML = `
-    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-      <div style="flex:1; min-width:150px;">
-        <p class="eyebrow">${info.isHome ? "Heimspiel gegen" : "Auswärts bei"}</p>
-        <h2 style="margin:2px 0 6px;">${info.opponentName}</h2>
-        ${getCoachName(gameState, info.opponentName) ? `<p class="muted" style="margin:-2px 0 6px; font-size:var(--fs-s);">Trainer: ${getCoachName(gameState, info.opponentName)}</p>` : ""}
-        <span class="matchupTag ${cls}">${label}</span>
-        ${getDerby(gameState.clubName, info.opponentName) ? `<span class="matchupTag underdog" title="Derby: enger, emotionaler, wichtiger für Fans und Vorstand">🔥 ${getDerby(gameState.clubName, info.opponentName).name}</span>` : ""}
-        ${info.opponentForm ? `<span class="matchupTag neutral" title="Formkurve der letzten Spiele">${info.opponentForm}</span>` : ""}
-        ${info.ownForm ? `<p class="muted" style="margin:6px 0 0; font-size:var(--fs-s);">Wir: ${info.ownForm}</p>` : ""}
-      </div>
-      <div class="statGrid" style="flex:1; min-width:190px;">
-        ${statBox("Eigene Stärke", Math.round(info.ownStrength), null, true)}
-        ${statBox("Gegner", Math.round(info.opponentStrength))}
-      </div>
-    </div>
-    ${renderTacticMatchup(info)}
-    ${warnung}`;
+    <p class="eyebrow">${liga ? "" : evt.label + " · "}${spiel.neutral ? "Neutraler Platz" : heim ? "Heimspiel" : "Auswärts"}</p>
+    <h2 class="nextOpponent">${gegner}</h2>
+    ${marken ? `<p style="margin:0 0 10px;">${marken}</p>` : ""}
+    <table class="duel">
+      <tr><th></th><th>Wir</th><th>Die</th></tr>
+      <tr><td>Stärke</td><td class="num">${staerke}</td><td class="num">${andere}</td></tr>
+      ${liga ? renderDuelRows(gameState, gegner) : ""}
+    </table>
+    ${liga ? renderCoachHint(getNextOpponentInfo(gameState)) : ""}
+    ${liga ? renderVowHint(gameState) : ""}
+    ${renderLineupWarning(gameState, getStartingXIInfo(gameState.squad, gameState.matchday + 1), true)}`;
 }
 
-function renderMiniTable(gameState){
-  const el = document.getElementById("miniTable");
-  const lbl = document.getElementById("miniTableLabel");
-  if(!el) return;
-  if(lbl) lbl.textContent = getDivisionLabel(gameState.division);
-
-  const { sorted, position } = getOwnTeamRow(gameState);
-  const from = Math.max(0, Math.min(position - 3, sorted.length - 5));
-  const slice = sorted.slice(from, from + 5);
-
-  let html = `<tr><th class="n">#</th><th>Verein</th><th class="n">Sp</th><th class="n">Tore</th><th class="n">Pkt</th></tr>`;
-  slice.forEach((t, i) => {
-    const pos = from + i + 1;
-    const cls = t.name === gameState.clubName ? ' class="highlight"' : "";
-    html += `<tr${cls}><td class="n">${pos}</td><td>${t.name}</td><td class="n">${t.played}</td><td class="n">${t.gf}:${t.ga}</td><td class="n"><b>${t.points}</b></td></tr>`;
-  });
-  el.innerHTML = html;
+// "Er spielt im naechsten Spiel": erinnern, solange er nicht aufgestellt ist.
+function renderVowHint(gameState){
+  const elf = getStartingXIIds(gameState.squad, gameState.matchday + 1);
+  return gameState.squad.filter(p => p.vow != null && !elf.has(p.id)).map(p =>
+    `<p class="warnLine">Du hast ${callName(p)} einen Einsatz versprochen. <a class="textLink" onclick="showPage('profis')">Zur Aufstellung</a></p>`).join("");
 }
 
-function renderOverviewStats(gameState){
-  const el = document.getElementById("overviewStats");
-  if(!el) return;
-  const { row, position } = getOwnTeamRow(gameState);
-  const results = getOwnResults(gameState);
-  const last5 = results.slice(-5);
-  const formHtml = last5.length
-    ? last5.map(r => `<span class="badge ${r.result}" title="ST ${r.matchday}: ${r.goalsFor}:${r.goalsAgainst} vs. ${r.opponent}">${r.result === "win" ? "S" : r.result === "draw" ? "U" : "N"}</span>`).join(" ")
-    : '<span class="muted">—</span>';
-
-  el.innerHTML =
-    statBox("Platz", position, `von ${gameState.teams.length}`, true) +
-    statBox("Punkte", row ? row.points : 0, row ? `${row.won}-${row.drawn}-${row.lost}` : "") +
-    statBox("Tore", row ? `${row.gf}:${row.ga}` : "0:0", row ? `${row.gf - row.ga > 0 ? "+" : ""}${row.gf - row.ga}` : "") +
-    `<div class="stat"><div class="k">Letzte Spiele</div><div class="formMini">${formHtml}</div></div>`;
+function renderDuelRows(gameState, gegner){
+  const tab = getSortedStandings(gameState.teams), zeile = name => tab.find(t => t.name === name);
+  if(!zeile(gegner) || !zeile(gegner).played) return "";
+  const platz = name => tab.indexOf(zeile(name)) + 1;
+  return `<tr><td>Platz</td><td class="num">${platz(gameState.clubName)}</td><td class="num">${platz(gegner)}</td></tr>
+    <tr><td>Form</td><td>${renderFormMarks(zeile(gameState.clubName))}</td><td>${renderFormMarks(zeile(gegner))}</td></tr>`;
 }
 
-function renderOverviewCompetitions(gameState){
-  const el = document.getElementById("overviewCompetitions");
-  if(!el) return;
-  const lines = [];
+// Was der Co-Trainer aus dem Video mitbringt: Spielweise des Gegners gegen
+// unsere (own_opponent).
+const COACH_HINTS = {
+  balanced_defensive:  "Die stehen hinten drin. Geduld, irgendwann geht die Tür auf.",
+  balanced_offensive:  "Die laufen uns früh an. Das wird unbequem.",
+  balanced_balanced:   "Die spielen mit. Offenes Spiel.",
+  offensive_defensive: "Die mauern und lauern auf Konter. Liegt uns nicht.",
+  offensive_offensive: "Zwei, die nur nach vorn können. Hol Popcorn.",
+  offensive_balanced:  "Wenn wir Druck machen, wackeln die.",
+  defensive_offensive: "Die rennen an, wir kontern. Genau unser Ding.",
+  defensive_balanced:  "Die warten ab, wir auch. Das wird zäh.",
+  defensive_defensive: "Beide hinten drin. Bring was zu lesen mit."
+};
 
-  const cup = gameState.cup;
-  if(cup){
-    if(cup.champion === gameState.clubName) lines.push(`<span class="badge win">Pokalsieger</span>`);
-    else if(cup.eliminated) lines.push(`${getCupName(gameState)} <span class="badge loss">ausgeschieden</span>`);
-    else if(cup.active) lines.push(`${getCupName(gameState)} · noch dabei · ${CUP_ROUND_LABELS[cup.round] || "nächste Runde"}`);
-  }
-
-  const uefa = gameState.uefa;
-  if(uefa && uefa.own){
-    const comp = uefa.comps[uefa.own], cfg = UEFA_COMPS[uefa.own];
-    if(comp.winner === gameState.clubName) lines.push(`<span class="badge win">${cfg.icon} ${cfg.name}-Sieger</span>`);
-    else if(comp.ownOut) lines.push(`${cfg.icon} ${cfg.name} <span class="badge loss">ausgeschieden</span> · ${comp.ownExit}`);
-    else if(comp.phase === "league"){
-      const platz = getUefaLeagueTable(comp).findIndex(t => t.name === gameState.clubName) + 1;
-      lines.push(`${cfg.icon} ${cfg.name} · Ligaphase ${comp.round}/${cfg.rounds}${comp.round ? ` · Platz ${platz}` : ""}`);
-    } else lines.push(`${cfg.icon} ${cfg.name} · ${UEFA_KO_STAGES[comp.koStage] || "K.o.-Runde"}`);
-    if(uefa.goal) lines.push(`<span class="muted">Vorstandsziel: ${uefa.goal.label}</span>`);
-  } else {
-    lines.push(`<span class="muted">Europapokal: nicht qualifiziert</span>`);
-  }
-
-  el.innerHTML = lines.map(l => `<p style="margin:0 0 8px; font-size:var(--fs-m);">${l}</p>`).join("");
-}
-
-function renderOverviewLog(gameState){
-  const el = document.getElementById("overviewLog");
-  if(!el) return;
-  el.innerHTML = gameState.log.slice(0, 6).map(entry => {
-    return `<div style="padding:4px 0;">${renderLogBadge(entry)}${entry.msg}</div>`;
-  }).join("") || `<p class="muted">Noch keine Ereignisse.</p>`;
-}
-
-// Zeigt, wie die eigene Ausrichtung gegen die erwartete des Gegners wirkt.
-// Ohne diese Anzeige waere der Konter unsichtbar und damit nicht spielbar.
-function renderTacticMatchup(info){
-  const eigene = TACTICS[info.ownTactic], gegner = TACTICS[info.opponentTactic];
-  if(!eigene || !gegner) return "";
-
-  const wirkung = getTacticMatchup(info.ownTactic, info.opponentTactic);
-  const bewerten = w => w > 0.02 ? { text: "mehr Chancen", farbe: "var(--win)" }
-                     : w < -0.02 ? { text: "weniger Chancen", farbe: "var(--loss)" }
-                     : { text: "Chancen gleich", farbe: "var(--ink-dim)" };
-  const an = bewerten(wirkung.own);
-  // Gegentore: Farbe nach Wirkung (mehr = schlecht = rot), Text nach Richtung.
-  // Vorher wurde beides umgedreht, und es hiess "Gegentorgefahr weniger",
-  // obwohl sie stieg.
-  const ab = wirkung.opp > 0.02 ? { text: "mehr Gegentore", farbe: "var(--loss)" }
-           : wirkung.opp < -0.02 ? { text: "weniger Gegentore", farbe: "var(--win)" }
-           : { text: "Gegentore gleich", farbe: "var(--ink-dim)" };
-
-  return `<p class="duelLine">Taktik: <b>${eigene.label}</b> gegen <b>${gegner.label}</b> ·
-    <span style="color:${an.farbe};">${an.text}</span> ·
-    <span style="color:${ab.farbe};">${ab.text}</span></p>`;
-}
-
-// Ohne eingegebenen Namen nur "Trainer". Aeltere Spielstaende haben "Trainer"
-// als Ersatznamen gespeichert, daraus wurde sonst "Trainer Trainer".
-function getManagerLabel(gameState){
-  const name = (gameState.manager || "").trim();
-  return name && name !== "Trainer" ? `Trainer ${name}` : "Trainer";
+function renderCoachHint(info){
+  return info ? `<p class="coachHint"><b>Co-Trainer</b> ${COACH_HINTS[info.ownTactic + "_" + info.opponentTactic]}</p>` : "";
 }

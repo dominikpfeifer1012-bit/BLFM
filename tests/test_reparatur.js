@@ -17,7 +17,7 @@ function neueWelt(verein){
   win.__errors=errors;
   win.document.getElementById("clubSelect").value=verein;
   win.startCareer();
-  win.gameState.liveMatches=false; win.gameState.pressConferences=false;
+  win.gameState.liveMatches=false;
   return win;
 }
 

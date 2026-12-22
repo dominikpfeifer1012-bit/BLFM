@@ -9,7 +9,7 @@ const mods = [...fs.readFileSync("/home/claude/bl/index.html","utf8")
   .matchAll(/modules\/([a-z-]+\.js)/g)].map(m => m[1]);
 win.eval("try{localStorage.clear();}catch(e){}");
 win.eval(mods.map(f=>fs.readFileSync("/home/claude/bl/"+f,"utf8")).join("\n")
-  +"\nwindow.K={TACTIC_COUNTER,TACTICS,TOTAL_MATCHDAYS,AI_TACTIC_UNDERDOG_GAP,AI_TACTIC_FAVOURITE_GAP};");
+  +"\nwindow.K={TACTIC_COUNTER,TACTICS,IDEAS,TOTAL_MATCHDAYS,AI_TACTIC_UNDERDOG_GAP,AI_TACTIC_FAVOURITE_GAP};");
 let fails=0;
 function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
   console.log(`${ok?"OK  ":"FAIL"}  ${l}${ok?"":" -> "+r}`); if(!ok)fails++;
@@ -97,8 +97,8 @@ check("Vorschau und Spiel stimmen überein", () => {
 
 console.log("\n--- Wirkung und Balance ---");
 check("Der Konter verändert die Ergebnisse messbar", () => {
-  const messen=(taktik)=>{
-    gs.tactic=taktik;
+  const messen=(idee)=>{
+    gs.idea=idee;
     let eigene=0, gegen=0;
     for(let i=0;i<4000;i++){
       const r=win.simulateMatch(gs, gs.clubName, "FC Bayern München");
@@ -107,8 +107,8 @@ check("Der Konter verändert die Ergebnisse messbar", () => {
     return {eigene:eigene/4000, gegen:gegen/4000};
   };
   // Bayern ist klar staerker, spielt also offensiv -> defensiv muss kontern
-  const def=messen("defensive"), off=messen("offensive");
-  gs.tactic="balanced";
+  const def=messen("mauern"), off=messen("hurra");
+  gs.idea="ballbesitz";
   return def.gegen < off.gegen ? true
     : `defensiv kassiert ${def.gegen.toFixed(2)}, offensiv ${off.gegen.toFixed(2)}`;
 });
@@ -132,31 +132,27 @@ function bisZumLigaspiel(){
     win.runNextEvent();
     if($("liveOverlay").classList.contains("show")){ win.skipLiveMatch(); win.closeLiveMatch(); }
   }
-  win.switchTab("uebersicht");
-  win.renderNextMatch(gs);
+  win.showPage("spieltag");
   return $("nextMatchCard").textContent;
 }
 
-check("Die Anzeige zeigt das taktische Duell", () => {
+check("Die Karte vergleicht Stärke, Platz und Form", () => {
   const t=bisZumLigaspiel();
-  return /Taktik:/.test(t) && /Chancen/.test(t) && /Gegentore/.test(t) ? true : t.replace(/\s+/g," ").slice(0,80);
+  return /Stärke/.test(t) && /Platz/.test(t) && /Form/.test(t) ? true : t.replace(/\s+/g," ").slice(0,80);
 });
 
-check("Die Duell-Anzeige folgt der Kontermatrix", () => {
-  bisZumLigaspiel();
-  const info=win.getNextOpponentInfo(gs);
+check("Der Co-Trainer hat zu jedem Duell der Spielweisen etwas zu sagen", () => {
+  bisZumLigaspiel(); const echt=win.getNextOpponentInfo, info=echt(gs), saetze=new Set(), T=Object.keys(K.TACTICS);
   if(!info) return "kein Ligaspiel";
-  const w=win.getTacticMatchup(info.ownTactic, info.opponentTactic);
-  const t=$("nextMatchCard").textContent;
-  const erwartet = w.own > 0.02 ? /mehr Chancen/ : w.own < -0.02 ? /weniger Chancen/ : /Chancen gleich/;
-  return erwartet.test(t) ? true : "Anzeige passt nicht";
+  for(const own of T) for(const opp of T){ win.getNextOpponentInfo=()=>Object.assign({},info,{ownTactic:own,opponentTactic:opp}); win.renderNextMatch(gs); saetze.add($("nextMatchCard").querySelector(".coachHint").textContent); }
+  win.getNextOpponentInfo=echt; return saetze.size===9 && ![...saetze].some(s=>/undefined/.test(s)) ? true : `${saetze.size} verschiedene Sätze`;
 });
 
 check("Eine Saison läuft mit wechselnder Ausrichtung durch", () => {
-  const taktiken=Object.keys(K.TACTICS);
+  const ideen=Object.keys(K.IDEAS);
   let n=0,i=0;
   while(n++<90 && !gs.seasonEnded){
-    if(n%5===0) win.handleTacticChange(taktiken[i++ % taktiken.length]);
+    if(n%5===0) win.handleIdeaChange(ideen[i++ % ideen.length]);
     win.runNextEvent();
     if($("liveOverlay").classList.contains("show")){ win.skipLiveMatch(); win.closeLiveMatch(); }
   }

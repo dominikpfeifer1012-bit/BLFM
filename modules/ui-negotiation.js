@@ -65,8 +65,8 @@ function closeDeal(){
   deal = null;
   // Forderungen und Gebote koennen sich am Tisch geaendert haben.
   renderMarket(gameState);
-  renderOfferPanel(gameState);
   renderDealsPanel(gameState);
+  renderPhone(gameState);
 }
 
 function getPlayerOffers(playerId){
@@ -168,7 +168,6 @@ function dealSubmit(letztes, annehmen){
 function finishDealRound(kind, r){
   const t = getDealTalk();
   if(kind === "verkauf"){
-    addLogEntry(gameState, r.message, r.status === "ja" ? "win" : null);
     if(r.status === "ja") showDealEnd("Verkauft", r.message, true);
     else {
       // Der Verein ist raus, vielleicht sitzt noch ein anderer am Tisch.
@@ -177,7 +176,6 @@ function finishDealRound(kind, r){
       if(rest.length){ selectOffer(rest[0].id); renderDeal(); }
       else showDealEnd("Geplatzt", `„${r.say}“`, false);
     }
-    renderOfferPanel(gameState);
   } else if(r.status === "aus"){
     showDealEnd("Geplatzt", `„${r.say}“`, false);
   } else if(kind === "kauf"){
@@ -200,7 +198,7 @@ function handleOfferAround(){
   selectOffer(getPlayerOffers(deal.id)[0].id);
   renderDeal();
   showToast(`${getDealPlayer().name}: „Ihr wollt mich loswerden?“`, "info");
-  renderOfferPanel(gameState);
+  renderDealsPanel(gameState);
   refreshSquadViews();
 }
 
@@ -216,7 +214,7 @@ function dealRow(label, inhalt){
 }
 
 function renderDealHead(p){
-  const vertrag = p.isOnLoan || p.clubName === null ? "" : ` · Vertrag bis ${gameState.season + Math.max(1, getContractYears(p))}`;
+  const vertrag = p.isOnLoan || p.clubName === null ? "" : ` · Vertrag bis ${getContractEnd(p)}`;
   return `<div class="profHead dealHead">
     <span class="profFlag">${getFlag(p) || "⚽"}</span>
     <div class="profName"><h3>${p.name}</h3><p class="muted" style="margin:0;">${p.pos} · ${p.age} J.${vertrag}</p></div>
@@ -256,7 +254,7 @@ function describeRates(fee, rates){
 function renderDealButtons(text, letztes, annehmen){
   const sperre = getDealKind() === "verkauf" ? getSellBlock(gameState, getDealPlayer()) : getTalkBlock(gameState, getDealPlayer());
   const aus = sperre ? " disabled" : "";
-  const konto = getDealKind() === "verkauf" ? "" : `<p class="muted dealFoot">Budget <b class="num">${fmtMoney(gameState.budget)}</b> · Gehaltsrahmen frei <b class="num">${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}</b></p>`;
+  const konto = getDealKind() === "verkauf" ? "" : `<p class="muted dealFoot">Budget <b class="num">${fmtMoney(gameState.budget)}</b> · Gehälter frei <b class="num">${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}</b></p>`;
   return `${konto}${sperre ? `<p class="warnLine">${sperre}</p>` : ""}
     <div class="dealActions">
       <button onclick="dealSubmit(false)"${aus}>${text}</button>
@@ -308,7 +306,7 @@ function renderTerms(p, t){
   const einig = p.clubName ? `Einig mit ${p.clubName}: ${fmtMoney(t.deal.fee)}${t.deal.rates > 1 ? `, ${t.deal.rates} Raten` : ""}${t.deal.share ? `, ${t.deal.share} % Weiterverkauf` : ""}`
     : `Handgeld ${fmtMoney(t.deal.fee)}`;
   return `${renderDealHead(p)}
-    <p class="dealAgreed">✓ ${einig}</p>
+    <p class="dealAgreed">${einig}</p>
     ${renderDealSay(t.say, p.name, t.terms.patience, TERMS_PATIENCE)}
     ${dealRow("Rolle", dealChips("role", rollen))}
     ${dealRow("Vertrag", dealChips("years", jahre))}
@@ -323,7 +321,7 @@ function renderSale(p, o){
   if(!o){
     const sperre = getSellBlock(gameState, p);
     return `${renderDealHead(p)}
-      <p class="muted" style="margin:0 0 14px;">Marktwert <b class="num">${fmtMoney(p.value)}</b> · ${gefragt ? "In diesem Fenster meldet sich keiner mehr." : "Noch liegt nichts vor."}</p>
+      <p class="muted" style="margin:0 0 14px;">Marktwert <b class="num">${fmtMoney(p.value)}</b> · ${gefragt ? "In diesem Fenster meldet sich keiner mehr." : "Noch kein Gebot."}</p>
       ${sperre ? `<p class="warnLine">${sperre}</p>` : ""}
       ${gefragt ? "" : `<div class="dealActions"><button class="wide" onclick="handleOfferAround()"${sperre ? " disabled" : ""}>Auf den Markt werfen</button></div>`}`;
   }
@@ -345,7 +343,7 @@ function renderSale(p, o){
 
 function showDealEnd(titel, text, gut){
   document.getElementById("dealContent").innerHTML = `<div class="dealEnd ${gut ? "good" : "bad"}">
-    <h2>${titel}</h2><p>${text.replace(/^[^\p{L}„]+/u, "")}</p><button onclick="closeDeal()">Weiter</button></div>`;
+    <h2>${titel}</h2><p>${text}</p><button onclick="closeDeal()">Weiter</button></div>`;
 }
 
 // ---------- Laufende Geschaefte im Transfer-Tab ----------
@@ -354,7 +352,12 @@ function renderDealsPanel(gs){
   const el = document.getElementById("dealsPanel"), karte = document.getElementById("dealsCard");
   if(!el || !karte) return;
   const zeile = (links, rechts) => `<div class="contractRow"><span>${links}</span>${rechts}</div>`;
-  const teile = [];
+  // Gebote fuer unsere Spieler, das beste zuerst, dann unsere eigenen Gespraeche.
+  const teile = [...new Set(ensureOffers(gs).map(o => o.playerId))].map(id => {
+    const liste = getPlayerOffers(id), o = liste[0];
+    return zeile(`<b>${o.pos}</b> ${o.playerName} <span class="muted">· ${o.club} bietet ${fmtMoney(o.fee)}${liste.length > 1 ? ` · ${liste.length} Gebote` : ""} · bis Spieltag ${o.expires}</span>`,
+      `<button class="ghost" onclick="openSaleTable('${id}')">Verhandeln</button>`);
+  });
   if(gs.pool) Object.entries(ensureTalks(gs)).forEach(([key, t]) => {
     const p = getPoolPlayer(gs.pool, t.id), art = key.split(":")[0];
     if(!p || !isTalkActive(t)) return;

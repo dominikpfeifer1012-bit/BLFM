@@ -56,25 +56,18 @@ function startCareer(){
     clubStature: clubBase.strength,
     clubAmbition: clubBase.strength,
     clubReserve: 0,
+    clubFlow: 0,
     liveMatches: true,
     autoSubs: true,          // Co-Trainer wechselt im Spiel
     formation: DEFAULT_FORMATION,
-    tactic: DEFAULT_TACTIC,
-    training: DEFAULT_TRAINING,
+    idea: (document.getElementById("ideaSelect") || {}).value || DEFAULT_IDEA,
     facilities: createFreshFacilities(),
     youthSquad: [],
     pendingYouthCandidates: null,
-    pressConferences: true,
     seasonTransferIn: 0,
     seasonTransferOut: 0,
-    lastPressMatchday: -99,
-    pressHistory: [],
-    marketRefreshedOnMatchday: -1,
-    log: [],
     seasonEnded: false,
     lastSeasonSummary: null,
-    ratingHistory: [],
-    budgetHistory: [],
     seasonHistory: [],
     achievements: [],
     currentWinStreak: 0,
@@ -82,7 +75,6 @@ function startCareer(){
     lastTopFour: [],
     lastSeasonWasDivision1: isTopDivision(startDivision.nr),
     difficulty: (document.getElementById("difficultySelect") || {}).value || "normal",
-    philosophy: (document.getElementById("philosophySelect") || {}).value || "pressing",
     reputation: REPUTATION_START
   };
 
@@ -109,27 +101,21 @@ function startCareer(){
     ensureSquadMorale(gameState.squad);
     // Vereinsstaerken koennen sich geaendert haben: Ziel neu bestimmen.
     gameState.board = createFreshBoard(getBoardReferenceStrength(gameState), gameState.division, schwierigkeit.patience);
-    addLogEntry(gameState, "📂 Eigene Kaderdatei verwendet.");
   }
   captureDivisionProfiles(gameState);
   ensureAcademy(gameState);
   createStartingYouthSquad(gameState);
   ensureCoaches(gameState);
-  startUefaSeasonForClub(gameState);
-  createYouthCompetitions(gameState);
-  setupSideGoals(gameState);
-  addLogEntry(gameState, `📋 Kader: ${describeSquadPlan(plan)}.`);
+  withPhone(() => {
+    openSeasonBudget(gameState, "welcome");
+    startUefaSeasonForClub(gameState);
+    simulateAiTransfers(gameState);
+  });
   markSeasonStart(gameState);
-  simulateAiTransfers(gameState);
 
   document.getElementById("setup").style.display = "none";
   document.getElementById("stickyBar").style.display = "block";
   document.getElementById("game").style.display = "block";
-
-  if(isTransferWindowOpen(1)){
-    const end = getCurrentWindowEnd(1);
-    addLogEntry(gameState, `📢 Transferfenster geöffnet bis Spieltag ${end}.`);
-  }
 
   renderAll(gameState);
 }
@@ -152,6 +138,17 @@ function startCareer(){
   }));
   updateClubProfileInfo();
 })();
+
+(function populateIdeaSelect(){
+  const sel = document.getElementById("ideaSelect");
+  if(!sel) return;
+  sel.innerHTML = renderIdeaOptions(DEFAULT_IDEA);
+  updateIdeaInfo();
+})();
+
+function updateIdeaInfo(){
+  document.getElementById("ideaInfo").textContent = IDEAS[document.getElementById("ideaSelect").value].text;
+}
 
 (function populateSquadFilterOptions(){
   const sel = document.getElementById("squadFilterPos");

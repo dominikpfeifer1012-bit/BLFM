@@ -141,7 +141,7 @@ function playYouthCupRound(gameState, eigeneStaerke, sofort){
     const gegner = heim ? eigenes.b : eigenes.a;
     const tore = heim ? `${eigenes.ga}:${eigenes.gb}` : `${eigenes.gb}:${eigenes.ga}`;
     const gewonnen = eigenes.winner === gameState.clubName;
-    addLogEntry(gameState, `🌟 ${YOUTH_CUP_NAME}, ${runde}: ${tore} gegen ${gegner}${eigenes.pens ? " (i. E.)" : ""} · ${gewonnen ? (c.winner ? "Titel!" : "weiter") : "ausgeschieden"}`, gewonnen ? "win" : "loss");
+    if(!c.winner || !gewonnen) ring(gameState, "jugend", gewonnen ? "youthCup" : "youthCupOut", { runde, imRunde: inRound(runde), erg: tore + (eigenes.pens ? " i. E." : ""), gegner }, { w: 32 });
   }
   return eigenes;
 }
@@ -168,14 +168,13 @@ function finishYouthCompetitions(gameState){
   if(l){
     const meister = getYouthLeagueTable(l)[0];
     if(meister){
-      // Jugendtitel zaehlen nicht als Trainertitel: Chronik und Liga-News statt Ehrentafel.
-      addNews(gameState, `${meister.name} ist Meister der ${l.name}.`, "🌱");
+      // Jugendtitel zaehlen nicht als Trainertitel: Chronik statt Ehrentafel.
       if(meister.name === gameState.clubName){
         const praemie = Math.round(YOUTH_LEAGUE_PRIZE * skala / 10000) * 10000;
         gameState.budget = addToBudget(gameState.budget, praemie);
         titel.push({ season: gameState.season, label: l.name });
         changeAcademyReputation(gameState, ACADEMY_REP_U19_TITLE, `Meister der ${l.name}`);
-        addLogEntry(gameState, `🏆 Die Jugend ist Meister der ${l.name}! Prämie ${fmtMoney(praemie)}.`, "win", true);
+        ring(gameState, "jugend", "youthTitle", { liga: l.name, geld: chatMoney(praemie) }, { w: 72 });
       }
     }
   }
@@ -184,13 +183,12 @@ function finishYouthCompetitions(gameState){
     playYouthCupRound(gameState, getYouthTeamStrength(getYouthLineup(gameState, 1), gameState), true);
   }
   if(c && c.winner){
-    addNews(gameState, `${c.winner} gewinnt die ${YOUTH_CUP_NAME}.`, "🌟");
     if(c.winner === gameState.clubName){
       const praemie = Math.round(YOUTH_CUP_PRIZE * skala / 10000) * 10000;
       gameState.budget = addToBudget(gameState.budget, praemie);
       titel.push({ season: gameState.season, label: YOUTH_CUP_NAME });
       changeAcademyReputation(gameState, ACADEMY_REP_YOUTH_LEAGUE_TITLE, `Sieg in der ${YOUTH_CUP_NAME}`);
-      addLogEntry(gameState, `🏆 Die Jugend gewinnt die ${YOUTH_CUP_NAME}! Prämie ${fmtMoney(praemie)}.`, "win", true);
+      ring(gameState, "jugend", "youthTitle", { liga: YOUTH_CUP_NAME, geld: chatMoney(praemie) }, { w: 76 });
     }
   }
   if(titel.length){
@@ -221,6 +219,6 @@ function announceAiJewel(gameState, neue){
     && getDivisionCountry(getClubDivision(gameState, p.homegrownAt) || 1) === land)
     .sort((a, b) => b.maxStrength - a.maxStrength)[0];
   if(juwel){
-    addNews(gameState, `${juwel.homegrownAt}: Eigengewächs ${juwel.name} (${juwel.age}) gilt als Juwel der Akademie.`, "🌱");
+    tick(gameState, `Alle reden über ${juwel.name}: ${juwel.age} Jahre alt, aus der Jugend von ${juwel.homegrownAt}.`, 18);
   }
 }

@@ -25,14 +25,14 @@ const w=neueWelt();
 const $=id=>w.document.getElementById(id);
 const K_MARGIN=()=>w.K.JOB_APPROACH_MARGIN;
 $("clubSelect").value="FC Bayern München"; w.startCareer();
-const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=w.gameState; gs.liveMatches=false;
 const schliessen=()=>{ w.closeLiveMatch(); w.document.querySelectorAll(".modalOverlay.show").forEach(e=>e.classList.remove("show")); };
 
 console.log("--- Stellenmarkt ---");
-check("Tab Jobs ist da und zeigt den Stellenmarkt", () => {
-  w.switchTab("jobs");
-  const tab=[...w.document.querySelectorAll(".tabBtn")].some(b=>b.textContent.includes("Jobs"));
-  return tab && $("jobMarket").innerHTML.includes("Trainer-Ruf") ? true : "Tab oder Inhalt fehlt";
+check("Jobs liegen bei der Karriere und zeigen den Stellenmarkt", () => {
+  w.showPage("jobs");
+  const knopf=[...$("nav-karriere").querySelectorAll("button")].some(b=>b.textContent==="Jobs");
+  return knopf && $("page-jobs").classList.contains("active") && /Dein Ruf/.test($("jobMarket").textContent) ? true : "Seite oder Inhalt fehlt";
 });
 check("Zu Saisonbeginn höchstens eine freie Stelle je Liga, eigener Verein nicht dabei", () => {
   const l=w.getJobList(gs), offen=l.filter(c=>c.open);

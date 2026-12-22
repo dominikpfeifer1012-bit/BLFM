@@ -18,7 +18,7 @@ const $=id=>win.document.getElementById(id);
 const K=win.K;
 
 $("clubSelect").value="VfB Stuttgart"; win.startCareer();
-const gs=win.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=win.gameState; gs.liveMatches=false;
 
 function saisonSpielen(){
   let n=0;
@@ -85,6 +85,7 @@ check("Jugendspieler stehen nicht im Profikader", () =>
   gs.youthSquad.every(j => !gs.squad.some(p => p.id===j.id)) ? true : "Überschneidung");
 
 check("Sie zählen nicht zur Kadergröße", () => {
+  win.showPage("profis");
   const angezeigt=parseInt($("squadCount").textContent);
   return angezeigt===gs.squad.length ? true : `${angezeigt} statt ${gs.squad.length}`;
 });
@@ -207,9 +208,9 @@ check("Jüngere bleiben in der Jugend", () => {
 
 console.log("\n--- Anzeige und Langzeit ---");
 check("Die Jugendkarte wird gezeichnet", () => {
-  win.switchTab("kader");
+  win.showPage("jugend");
   const t=$("youthSquadPanel").textContent;
-  return /Jugendkader/.test(t) ? true : "Karte leer";
+  return gs.youthSquad.every(p=>t.includes(p.name)) && /Hochziehen|Leer/.test(t) ? true : "Karte leer";
 });
 
 check("Das Profil eines Jugendspielers öffnet", () => {
@@ -218,7 +219,7 @@ check("Das Profil eines Jugendspielers öffnet", () => {
   win.showPlayerDetail(p.id);
   const t=$("playerModalContent").textContent;
   win.closePlayerModal();
-  return t.includes(p.name) && /Profikader/.test(t) ? true : "Profil unvollständig";
+  return t.includes(p.name) && /Hochziehen/.test(t) ? true : "Profil unvollständig";
 });
 
 check("Fünf Saisons laufen mit Jugendkader durch", () => {

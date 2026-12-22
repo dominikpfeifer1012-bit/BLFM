@@ -47,12 +47,12 @@ function getMoraleDevMultiplier(player){
 
 function getMoraleLabel(player){
   const m = getMorale(player);
-  if(m >= 85) return { text: "Begeistert", tone: "win", icon: "😄" };
+  if(m >= 85) return { text: "Bestens drauf", tone: "win", icon: "😄" };
   if(m >= 65) return { text: "Zufrieden", tone: "win", icon: "🙂" };
-  if(m >= 45) return { text: "Neutral", tone: "draw", icon: "😐" };
-  if(m >= MORALE_UNHAPPY_THRESHOLD) return { text: "Unzufrieden", tone: "draw", icon: "😕" };
-  if(m >= MORALE_CRITICAL_THRESHOLD) return { text: "Wechselwunsch", tone: "loss", icon: "😠" };
-  return { text: "Will unbedingt weg", tone: "loss", icon: "🤬" };
+  if(m >= 45) return { text: "Geht so", tone: "draw", icon: "😐" };
+  if(m >= MORALE_UNHAPPY_THRESHOLD) return { text: "Angefressen", tone: "draw", icon: "😕" };
+  if(m >= MORALE_CRITICAL_THRESHOLD) return { text: "Will weg", tone: "loss", icon: "😠" };
+  return { text: "Nur noch weg hier", tone: "loss", icon: "🤬" };
 }
 
 // Wirkung der Einsatzzeit fuer alle, die gespielt haben.
@@ -76,6 +76,7 @@ function updateSquadMorale(gameState, context){
   gameState.squad.forEach(player => {
     ensureMorale(player);
     let delta = ergebnis;
+    if(xiIds.has(player.id)) player.starts = (player.starts || 0) + 1;
 
     if(isUnavailable(player, day)){
       delta += MORALE_INJURED;
@@ -92,7 +93,6 @@ function updateSquadMorale(gameState, context){
     }
 
     if(isContractExpiring(player)) delta += MORALE_EXPIRING_CONTRACT;
-    delta += getActiveTraining().morale || 0;
 
     delta = getPromiseMoraleDelta(player, getTraitMoraleDelta(player, delta));
 
@@ -105,13 +105,6 @@ function updateSquadMorale(gameState, context){
     if(context.match && !isUnavailable(player, day)) trackPromise(gameState, player, minuten[player.id]);
   });
   applyCaptainInfluence(gameState, xiIds);
-}
-
-// Spieler, die einen Wechsel wollen — nach Dringlichkeit sortiert.
-function getUnhappyPlayers(gameState){
-  return (gameState.squad || [])
-    .filter(p => getMorale(p) < MORALE_UNHAPPY_THRESHOLD)
-    .sort((a, b) => getMorale(a) - getMorale(b));
 }
 
 function getSquadMoraleAverage(squad){

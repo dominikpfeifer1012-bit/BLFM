@@ -6,11 +6,11 @@ const vc=new VirtualConsole(); vc.on("jsdomError",()=>{});
 const dom=new JSDOM(roh.replace(/<script src="modules\/[^>]*><\/script>\s*/g,""),{runScripts:"outside-only",pretendToBeVisual:true,url:"http://localhost/",virtualConsole:vc});
 const w=dom.window, $=id=>w.document.getElementById(id);
 const errors=[]; w.addEventListener("error",e=>errors.push(e.message));
-w.eval(mods.map(f=>fs.readFileSync("/home/claude/bl/"+f,"utf8")).join("\n")+"\nwindow.K={TABS,STATS_PAGES,SCOUT_REGIONS};");
+w.eval(mods.map(f=>fs.readFileSync("/home/claude/bl/"+f,"utf8")).join("\n")+"\nwindow.K={TABS,PAGES,SCOUT_REGIONS};");
 let fails=0;
 function check(l,fn){ let r; try{ r=fn(); }catch(e){ r=e.message; } const ok=r===true; console.log(`${ok?"OK  ":"FAIL"}  ${l}${ok?"":" -> "+r}`); if(!ok) fails++; }
 $("clubSelect").value="VfB Stuttgart"; w.startCareer();
-const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=w.gameState; gs.liveMatches=false;
 
 console.log("--- Geld ---");
 check("Beträge in deutscher Schreibweise", () => {
@@ -18,10 +18,10 @@ check("Beträge in deutscher Schreibweise", () => {
   const falsch=Object.entries(soll).filter(([v,t])=>w.fmtMoney(+v)!==t).map(([v])=>`${v}: ${w.fmtMoney(+v)}`);
   return falsch.length ? falsch.join(" | ") : true;
 });
-check("Kopf zeigt das Gehalt samt Jugend", () => {
-  while(gs.youthSquad.length<8) w.addToYouthSquad(gs, w.genYouthPlayer(78,"ZM"));
-  w.renderHeader(gs); const soll=w.fmtMoney(w.getMatchdaySalaryCost(gs.squad,gs.youthSquad));
-  return $("headerChips").textContent.includes(soll) ? true : `${soll} fehlt`;
+check("Kopf zeigt Transferbudget und freies Gehaltsbudget", () => {
+  w.renderHeader(gs); const t=$("headerChips").textContent;
+  const fehlt=[w.fmtMoney(gs.budget), w.fmtMoney(Math.max(0,w.getSalaryRoom(gs)))].filter(x=>!t.includes(x));
+  return fehlt.length ? fehlt.join(", ")+" fehlt" : true;
 });
 check("Verkauf am Verhandlungstisch zählt in die Transferbilanz", () => {
   const p=gs.squad[gs.squad.length-1], vorher=gs.seasonTransferIn||0;
@@ -38,10 +38,10 @@ function ohneStuermer(fn){
 }
 check("Fehlender Stürmer wird im Kader gemeldet", () => ohneStuermer(()=>{ w.switchTab("kader"); const t=$("lineupWarning").textContent; return /Kein ST im Kader/.test(t) ? true : t; }));
 check("Die Startseite warnt vor Liga-, Pokal- und Supercupspielen", () => ohneStuermer(()=>{
-  const echt=w.getNextEvent, fehlt=[];
+  const echt=w.getNextEvent, fehlt=[], sc={a:gs.clubName,b:"FC Bayern München",name:"Supercup",played:false}; gs.supercups.list.push(sc);
   for(const evt of [{type:"league"},{type:"cup",label:"1. Runde",beforeMatchday:3},{type:"supercup",label:"Supercup",beforeMatchday:1}]){
     w.getNextEvent=()=>evt; w.renderNextMatch(gs); if(!/Notlösung auf [^·]*ST/.test($("nextMatchCard").textContent)) fehlt.push(evt.type); }
-  w.getNextEvent=echt; return fehlt.length ? "fehlt bei "+fehlt.join(", ") : true; }));
+  w.getNextEvent=echt; gs.supercups.list.pop(); return fehlt.length ? "fehlt bei "+fehlt.join(", ") : true; }));
 check("Knopf sucht den fehlenden Spieler auf dem Markt", () => {
   w.openTransferMarket("ST"); const z=[...$("marketResults").querySelectorAll("tr.rowLink td:first-child")]; const nurST=z.length>0 && z.every(td=>/ST/.test(td.textContent)); w.resetPoolFilters();
   return nurST && $("poolPos").value==="ALL" ? true : `${z.length} Treffer`;
@@ -85,20 +85,35 @@ check("Nach dem Aus fallen spätere Pokaltermine weg", () => {
   const s=gs.cup.eliminated, a=gs.cup.active; gs.cup.eliminated=true; const plan=w.getCupSchedule(gs); gs.cup.eliminated=s; gs.cup.active=a;
   return Object.values(plan).every(p=>p.spiel||p.gegner) ? true : "offene Runden sichtbar";
 });
-check("Einzelne Gelbe Karten stehen nicht im Protokoll", () => gs.log.some(e=>/🟨/.test(e.msg) && !/gesperrt/.test(e.msg)) ? "noch da" : true);
+check("Das Pokalfinale ist auf neutralem Platz", () => {
+  const cup=gs.cup, sicher=[cup.teamsRemaining,cup.round,cup.eliminated,cup.active,cup.champion]; const gegner=gs.teams.find(t=>t.name!==me).name;
+  Object.assign(cup,{teamsRemaining:[me,gegner],eliminated:false,active:true,champion:null}); cup.round=4;
+  const echt=w.getNextEvent; w.getNextEvent=()=>({type:"cup",label:"Finale",beforeMatchday:gs.matchday+1}); w.showPage("spieltag"); const t=$("nextMatchCard").textContent; w.getNextEvent=echt;
+  [cup.teamsRemaining,cup.round,cup.eliminated,cup.active,cup.champion]=sicher; return /Neutraler Platz/.test(t) ? true : t.slice(0,80);
+});
 
-console.log("--- Tabs ---");
-check("Sieben Tabs, das Protokoll liegt in der Statistik", () => {
-  w.switchTab("verlauf");
-  return w.K.TABS.length===7 && $("tab-statistik").classList.contains("active") && $("stats-protokoll").classList.contains("active") && $("log").textContent.length>50 ? true : "falsch";
+console.log("--- Tabs und Seiten ---");
+check("Fünf Tabs, jede Seite hat Inhalt und ist allein sichtbar", () => {
+  if(w.K.TABS.length!==5) return `${w.K.TABS.length} Tabs`;
+  const schlecht=Object.entries(w.K.PAGES).filter(([key,p])=>{ w.showPage(key); const tab=$("tab-"+p.tab), seite=$("page-"+key)||tab;
+    return !tab.classList.contains("active") || w.document.querySelectorAll(".tabPanel.active").length!==1 || (seite!==tab && !seite.classList.contains("active")) || seite.textContent.trim().length<30; });
+  return schlecht.length ? schlecht.map(x=>x[0]).join(", ") : true;
 });
-check("Jede Statistikseite hat Inhalt", () => {
-  const leer=w.K.STATS_PAGES.filter(s=>{ w.showStatsPage(s.id); return !$("stats-"+s.id).classList.contains("active") || $("stats-"+s.id).textContent.trim().length<30; });
-  return leer.length ? leer.map(s=>s.id).join(", ") : true;
+check("Der Tab merkt sich die zuletzt offene Seite", () => {
+  w.showPage("jugend"); w.switchTab("spieltag"); w.switchTab("kader"); const ok=$("page-jugend").classList.contains("active"); w.showPage("profis");
+  return ok ? true : "springt zurück";
 });
-check("Verweise öffnen die richtige Statistikseite", () => {
-  w.showCareer(); const a=$("stats-karriere").classList.contains("active");
-  w.setHonoursFilter("alle"); return a && $("stats-titel").classList.contains("active") ? true : "falsche Seite";
+check("Verweise öffnen die richtige Seite", () => {
+  w.setHonoursFilter("alle"); const a=$("page-titel").classList.contains("active"); w.showPage("spieltag"); w.openContracts(); const b=$("page-profis").classList.contains("active");
+  w.openYouth(); return a && b && $("page-jugend").classList.contains("active") ? true : `Titel ${a}, Verträge ${b}`;
+});
+check("Startseite: nur nächstes Spiel und Handy", () => {
+  w.switchTab("spieltag"); const k=$("tab-spieltag").querySelectorAll(".card").length; return k===2 ? true : `${k} Kästen`;
+});
+check("Aufgeklappte Listen füllen sich erst beim Öffnen", () => {
+  w.showPage("laufbahn"); const d=[...w.document.querySelectorAll("details.more")]; d.forEach(x=>{ x.open=true; });
+  ["jugend","pokale","laufbahn"].forEach(p=>w.showPage(p)); const leer=d.filter(x=>x.textContent.replace(x.querySelector("summary").textContent,"").trim().length<5);
+  return d.length>=4 && !leer.length ? true : leer.map(x=>x.querySelector("summary").textContent).join(", ")||`${d.length} Listen`;
 });
 check("Keine Laufzeitfehler", () => errors.length ? errors.join(" | ") : true);
 console.log(fails===0?"\nAlle Prüfungen bestanden.":`\n${fails} Prüfung(en) fehlgeschlagen.`); process.exit(fails?1:0);

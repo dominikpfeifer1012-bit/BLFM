@@ -43,7 +43,7 @@ function getCustomCoach(name){
 // gemeldet, aber nicht abgelehnt.
 function validateCustomData(daten){
   if(!daten || typeof daten !== "object" || !daten.clubs || typeof daten.clubs !== "object"){
-    return { ok: false, message: "Die Datei hat kein Feld \"clubs\"." };
+    return { ok: false, message: "In der Datei fehlt der Eintrag „clubs“." };
   }
   const bekannt = new Set(DIVISIONS.flatMap(d => d.clubs.map(c => c.name)));
   const unbekannt = [];
@@ -196,9 +196,9 @@ function renderCustomDataStatus(){
   const el = document.getElementById("customDataStatus");
   if(!el) return;
   const d = getCustomData();
-  if(!d){ el.textContent = "Keine eigene Kaderdatei geladen — es spielen erfundene Spieler."; return; }
+  if(!d){ el.textContent = "Alle Spieler sind erfunden."; return; }
   const v = validateCustomData(JSON.parse(JSON.stringify(d)));
-  el.textContent = v.ok ? `Eigene Kaderdatei aktiv: ${v.vereine} Vereine, ${v.spieler} Spieler.` : "Die gespeicherte Kaderdatei ist ungültig.";
+  el.textContent = v.ok ? `Kaderdatei aktiv: ${v.vereine} Vereine, ${v.spieler} Spieler.` : "Die Kaderdatei ist kaputt.";
 }
 
 function handleCustomDataFile(input){
@@ -208,7 +208,7 @@ function handleCustomDataFile(input){
   leser.onload = () => {
     let daten;
     try { daten = JSON.parse(String(leser.result)); }
-    catch(e){ showToast("Die Datei ist kein gültiges JSON.", "error"); return; }
+    catch(e){ showToast("Die Datei lässt sich nicht lesen.", "error"); return; }
     const v = validateCustomData(daten);
     if(!v.ok){ showToast(v.message, "error"); return; }
     const gespeichert = saveCustomData(daten);
@@ -230,7 +230,7 @@ function handleCustomTemplateDownload(){
 
 function handleCustomDataClear(){
   clearCustomData();
-  showToast("Eigene Kaderdatei entfernt.", "info");
+  showToast("Kaderdatei entfernt.", "info");
   renderCustomDataStatus();
 }
 

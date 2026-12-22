@@ -117,11 +117,6 @@ function assignYouthScorers(youth, lineup, goalCount){
   return namen;
 }
 
-function resetYouthSeason(gameState){
-  gameState.youth = createFreshYouthTeam();
-  createYouthCompetitions(gameState);
-}
-
 // Wer in der Jugend so stark geworden ist, dass er der ersten Mannschaft
 // hilft — dient nur als Hinweis, aufgestellt wird weiterhin von Hand.
 function getYouthPromotionCandidates(gameState){
@@ -190,16 +185,15 @@ function createYouthCandidates(gameState){
 
 function addToYouthSquad(gameState, player){
   ensureYouthSquad(gameState);
-  const plaetze = getYouthSquadCapacity(gameState);
-  if(gameState.youthSquad.length >= plaetze){
-    return { success: false, message: `Die Jugend ist voll (${plaetze} Plätze).` };
+  if(gameState.youthSquad.length >= getYouthSquadCapacity(gameState)){
+    return { success: false, message: "Die Jugend ist voll." };
   }
   player.isYouthSquad = true;
   player.isYouthProduct = true;
   delete player.isIntakeCandidate;
   if(player.academySince == null) player.academySince = gameState.season;
   gameState.youthSquad.push(player);
-  return { success: true, message: `${player.name} (${player.pos}) kommt in die Jugend.` };
+  return { success: true, message: `${player.name} spielt jetzt bei uns.` };
 }
 
 // Hochziehen in den Profikader. Bewusst jederzeit moeglich und ohne
@@ -219,8 +213,7 @@ function promoteYouthPlayer(gameState, playerId){
   delete player.wantsPerspective;
   gameState.squad.push(player);
 
-  return { success: true, player: player,
-    message: `⬆️ ${player.name} (${player.pos}, ${Math.round(player.strength)}) rückt in den Profikader auf.` };
+  return { success: true, player: player, message: `${player.name} ist jetzt Profi.` };
 }
 
 // Umgekehrt: einen jungen Profi zurueck in die Jugend schicken, damit er
@@ -233,10 +226,10 @@ function demoteToYouthSquad(gameState, playerId){
   const player = gameState.squad[idx];
   if(player.isOnLoan) return { success: false, message: `${player.name} ist nur geliehen.` };
   if(player.age > YOUTH_SQUAD_MAX_AGE){
-    return { success: false, message: `${player.name} ist mit ${player.age} zu alt für die Jugend.` };
+    return { success: false, message: `Mit ${player.age} ist er zu alt für die Jugend.` };
   }
   if(gameState.squad.length - 1 < MIN_SQUAD_SIZE){
-    return { success: false, message: `Der Profikader darf nicht unter ${MIN_SQUAD_SIZE} Spieler fallen.` };
+    return { success: false, message: saySquadThin() };
   }
   if(gameState.youthSquad.length >= getYouthSquadCapacity(gameState)){
     return { success: false, message: "Die Jugend ist voll." };
@@ -247,7 +240,7 @@ function demoteToYouthSquad(gameState, playerId){
   player.isYouthSquad = true;
   player.hasProContract = true;
   gameState.youthSquad.push(player);
-  return { success: true, message: `⬇️ ${player.name} spielt vorerst in der Jugend.` };
+  return { success: true, message: `${player.name} spielt erst mal bei der U19.` };
 }
 
 // Jahreswechsel: alle altern. Wer die Altersgrenze ueberschreitet, muss
@@ -296,10 +289,6 @@ function advanceYouthSquad(gameState){
 // Talente kosten ein Jugendgehalt; geparkte Profis behalten ihr volles Gehalt.
 function getYouthPlayerSalary(p){
   return p.hasProContract ? getPlayerSalary(p) : Math.round(getPlayerSalary(p) * YOUTH_SALARY_FACTOR);
-}
-
-function getYouthSquadSalary(gameState){
-  return (gameState.youthSquad || []).reduce((sum, p) => sum + getYouthPlayerSalary(p), 0);
 }
 
 // Wer ist reif fuer den Sprung? Vergleich mit dem schwaechsten Profi auf

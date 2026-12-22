@@ -64,7 +64,7 @@ check("Torsumme passt zu den Ligatoren", () => {
 });
 
 check("Die Anzeige zeigt die Liste", () => {
-  win.switchTab("statistik");
+  win.showPage("liga");
   const t=$("topScorersTable").textContent;
   return t.length>40 && /\d/.test(t) ? true : "Liste leer";
 });
@@ -92,9 +92,8 @@ check("Das Pokalergebnis ist vermerkt", () => {
 });
 
 check("Die Anzeige zeigt die erweiterten Spalten", () => {
-  win.switchTab("verlauf");
+  win.showPage("laufbahn");
   const t=$("seasonHistoryTable").textContent;
-  if(!$("tab-statistik").classList.contains("active") || !$("stats-protokoll").classList.contains("active")) return "Protokoll nicht geöffnet";
   return /Pokal/.test(t) && /Torjäger/.test(t) && /Verein/.test(t) ? true : "Spalten fehlen";
 });
 
@@ -152,7 +151,7 @@ check("Nur teurere Transfers überschreiben den Rekord", () => {
 });
 
 check("Die Rekordanzeige ist gefüllt", () => {
-  win.switchTab("statistik");
+  win.showPage("titel");
   const t=$("recordsPanel").textContent;
   return /Höchster Sieg/.test(t) && /Beste Saison/.test(t) ? true : "Anzeige unvollständig";
 });

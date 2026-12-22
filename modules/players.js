@@ -185,10 +185,16 @@ function finalizePlayer(player){
   return player;
 }
 
+// Mit 90 ist man nicht 18. Wer fuer sein Alter zu stark waere, ist aelter.
+function getPlausibleAge(strength, age, hoechstens){
+  while(age < hoechstens && TEEN_LEVEL[age] != null && strength > TEEN_LEVEL[age] + TEEN_OUTLIER) age++;
+  return age;
+}
+
 function genPlayer(baseStrength, pos, ageRange, allowScouting){
   const strength = Math.max(40, Math.min(99, baseStrength + randInt(-10, 10)));
   const range = ageRange || [18, 34];
-  const age = randInt(range[0], range[1]);
+  const age = getPlausibleAge(strength, randInt(range[0], range[1]), range[1]);
   // Potenzial haengt vom Alter ab: ein 18-Jaehriger hat viel Luft nach oben,
   // ein 31-Jaehriger kaum noch. Vorher hatten beide im Schnitt fast gleich viel.
   const maxPotentialGain = Math.max(DEV_POTENTIAL_GAIN_MIN, Math.min(DEV_POTENTIAL_GAIN_MAX,
@@ -270,7 +276,6 @@ function getPositionLine(pos){
   if(["OM", "ST"].includes(pos)) return "angriff";
   return "tor";
 }
-const SQUAD_LINE_LABELS = { abwehr: "Abwehr", mittelfeld: "Mittelfeld", angriff: "Angriff" };
 
 // Plan fuer einen individuellen Startkader: Besetzung nach dem System des
 // Vereins, ein paar Engpaesse und Ueberbesetzungen, eine starke und eine
@@ -316,16 +321,6 @@ function generateSquad(baseStrength, plan){
     return bester;
   };
   return plan ? withFormation(plan.formation, erzeugen) : erzeugen();
-}
-
-// Kurzbeschreibung eines Startkaders fuer das Protokoll.
-function describeSquadPlan(plan){
-  if(!plan) return "";
-  const teile = [`System ${plan.formation}`];
-  if(plan.strongLine) teile.push(`stark: ${SQUAD_LINE_LABELS[plan.strongLine]}`, `schwach: ${SQUAD_LINE_LABELS[plan.weakLine]}`);
-  if(plan.thin.length) teile.push(`dünn besetzt: ${plan.thin.join(", ")}`);
-  if(plan.extra.length) teile.push(`viele: ${plan.extra.join(", ")}`);
-  return teile.join(" · ");
 }
 
 // Nachwuchs bekommt eine eigene Potenzialkurve: schwaecher als ein
