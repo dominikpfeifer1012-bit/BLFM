@@ -31,12 +31,12 @@ const PHILOSOPHY_FIT = {
 };
 
 function getPhilosophy(gameState){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   return (gs && PHILOSOPHIES[gs.philosophy]) || PHILOSOPHY_NONE;
 }
 
 function philosophyFitsClub(gameState, clubName, key){
-  const profil = typeof getClubProfileKey === "function" ? getClubProfileKey(gameState, clubName) : "solide";
+  const profil = getClubProfileKey(gameState, clubName);
   return (PHILOSOPHY_FIT[profil] || []).includes(key || (gameState && gameState.philosophy));
 }
 
@@ -56,7 +56,7 @@ function handlePhilosophyChange(key){
   gameState.philosophy = key;
   addLogEntry(gameState, `${PHILOSOPHIES[key].icon} Spielphilosophie: ${PHILOSOPHIES[key].label}.`);
   showToast(`Philosophie: ${PHILOSOPHIES[key].label}`, "info");
-  if(typeof renderBoardPanel === "function") renderBoardPanel(gameState);
+  renderBoardPanel(gameState);
 }
 
 function renderPhilosophyBlock(gameState){

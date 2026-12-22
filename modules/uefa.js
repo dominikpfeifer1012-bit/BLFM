@@ -13,7 +13,7 @@
 // ---------- Grunddaten ----------
 
 function uefaCountryOf(gameState, name){
-  const nr = typeof getClubDivision === "function" ? getClubDivision(gameState, name) : null;
+  const nr = getClubDivision(gameState, name);
   if(nr) return getDivisionCountry(nr);
   const e = EURO_CLUBS.find(c => c.name === name);
   return e ? e.country : "?";
@@ -489,7 +489,7 @@ function drawUefaKnockout(gameState, comp, stufe){
     const cfg = UEFA_COMPS[comp.key];
     const text = stufe === 4 ? `Finale gegen ${gegner}` : `${UEFA_KO_STAGES[stufe]}: ${gegner} (${eigene.a === gameState.clubName ? "Hinspiel daheim" : "Hinspiel auswärts"})`;
     addLogEntry(gameState, `🎲 ${cfg.name} — Auslosung: ${text}.`, null, true);
-    if(typeof queueUefaDrawModal === "function") queueUefaDrawModal(gameState, comp.key, stufe);
+    queueUefaDrawModal(gameState, comp.key, stufe);
   }
 }
 
@@ -552,8 +552,8 @@ function resolveUefaStage(gameState, comp){
         gameState.budget = addToBudget(gameState.budget, cfg.prize.champion);
         addLogEntry(gameState, `${cfg.icon}👑 ${cfg.name} gewonnen · Prämie ${fmtMoney(cfg.prize.champion)}`, "win", true);
         changeReputation(gameState, cfg.reputation.title);
-        if(typeof unlockAchievement === "function") unlockAchievement("europeChampion");
-        if(typeof showToast === "function") showToast(`${cfg.icon}👑 ${cfg.name} gewonnen`, "success");
+        unlockAchievement("europeChampion");
+        showToast(`${cfg.icon}👑 ${cfg.name} gewonnen`, "success");
         evaluateOwnUefaCampaign(gameState);
       } else {
         comp.ownBest = Math.max(comp.ownBest, stufe + 1);
@@ -575,7 +575,7 @@ function resolveUefaStage(gameState, comp){
     comp.winner = comp.ties[0].winner;
     comp.phase = "done";
     addHonour(gameState, comp.key, cfg.name, comp.winner);
-    if(typeof addNews === "function") addNews(gameState, `${comp.winner} gewinnt die ${cfg.name}.`, cfg.icon);
+    addNews(gameState, `${comp.winner} gewinnt die ${cfg.name}.`, cfg.icon);
   } else {
     drawUefaKnockout(gameState, comp, stufe + 1);
   }
@@ -772,9 +772,7 @@ function playSupercup(gameState, sc){
       changeReputation(gameState, sc.key === "uefa" ? 2 : 1);
     }
     addLogEntry(gameState, `🏆 ${sc.name}: ${sc.a} ${sc.homeGoals}:${sc.awayGoals} ${sc.b}${sc.pens ? ` (i.E. ${sc.pens.home}:${sc.pens.away})` : ""} · ${sieg ? "Titel" : "verloren"}`, sieg ? "win" : "loss", true);
-  } else if(typeof addNews === "function"){
-    addNews(gameState, `${sc.winner} gewinnt den ${sc.name}.`, "🏆");
-  }
+  } else addNews(gameState, `${sc.winner} gewinnt den ${sc.name}.`, "🏆");
   return sc;
 }
 

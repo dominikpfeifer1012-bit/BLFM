@@ -59,7 +59,7 @@ const PRESS_SITUATIONS = [
     key: "spitzenspiel",
     gewicht: 2,
     bedingung: gs => {
-      const info = typeof getNextOpponentInfo === "function" ? getNextOpponentInfo(gs) : null;
+      const info = getNextOpponentInfo(gs);
       return info && info.opponentStrength >= info.ownStrength + 6;
     },
     frage: gs => {
@@ -78,8 +78,7 @@ const PRESS_SITUATIONS = [
   {
     key: "unzufriedene",
     gewicht: 3,
-    bedingung: gs => typeof getUnhappyPlayers === "function"
-      && getUnhappyPlayers(gs).length >= 2,
+    bedingung: gs => getUnhappyPlayers(gs).length >= 2,
     frage: gs => {
       const liste = getUnhappyPlayers(gs);
       return `Es heißt, ${liste[0].name} und andere wollen weg. Stimmt das?`;
@@ -153,7 +152,7 @@ const PRESS_SITUATIONS = [
     key: "torflaute",
     gewicht: 3,
     bedingung: gs => {
-      const letzte = typeof getOwnResults === "function" ? getOwnResults(gs).slice(-3) : [];
+      const letzte = getOwnResults(gs).slice(-3);
       return letzte.length === 3 && letzte.reduce((s, r) => s + r.goalsFor, 0) <= 1;
     },
     frage: () => "Ein Tor in drei Spielen. Haben Sie ein Stürmerproblem?",
@@ -221,7 +220,6 @@ const PRESS_SITUATIONS = [
 ];
 
 function zaehleLetzteNiederlagen(gs){
-  if(typeof getOwnResults !== "function") return 0;
   const ergebnisse = getOwnResults(gs);
   let n = 0;
   for(let i = ergebnisse.length - 1; i >= 0; i--){
@@ -276,7 +274,7 @@ function applyPressAnswer(gameState, situationKey, index){
     : { text: "Keine Stellungnahme.", morale: PRESS_SKIP_MORALE,
         patience: PRESS_SKIP_PATIENCE, folge: "Die Presse notiert Ihr Schweigen." };
 
-  if(antwort.morale && typeof setMorale === "function"){
+  if(antwort.morale){
     (gameState.squad || []).forEach(p => setMorale(p, getMorale(p) + antwort.morale));
   }
   if(antwort.patience && gameState.board){

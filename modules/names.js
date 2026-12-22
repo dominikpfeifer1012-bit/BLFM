@@ -158,8 +158,8 @@ const FOREIGN_LEAGUE_DE_WEIGHT = 4;
 
 // Nachwuchs kommt ueberwiegend aus dem Land des eigenen Vereins.
 function getOwnHomeNationalityCode(){
-  const gs = typeof gameState !== "undefined" ? gameState : null;
-  if(gs && gs.division && typeof getDivisionCountry === "function" && typeof getCountryConfig === "function"){
+  const gs = gameState;
+  if(gs && gs.division){
     return getCountryConfig(getDivisionCountry(gs.division)).nat;
   }
   return HOME_NATIONALITY_CODE;
@@ -271,9 +271,3 @@ function getFlag(player){
   return `<span class="natCode" title="${nat.name}">${nat.code}</span>`;
 }
 
-// Fuer Stellen, an denen kein HTML moeglich ist (etwa title-Attribute).
-function getFlagText(player){
-  const nat = getNationality(player);
-  if(!nat) return "";
-  return browserSupportsFlags() ? nat.flag : nat.code;
-}

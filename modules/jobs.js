@@ -31,7 +31,7 @@ function getJobChance(gameState, club){
   const vonVerein = saisons >= 1 && geduld >= JOB_STATURE_MIN_PATIENCE ? (eigene + JOB_STATURE_MARGIN - club.strength) * 4 : -Infinity;
   const vorsprung = Math.max(vonRuf, vonVerein);
   if(vorsprung < -JOB_HOPELESS_GAP) return 0;
-  const passt = typeof philosophyFitsClub === "function" && philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
+  const passt = philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
   return Math.max(0.1, Math.min(0.9, 0.45 + vorsprung / 40 + passt));
 }
 
@@ -97,7 +97,7 @@ function handleApplyForJob(clubName){
   const r = applyForJob(gameState, clubName);
   showToast(r.message, r.success ? (r.accepted ? "success" : "info") : "error");
   renderJobMarket(gameState);
-  if(typeof renderBoardPanel === "function") renderBoardPanel(gameState);
+  renderBoardPanel(gameState);
 }
 
 function renderJobMarket(gameState){

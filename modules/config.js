@@ -421,7 +421,6 @@ const UNDERDOG_BONUS_PER_POINT = 15000;
 
 const SELL_FACTOR = 0.9;
 const MIN_SQUAD_SIZE = 18;
-const MATCHES_PER_MATCHDAY = 9;
 const TOTAL_MATCHDAYS = 34;
 
 // Eine gemeinsame Torformel fuer alle Spiele (eigene Liga, Schattenligen,
@@ -559,9 +558,6 @@ const RETIREMENT_WEAK_THRESHOLD = 60;
 const RETIREMENT_WEAK_BONUS = 0.20;
 
 // --- Jugendabteilung ---
-// Der Nachwuchs startet schwach, hat aber deutlich mehr Luft nach oben als
-// ein Marktspieler gleicher Staerke. Das ist der eigentliche Reiz.
-const YOUTH_INTAKE_MAX = 4;
 const YOUTH_AGE_MIN = 16;
 const YOUTH_AGE_MAX = 19;
 // Talente zwischen 16 und 18: meist 45 bis 65, Potenzial meist 60 bis 80,
@@ -753,7 +749,6 @@ const AUTO_LINEUP_NATURAL_BONUS = 1.5;
 
 // Scouting: Breite der Potenzialspanne fremder Spieler
 const SCOUT_RANGE_BASE = 12;
-const SCOUT_RANGE_PER_LEVEL = 2;        // je Ausbaustufe der Scouting-Abteilung
 const SCOUT_COST_BASE = 60000;          // gezielte Beobachtung, skaliert mit dem Verein
 
 // Leihen
@@ -828,7 +823,6 @@ const POOL_INTAKE_BELOW_CLUB = 4;
 // nie und der ganze Nachwuchs waere wertlos.
 const YOUTH_TEAM_MAX_AGE = 21;
 const YOUTH_TEAM_SIZE = 11;
-const YOUTH_TEAM_MIN_PLAYERS = 6;
 // Zwischen Bank (1.0) und Startelf (1.7): Jugendspiele entwickeln, aber
 // weniger als Einsaetze bei den Profis.
 const YOUTH_DEV_MULTIPLIER = 1.45;
@@ -1226,7 +1220,6 @@ const DIVISIONS = [
     clubs: LIGUE2_CLUBS, revenueFactor: 0.35, staturePenalty: 8,
     goals: buildLowerDivisionGoals(18, 2, "Aufstiegs-Play-offs", 5, 15), europe: false }
 ];
-
 
 // ============================================
 // Akademie: Infrastruktur, Jugendtrainer, Ruf

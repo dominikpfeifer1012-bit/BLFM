@@ -32,7 +32,7 @@ function getDivisionZones(nr, groesse){
   const idx = ligen.findIndex(x => x.nr === nr);
   const darueber = idx > 0 ? ligen[idx - 1] : null;
   const tiefer = idx < ligen.length - 1;
-  if(d.europe && typeof getUefaSlotsForCountry === "function"){
+  if(d.europe){
     // CL blau, EL orange, Conference League gruen-grau.
     const s = getUefaSlotsForCountry(gameState, d.country || "de");
     for(let i = 0; i < s.cl + s.el + s.ecl && i < groesse; i++)
@@ -146,7 +146,7 @@ function buildDivisionTable(gameState, nr){
 // Vereinsansicht: Stand, Staerke und Kader aus dem Weltbestand.
 function showClubDetail(name){
   if(!name) return;
-  if(name === gameState.clubName){ if(typeof switchTab === "function") switchTab("kader"); return; }
+  if(name === gameState.clubName){ switchTab("kader"); return; }
   const club = findClubEverywhere(gameState, name) || EURO_CLUBS.find(c => c.name === name);
   const nr = getClubDivision(gameState, name);
   const kader = getClubRoster(gameState.pool, name).sort((a, b) =>
@@ -154,12 +154,12 @@ function showClubDetail(name){
   const daten = nr ? getDivisionLiveData(gameState, nr) : null;
   const tab = daten ? getSortedStandings(daten.teams) : [];
   const platz = tab.findIndex(t => t.name === name) + 1;
-  const trainer = typeof getCoachName === "function" ? getCoachName(gameState, name) : null;
+  const trainer = getCoachName(gameState, name);
 
   document.getElementById("clubModalContent").innerHTML = `
     <p class="eyebrow">${nr ? `${getDivisionTag(nr)} · ${getDivisionLabel(nr)}` : getUefaCountryName(club && club.country ? club.country : "?")}</p>
     <h2 style="margin:2px 0 6px;">${name}</h2>
-    <p class="muted" style="margin:0 0 10px;">${typeof getClubProfile === "function" ? (() => { const pr = getClubProfile(gameState, name); return `${pr.icon} ${pr.label}`; })() : ""}${trainer ? ` · Trainer: ${trainer}` : ""}</p>
+    <p class="muted" style="margin:0 0 10px;">${(() => { const pr = getClubProfile(gameState, name); return `${pr.icon} ${pr.label}`; })()}${trainer ? ` · Trainer: ${trainer}` : ""}</p>
     <div class="statGrid" style="margin-bottom:12px;">
       <div class="stat"><div class="k">Stärke</div><div class="v">${club ? Math.round(club.strength) : "–"}</div></div>
       <div class="stat"><div class="k">Platz</div><div class="v">${platz || "–"}</div>${tab.length ? `<div class="sub">von ${tab.length}</div>` : ""}</div>
@@ -167,7 +167,7 @@ function showClubDetail(name){
     </div>
     ${(() => { const titel = getClubTitles(gameState, name);
       return titel.length ? `<p style="margin:-4px 0 12px; font-size:13px;">🏆 ${titel.map(t => `${t.count}× ${t.label}`).join(" · ")}</p>` : ""; })()}
-    ${(() => { const leg = typeof getLegends === "function" ? getLegends(gameState, name) : [];
+    ${(() => { const leg = getLegends(gameState, name);
       return leg.length ? `<p style="margin:-4px 0 12px; font-size:13px;">🏛️ Legenden: ${leg.slice(0, 5).map(l => `${l.name} (${l.apps} Spiele)`).join(" · ")}</p>` : ""; })()}
     <div class="tableWrap" style="max-height:46vh; overflow-y:auto;"><table>
       <tr><th>Pos</th><th>Spieler</th><th class="n">Alter</th><th class="n">Stärke</th><th class="n hideMobile">Wert</th></tr>
@@ -312,14 +312,14 @@ function renderBoardPanel(gameState){
     <p class="muted" style="margin:0;">
       Platz ${position} · <span style="color:${aufKurs ? "var(--win)" : "var(--loss)"};">${aufKurs ? "im Soll" : "unter Soll"}</span>${next ? ` · Bewertung Spieltag ${next}` : ""}
     </p>
-    ${typeof renderIdentityBlock === "function" ? renderIdentityBlock(gameState) : ""}
-    ${typeof renderPhilosophyBlock === "function" ? renderPhilosophyBlock(gameState) : ""}
+    ${renderIdentityBlock(gameState)}
+    ${renderPhilosophyBlock(gameState)}
     <p class="muted" style="margin:10px 0 0;">🎓 Trainer-Ruf: <b>${Math.round(getReputation(gameState))}</b> (${getReputationLabel(getReputation(gameState))})</p>
-    ${typeof getCareerOverview === "function" ? (() => {
+    ${(() => {
       const st = getCareerOverview(gameState), titel = st.reduce((s, x) => s + x.titelAnzahl, 0);
       return `<p class="muted" style="margin:4px 0 0;">Laufbahn: ${st.length} ${st.length === 1 ? "Station" : "Stationen"} · ${titel} Titel ·
         <a href="#" class="textLink" onclick="showCareer(); return false;">ansehen</a></p>`;
-    })() : ""}
+    })()}
     ${verlauf}`;
 }
 
@@ -330,7 +330,7 @@ function showDismissalModal(result){
 
   const saisons = (gameState.seasonHistory || []).length;
   const titel = (gameState.achievements || []).length;
-  const zusagen = typeof getAcceptedJobOffers === "function" ? getAcceptedJobOffers(gameState) : [];
+  const zusagen = getAcceptedJobOffers(gameState);
   const angebote = zusagen.concat(generateJobOffers(gameState).filter(o => !zusagen.some(z => z.name === o.name)));
 
   const angebotsHtml = angebote.length > 0 ? `

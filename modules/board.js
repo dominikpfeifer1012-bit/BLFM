@@ -4,14 +4,14 @@
 
 // Rang 1 = staerkster Verein der Liga. Gleich starke Vereine teilen sich den Rang.
 function getStrengthRankInDivision(clubStrength, division){
-  if(typeof gameState === "undefined" || !gameState || typeof getLeaguePool !== "function") return null;
+  if(!gameState) return null;
   const pool = getLeaguePool(gameState, division) || [];
   if(pool.length === 0) return null;
   return 1 + pool.filter(c => c.strength > clubStrength).length;
 }
 
 function getSeasonGoal(clubStrength, division){
-  const konfig = typeof getDivisionConfig === "function" ? getDivisionConfig(division) : null;
+  const konfig = getDivisionConfig(division);
   const list = (konfig && konfig.goals) || BOARD_GOALS_DIV1;
   const rang = getStrengthRankInDivision(clubStrength, division);
   if(rang != null) return list.find(g => rang <= g.maxRank) || list[list.length - 1];
@@ -31,7 +31,7 @@ function createFreshBoard(clubStrength, division, carryPatience){
   // Das Vereinsprofil verschiebt den Anspruch um einen Platz.
   // Nur Bereichsziele verschieben: Meister, Aufstieg, Relegation und
   // Klassenerhalt haengen an festen Plaetzen.
-  const profil = typeof getOwnProfile === "function" ? getOwnProfile() : null;
+  const profil = getOwnProfile();
   let verschiebung = profil ? profil.target : 0;
   if(verschiebung < 0 && goal.target < 4) verschiebung = 0;
   if(verschiebung > 0 && (goal.maxRank >= 99 || goal.target < 4)) verschiebung = 0;
@@ -56,7 +56,7 @@ function addBoardCredit(gameState, amount){
 // Die letzte Bewertung faellt auf den letzten Spieltag der eigenen Liga
 // (34 oder 38), die ersten beiden bleiben nach der Hin- bzw. Rueckrunde fest.
 function getBoardCheckpoints(gameState){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   return [scaleMatchday(BOARD_CHECKPOINTS[0], gs), scaleMatchday(BOARD_CHECKPOINTS[1], gs), getSeasonMatchdays(gs)];
 }
 
@@ -83,11 +83,11 @@ function evaluateBoard(gameState){
     Math.max(rankDelta * BOARD_PATIENCE_PER_RANK, rankDelta >= 0 ? BOARD_GOAL_MET_BONUS : -Infinity)));
   let swing = Math.max(-BOARD_MAX_SWING, Math.min(BOARD_MAX_SWING, ligaAnteil + credit));
   // Schwierigkeit: wie hart Rueckschlaege den Vorstand treffen
-  if(swing < 0 && typeof getDifficulty === "function") swing = Math.round(swing * getDifficulty(gameState).patienceLoss);
+  if(swing < 0) swing = Math.round(swing * getDifficulty(gameState).patienceLoss);
   // Vereinsprofil: ein Grossklub verzeiht weniger als ein Kultklub.
-  if(swing < 0 && typeof getOwnProfile === "function") swing = Math.round(swing * getOwnProfile(gameState).patience);
+  if(swing < 0) swing = Math.round(swing * getOwnProfile(gameState).patience);
   // Eine Spielweise, die zum Verein passt, kommt beim Vorstand an.
-  if(typeof philosophyFitsClub === "function" && philosophyFitsClub(gameState, gameState.clubName)) swing += PHILOSOPHY_FIT_PATIENCE;
+  if(philosophyFitsClub(gameState, gameState.clubName)) swing += PHILOSOPHY_FIT_PATIENCE;
 
   // Der Bonus soll spuerbar bleiben, auch wenn der Ligaanteil am Anschlag ist.
   if(credit > 0 && swing <= ligaAnteil) swing = Math.min(BOARD_MAX_SWING, ligaAnteil + Math.round(credit / 2));
@@ -102,7 +102,7 @@ function evaluateBoard(gameState){
   let reward = 0;
   const ueber = board.targetPosition - position;
   if(ueber >= BOARD_REWARD_MIN_RANKS){
-    const faktor = typeof getOwnRevenueFactor === "function" ? getOwnRevenueFactor() : 1;
+    const faktor = getOwnRevenueFactor();
     reward = Math.min(BOARD_REWARD_MAX,
       Math.round(ueber * BOARD_REWARD_PER_RANK * faktor / 50000) * 50000);
     gameState.budget = addToBudget(gameState.budget, reward);

@@ -58,10 +58,6 @@ function runBoardCheckpoint(){
 // Nach einer Entlassung geht die Karriere bei einem anderen Verein weiter.
 // Erhalten bleiben Trainername, Erfolge, Vereinsgeschichte und Rekorde —
 // alles Vereinsgebundene wird neu aufgesetzt.
-
-// Nach einer Entlassung geht die Karriere bei einem anderen Verein weiter.
-// Erhalten bleiben Trainername, Erfolge, Vereinsgeschichte und Rekorde —
-// alles Vereinsgebundene wird neu aufgesetzt.
 function acceptJobOffer(clubName){
   const alle = getAllLeagueClubs(gameState);
   const club = alle.find(c => c.name === clubName);
@@ -79,8 +75,8 @@ function acceptJobOffer(clubName){
   (gameState.loans || []).forEach(l => gameState.squad.push(l.player));
   // Bilanz der Spieler beim alten Verein festhalten; die engsten Vertrauten
   // wollen dem Trainer folgen.
-  if(typeof closeClubLegends === "function") closeClubLegends(gameState);
-  const folgerIds = typeof pickFollowers === "function" ? pickFollowers(gameState.squad).map(p => p.id) : [];
+  closeClubLegends(gameState);
+  const folgerIds = pickFollowers(gameState.squad).map(p => p.id);
   if(gameState.pool && gameState.pool.players){
     (gameState.squad || []).forEach(p => {
       p.clubName = alterVerein;
@@ -95,8 +91,8 @@ function acceptJobOffer(clubName){
   gameState.division = division;
   gameState.clubStature = club.strength;
   // Der neue Verein hat sein eigenes System und einen Kader mit Eigenheiten.
-  if(typeof ensureClubFormations === "function") ensureClubFormations(gameState);
-  const plan = buildSquadPlan(typeof getClubFormation === "function" ? getClubFormation(gameState, clubName) : DEFAULT_FORMATION);
+  ensureClubFormations(gameState);
+  const plan = buildSquadPlan(getClubFormation(gameState, clubName));
   gameState.squad = takeCustomRosterOnJobChange(gameState, clubName, club.strength)
     || withHomeNationality(getCountryConfig(getDivisionCountry(division)).nat, () => generateSquad(club.strength, plan));
   ensureSquadMorale(gameState.squad);
@@ -107,14 +103,14 @@ function acceptJobOffer(clubName){
   gameState.tactic = DEFAULT_TACTIC;
   gameState.training = DEFAULT_TRAINING;
   gameState.board = createFreshBoard(club.strength, division);
-  const heimkehr = typeof applyHomecoming === "function" ? applyHomecoming(gameState, clubName) : null;
+  const heimkehr = applyHomecoming(gameState, clubName);
   gameState.youth = createFreshYouthTeam();
   gameState.youthSquad = [];
   gameState.pendingYouthCandidates = null;
-  if(typeof closeYouthIntakeModal === "function") closeYouthIntakeModal();
+  closeYouthIntakeModal();
   // Anlagen und Akademie gehoeren dem Verein, nicht dem Trainer.
-  if(typeof createFreshFacilities === "function") gameState.facilities = createFreshFacilities();
-  if(typeof resetAcademyForClub === "function"){ resetAcademyForClub(gameState); createStartingYouthSquad(gameState); }
+  gameState.facilities = createFreshFacilities();
+  resetAcademyForClub(gameState); createStartingYouthSquad(gameState);
   gameState.incomingOffers = [];
   gameState.loans = [];
   gameState.currentWinStreak = 0;
@@ -136,11 +132,11 @@ function acceptJobOffer(clubName){
   gameState.shadowLeagues = createShadowLeagues(gameState);
   gameState.cup = createFreshCup(gameState);
   startUefaSeasonForClub(gameState);
-  if(typeof createYouthCompetitions === "function") createYouthCompetitions(gameState);
+  createYouthCompetitions(gameState);
   setupSideGoals(gameState);
   gameState.marketRefreshedOnMatchday = -1;
   if(gameState.pool) advancePool(gameState);
-  const folger = typeof markFollowers === "function" ? markFollowers(gameState, folgerIds, clubName) : [];
+  const folger = markFollowers(gameState, folgerIds, clubName);
 
   gameState.clubHistory = gameState.clubHistory || [];
   gameState.clubHistory.push({ club: clubName, seit: gameState.season });
@@ -179,14 +175,11 @@ function unlockAchievement(key){
 
 // Jahreswechsel im Kader: Abgaenge durch Karriereende, danach Nachwuchs
 // auf genau den Positionen, wo jetzt jemand fehlt.
-
-// Jahreswechsel im Kader: Abgaenge durch Karriereende, danach Nachwuchs
-// auf genau den Positionen, wo jetzt jemand fehlt.
 function processSquadTurnover(){
   const contracts = processContracts(gameState.squad);
   gameState.squad = contracts.remaining;
   contracts.leaving.forEach(p => {
-    if(typeof noteDeparture === "function") noteDeparture(gameState, p, "Vertragsende");
+    noteDeparture(gameState, p, "Vertragsende");
     addLogEntry(gameState, `📝 Vertragsende: ${p.name} (${p.pos}, Bewertung ${Math.round(p.strength)}) verlässt den Verein ablösefrei.`);
     // Der Spieler verschwindet nicht, sondern taucht wieder im Bestand auf.
     if(gameState.pool){
@@ -210,7 +203,7 @@ function processSquadTurnover(){
   gameState.squad = remaining;
 
   retired.forEach(p => {
-    if(typeof noteDeparture === "function") noteDeparture(gameState, p, "Karriereende");
+    noteDeparture(gameState, p, "Karriereende");
     addLogEntry(gameState, `🏁 Karriereende: ${p.name} (${p.pos}, ${p.age} Jahre, Bewertung ${Math.round(p.strength)}) beendet seine Laufbahn.`);
     releasePlayerName(p.name);
   });
@@ -286,7 +279,7 @@ function repairInterruptedSeasonEnd(gs){
   if(anlaeufe <= 0) return null;
 
   const bericht = { anlaeufe, zurueck: 0, abgegeben: 0 };
-  const verjuengen = (p, n) => { p.age = Math.max(15, p.age - n); if(typeof refreshPlayerValue === "function") refreshPlayerValue(p); };
+  const verjuengen = (p, n) => { p.age = Math.max(15, p.age - n); refreshPlayerValue(p); };
   const zurJugend = [];
 
   // Jugendkader: jeder Anlauf hat ihn ein Jahr altern lassen.
@@ -362,7 +355,7 @@ function finishSeason(){
   const bonus = calculateSeasonEndBonus(finalPosition, totalTeams, playedDivision);
 
   // Nebenziele des Vorstands, bevor Kader und Alter sich aendern.
-  const nebenziele = typeof evaluateSideGoals === "function" ? evaluateSideGoals(gameState) : [];
+  const nebenziele = evaluateSideGoals(gameState);
 
   // Auszeichnungen vor dem Saisonwechsel (Tore und Entwicklung zaehlen noch).
   gameState.lastAwards = computeSeasonAwards(gameState);
@@ -380,9 +373,9 @@ function finishSeason(){
   returnLoans(gameState).forEach(r => addLogEntry(gameState,
     `🔁 ${r.name} kehrt von ${r.club} zurück: Bewertung ${r.vorher} → ${r.nachher}.`, r.nachher > r.vorher ? "win" : null));
 
-  if(typeof updateLegendsAtSeasonEnd === "function") updateLegendsAtSeasonEnd(gameState);
+  updateLegendsAtSeasonEnd(gameState);
   // Akademie: Jugendtitel, Durchbruch/Stagnation, Perspektive, Ruf, Scouting.
-  if(typeof runAcademySeasonEnd === "function") runAcademySeasonEnd(gameState);
+  runAcademySeasonEnd(gameState);
   ageSquadOneYear(gameState.squad);
   processSquadTurnover();
   healAllInjuries(gameState.squad);
@@ -402,15 +395,15 @@ function finishSeason(){
   gameState.clubStature = advanceClubStature(statureBefore, statureTarget);
 
   // Europapokal abschliessen, bevor sich Ligen und Vereine aendern.
-  if(typeof finishUefaSeason === "function") finishUefaSeason(gameState);
-  const uefaHolders = typeof getUefaHolders === "function" ? getUefaHolders(gameState) : null;
+  finishUefaSeason(gameState);
+  const uefaHolders = getUefaHolders(gameState);
 
   const promoRelResult = processPromotionRelegation(gameState);
 
   gameState.seasonEnded = true;
   gameState.lastSeasonSummary = { finalPosition, totalTeams, bonus, season: gameState.season, sideGoals: nebenziele };
   // Eigentuemerwechsel beim eigenen Verein (Investor steigt ein oder aus).
-  const eigentum = typeof rollOwnClubOwnership === "function" ? rollOwnClubOwnership(gameState) : null;
+  const eigentum = rollOwnClubOwnership(gameState);
   if(eigentum){
     addLogEntry(gameState, `${eigentum.type === "einstieg" ? "💼" : "📉"} ${eigentum.text}`, eigentum.type === "einstieg" ? "win" : "loss", true);
     addNews(gameState, eigentum.text, eigentum.type === "einstieg" ? "💼" : "📉");
@@ -447,7 +440,7 @@ function finishSeason(){
 
   gameState.seasonHistory = gameState.seasonHistory || [];
   const cup = gameState.cup || {};
-  const uefaErgebnis = typeof describeOwnUefaResult === "function" ? describeOwnUefaResult(gameState) : null;
+  const uefaErgebnis = describeOwnUefaResult(gameState);
 
   const saisonEintrag = {
     season: gameState.season, finalPosition, totalTeams, bonus,
@@ -471,8 +464,7 @@ function finishSeason(){
     budget: gameState.budget,
     youthProducts: gameState.squad.filter(p => p.isYouthProduct).length,
     avgAge: Math.round(gameState.squad.reduce((sum, p) => sum + p.age, 0) / gameState.squad.length * 10) / 10,
-    morale: typeof getSquadMoraleAverage === "function"
-      ? Math.round(getSquadMoraleAverage(gameState.squad)) : null,
+    morale: Math.round(getSquadMoraleAverage(gameState.squad)),
     transferIn: gameState.seasonTransferIn || 0,
     transferOut: gameState.seasonTransferOut || 0
   };
@@ -530,7 +522,7 @@ function finishSeason(){
     addLogEntry(gameState, `🎓 Trainer-Ruf ${ruf.delta > 0 ? "steigt" : "sinkt"} auf ${Math.round(ruf.neu)} (${getReputationLabel(ruf.neu)}).`, ruf.delta > 0 ? "win" : "loss");
   }
   // Zusagen vom Stellenmarkt stehen neben den Anfragen.
-  const zusagen = typeof getAcceptedJobOffers === "function" ? getAcceptedJobOffers(gameState) : [];
+  const zusagen = getAcceptedJobOffers(gameState);
   gameState.successOffers = zusagen.concat(generateSuccessOffers(gameState, finalPosition, ziel)
     .filter(o => !zusagen.some(z => z.name === o.name)));
   if(gameState.successOffers.length > 0){
@@ -551,7 +543,7 @@ function finishSeason(){
   }
 
   renderSeasonSummary(gameState);
-  if(typeof showYouthIntakeModal === "function") queueModal(showYouthIntakeModal);
+  queueModal(showYouthIntakeModal);
   renderSeasonHistory(gameState);
 }
 
@@ -577,7 +569,7 @@ function logStrengthDrift(changes){
 function startNextSeason(){
   if(gameState.board && gameState.board.dismissed){
     showToast("Vertrag aufgelöst.", "error");
-    if(typeof showDismissalModal === "function") showDismissalModal({ matchday: gameState.matchday, position: getOwnTeamRow(gameState).position, regional: !!gameState.board.dismissedRegional, reserveLabel: gameState.board.reserveLabel });
+    showDismissalModal({ matchday: gameState.matchday, position: getOwnTeamRow(gameState).position, regional: !!gameState.board.dismissedRegional, reserveLabel: gameState.board.reserveLabel });
     return;
   }
   gameState.season += 1;
@@ -636,6 +628,6 @@ function startUefaSeasonForClub(gameState){
   if(uefa && uefa.own){
     const cfg = UEFA_COMPS[uefa.own];
     addLogEntry(gameState, `${cfg.icon} Qualifiziert für die ${cfg.name}`, "win", true);
-    if(typeof queueUefaDrawModal === "function") queueUefaDrawModal(gameState, uefa.own, -1);
+    queueUefaDrawModal(gameState, uefa.own, -1);
   }
 }

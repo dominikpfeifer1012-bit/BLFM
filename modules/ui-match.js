@@ -37,7 +37,7 @@ function getMatchEndMinute(match){
 }
 
 function isLiveEnabled(){
-  if(typeof isBatchRunning === "function" && isBatchRunning()) return false;
+  if(isBatchRunning()) return false;
   return gameState && gameState.liveMatches !== false;
 }
 
@@ -46,9 +46,6 @@ function toggleLiveMatches(){
   showToast(isLiveEnabled() ? "Live-Spiele an" : "Live-Spiele aus", "info");
   renderHeader(gameState);
 }
-
-// match: { competition, label, home, away, homeGoals, awayGoals, timeline,
-//          clubName, revenueLine, extraLines }
 
 // match: { competition, label, home, away, homeGoals, awayGoals, timeline,
 //          clubName, revenueLine, extraLines }
@@ -108,7 +105,6 @@ function appendLiveEvent(evt, match, ownIsHome){
     setTimeout(() => { scoreEl.style.transform = "scale(1)"; }, 220);
   }
 
-  const own = evt.side === "own" || evt.type !== "goal";
   const teamOf = seite => (seite === "own") === ownIsHome ? match.home : match.away;
   const wer = evt.player ? `<b>${evt.player}</b>` : teamOf(evt.side);
   let text;
@@ -162,8 +158,6 @@ function skipLiveMatch(){
   if(match) renderFullTimeline(match);
   finishLiveMatch(match, true);
 }
-
-// Beim Überspringen wird die komplette Zeitachse auf einmal gezeigt.
 
 // Beim Überspringen wird die komplette Zeitachse auf einmal gezeigt.
 function renderFullTimeline(match){
@@ -241,11 +235,9 @@ function closeLiveMatch(){
 }
 
 // Einstiegspunkt: entscheidet zwischen Live-Ansicht und Sofortergebnis.
-
-// Einstiegspunkt: entscheidet zwischen Live-Ansicht und Sofortergebnis.
 function presentMatch(match, onDone){
   // Beim Vorspulen gibt es keinen Spielbericht, nur die Bilanz am Ende.
-  if(typeof isBatchRunning === "function" && isBatchRunning()){ if(onDone) onDone(); return; }
+  if(isBatchRunning()){ if(onDone) onDone(); return; }
   liveState.currentMatch = match;
   if(!isLiveEnabled()){
     showStaticReport(match);
@@ -254,8 +246,6 @@ function presentMatch(match, onDone){
   }
   showLiveMatch(match, onDone);
 }
-
-// Ohne Live-Modus: Endstand samt vollständigem Bericht sofort.
 
 // Ohne Live-Modus: Endstand samt vollständigem Bericht sofort.
 function showStaticReport(match){
@@ -279,40 +269,6 @@ function showStaticReport(match){
 // ============================================
 // Jugendmannschaft
 // ============================================
-
-function showMatchResultPopup(evt, bonus, injuries, cards, salaryCost){
-  const titleMap = { win: "SIEG 🎉", loss: "NIEDERLAGE", draw: "REMIS" };
-  const net = (bonus || 0) - (salaryCost || 0);
-  const bonusLine = `<p>Einnahmen: <b>${fmtMoney(bonus || 0)}</b> · Gehälter: <b style="color:#e63946;">-${fmtMoney(salaryCost || 0)}</b><br>
-    Bilanz des Spieltags: <b style="color:${net >= 0 ? "#2a9d8f" : "#e63946"};">${net >= 0 ? "+" : "-"}${fmtMoney(Math.abs(net))}</b></p>`;
-
-  const scorerLine = (evt.scorers && evt.scorers.length > 0)
-    ? `<p>⚽ Tore: ${evt.scorers.join(", ")}</p>`
-    : "";
-
-  const injuryLine = (injuries && injuries.length > 0)
-    ? `<p style="color:#e63946;">🩹 ${injuries.map(i => i.player.name).join(", ")} verletzt.</p>`
-    : "";
-
-  const cardLines = (cards && cards.length > 0)
-    ? cards.map(c => {
-        if(c.type === "red") return `<p style="color:#e63946;">🟥 ${c.player.name} sieht Rot – gesperrt für ${RED_CARD_BAN_MATCHES} Spiele.</p>`;
-        if(c.type === "banAccumulated") return `<p style="color:#fca311;">🟨🟥 ${c.player.name} sieht die ${YELLOW_CARDS_FOR_BAN}. Gelbe – gesperrt für das nächste Spiel.</p>`;
-        return `<p>🟨 ${c.player.name} sieht Gelb (${c.player.yellowCards}.).</p>`;
-      }).join("")
-    : "";
-
-  document.getElementById("matchResultContent").innerHTML = `
-    <span class="matchResultTitle ${evt.result}">${titleMap[evt.result]}</span>
-    <div class="matchResultScore">${evt.home} ${evt.homeGoals} : ${evt.awayGoals} ${evt.away}</div>
-    <p>Spieltag ${evt.matchday}</p>
-    ${scorerLine}
-    ${bonusLine}
-    ${injuryLine}
-    ${cardLines}
-  `;
-  document.getElementById("matchResultOverlay").classList.add("show");
-}
 
 function closeMatchResultModal(){
   document.getElementById("matchResultOverlay").classList.remove("show");

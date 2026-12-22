@@ -89,7 +89,7 @@ console.log("\n--- Start in jeder Liga ---");
   });
 
   check(`  Liga ${nr}: alle anderen Ligen laufen parallel`, () => {
-    const andere=win.getShadowDivisionNumbers(gs);
+    const andere=Object.keys(gs.shadowLeagues).map(Number);
     return andere.length===10 && !andere.includes(nr) ? true : andere.join(",");
   });
   check(`  Liga ${nr}: der Pokal ist der des eigenen Landes`, () => {

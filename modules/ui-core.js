@@ -24,8 +24,7 @@ function renderTabBar(){
   const bar = document.getElementById("tabBar");
   if(!bar) return;
   // Gruener Punkt am Transfers-Tab, solange das Transferfenster offen ist.
-  const fensterOffen = typeof gameState !== "undefined" && gameState && gameState.fixtures
-    && typeof isTransferWindowOpen === "function" && isTransferWindowOpen(gameState.matchday + 1);
+  const fensterOffen = gameState && gameState.fixtures && isTransferWindowOpen(gameState.matchday + 1);
   bar.innerHTML = TABS.map(t =>
     `<button class="tabBtn${t.id === activeTab ? " active" : ""}" onclick="switchTab('${t.id}')">` +
       `<span class="tabIcon">${t.icon}</span><span class="tabLong">${t.label}</span><span class="tabShort">${t.short}</span>` +
@@ -43,12 +42,12 @@ function switchTab(id){
 
   // Den geoeffneten Bereich neu zeichnen. Ohne das war der Transfermarkt
   // leer, wenn man den Tab direkt anklickt statt ueber einen Knopf zu gehen.
-  if(typeof gameState === "undefined" || !gameState || !gameState.squad) return;
-  if(id === "transfers" && typeof renderMarket === "function"){ renderMarket(gameState); renderOfferPanel(gameState); }
-  if(id === "kader" && typeof renderSquad === "function") renderSquad(gameState);
-  if(id === "wettbewerbe" && typeof renderFixtureList === "function") renderFixtureList(gameState);
-  if(id === "jobs" && typeof renderJobMarket === "function") renderJobMarket(gameState);
-  if(id === "akademie" && typeof renderAcademyTab === "function") renderAcademyTab(gameState);
+  if(!gameState || !gameState.squad) return;
+  if(id === "transfers"){ renderMarket(gameState); renderOfferPanel(gameState); }
+  if(id === "kader") renderSquad(gameState);
+  if(id === "wettbewerbe") renderFixtureList(gameState);
+  if(id === "jobs") renderJobMarket(gameState);
+  if(id === "akademie") renderAcademyTab(gameState);
   if(id === "uebersicht"){
     // Der Uebersichtsbereich enthaelt Karten, die sich zwischen zwei
     // Spieltagen aendern koennen — etwa nach einer Investition.
@@ -60,8 +59,8 @@ function switchTab(id){
   if(id === "statistik"){
     [renderSeasonStats, renderSquadAnalysis, renderNationBreakdown, renderTopScorers,
      renderRecords, renderSeasonTrends,
-     typeof renderCareer === "function" ? renderCareer : null,
-     typeof renderHonours === "function" ? renderHonours : null].forEach(fn => {
+     renderCareer,
+     renderHonours].forEach(fn => {
       if(typeof fn === "function") fn(gameState);
     });
   }
@@ -179,7 +178,7 @@ function renderAll(gameState){
   renderFacilities(gameState);
   renderYouthPanel(gameState);
   renderYouthSquad(gameState);
-  if(typeof renderAcademyTab === "function") renderAcademyTab(gameState);
+  renderAcademyTab(gameState);
   renderOverviewLog(gameState);
   renderTable(gameState);
   renderShadowTable(gameState);
@@ -189,7 +188,7 @@ function renderAll(gameState){
   renderSquadStats(gameState);
   renderMarket(gameState);
   renderOfferPanel(gameState);
-  if(typeof renderJobMarket === "function") renderJobMarket(gameState);
+  renderJobMarket(gameState);
   renderPreseasonPanel(gameState);
   renderNewsPanel(gameState);
   renderSeasonStats(gameState);
@@ -202,7 +201,7 @@ function renderAll(gameState){
   renderCupStatus(gameState);
   renderEuropeStatus(gameState);
   renderUefaRanking(gameState);
-  if(typeof renderCareer === "function") renderCareer(gameState);
+  renderCareer(gameState);
   renderHonours(gameState);
   renderFixtureList(gameState);
   renderAchievements(gameState);

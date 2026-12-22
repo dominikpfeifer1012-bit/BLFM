@@ -108,9 +108,9 @@ function uefaCountryTag(key){
 
 // key: Wettbewerb; stufe -1 = Ligaphase, sonst K.o.-Runde.
 function queueUefaDrawModal(gameState, key, stufe){
-  if(typeof isBatchRunning === "function" && isBatchRunning()) return;
-  if(typeof document === "undefined" || !document.getElementById("uefaDrawOverlay")) return;
-  if(typeof queueModal === "function") queueModal(() => showUefaDrawModal(key, stufe));
+  if(isBatchRunning()) return;
+  if(!document.getElementById("uefaDrawOverlay")) return;
+  queueModal(() => showUefaDrawModal(key, stufe));
 }
 
 function showUefaDrawModal(key, stufe){
@@ -119,7 +119,7 @@ function showUefaDrawModal(key, stufe){
   const comp = uefa.comps[key];
   const cfg = UEFA_COMPS[key];
   const me = gameState.clubName;
-  let inhalt = "";
+  let inhalt;
   if(stufe < 0){
     const eigen = comp.teams.find(t => t.name === me);
     const meine = comp.fixtures.filter(f => f.home === me || f.away === me).sort((a, b) => a.round - b.round);

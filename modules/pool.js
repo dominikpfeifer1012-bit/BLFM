@@ -106,8 +106,7 @@ function drawTransferList(pool){
   };
 
   // Ein ausgebautes Scoutingnetz bringt mehr Spieler ans Licht.
-  const scoutingBonus = typeof getScoutingChanceBonus === "function" && typeof gameState !== "undefined"
-    ? 1 + (getScoutingChanceBonus(gameState) - 1) * 0.3 : 1;
+  const scoutingBonus = 1 + (getScoutingChanceBonus(gameState) - 1) * 0.3;
   const anzahl = Math.max(TRANSFER_LIST_MIN,
     Math.round(pool.players.length * TRANSFER_LIST_SHARE * scoutingBonus));
   const sortiert = pool.players.map(p => ({ p, w: gewicht(p) })).sort((a, b) => b.w - a.w);
@@ -140,7 +139,7 @@ function getTransferFee(player){
   if(!player.clubName) return Math.round(player.value * FREE_AGENT_SIGNING_FEE / 10000) * 10000;
   const premium = isContractExpiring(player) ? TRANSFER_FEE_EXPIRING_PREMIUM : TRANSFER_FEE_PREMIUM;
   // Wer seinem alten Trainer folgen will, draengt auf den Wechsel.
-  const folgt = typeof isFollower === "function" && typeof gameState !== "undefined" && isFollower(gameState, player);
+  const folgt = isFollower(gameState, player);
   return Math.round(player.value * (1 + premium) * (folgt ? 1 - FOLLOW_FEE_DISCOUNT : 1) / 10000) * 10000;
 }
 
@@ -172,7 +171,7 @@ function filterPool(pool, filters){
 function sortPoolResults(list, key, dir){
   const mult = dir === "asc" ? 1 : -1;
   return [...list].sort((a, b) => {
-    let cmp = 0;
+    let cmp;
     if(key === "name") cmp = a.name.localeCompare(b.name);
     else if(key === "pos") cmp = POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos);
     else if(key === "age") cmp = a.age - b.age;
@@ -185,20 +184,18 @@ function sortPoolResults(list, key, dir){
 
 // ---------- Transfers ----------
 
-// Massgeblich ist das Standing des Vereins, nicht die Kaderbewertung —
-// sonst liesse sich die Grenze durch Einkaeufe Schritt fuer Schritt anheben.
 // Wer wechselt? Massgeblich ist das Hoechste aus Vereinsstaerke, Standing
 // und der echten Kaderstaerke — ein aufgeruesteter Kader zieht bessere
 // Spieler an, auch wenn der Verein selbst noch klein ist.
 function getTransferInterestLimit(gameState){
   const kader = (gameState.squad || []).length ? teamRating(gameState.squad, (gameState.matchday || 0) + 1) : 0;
   const staerke = Math.max(getOwnClubStrength(gameState), gameState.clubStature || 0, kader);
-  const bonus = typeof getDifficulty === "function" ? getDifficulty(gameState).transferBonus : 0;
+  const bonus = getDifficulty(gameState).transferBonus;
   return Math.round(staerke + TRANSFER_MAX_ABOVE_CLUB + bonus);
 }
 
 function isWillingToJoin(gameState, player){
-  if(typeof isFollower === "function" && isFollower(gameState, player)) return true;
+  if(isFollower(gameState, player)) return true;
   return player.strength <= getTransferInterestLimit(gameState);
 }
 
@@ -236,7 +233,7 @@ function signPlayerFromPool(gameState, playerId){
   player.joinedSeason = gameState.season;
   player.purchaseFee = fee;
   // Was Scouts ueber ihn wissen, bleibt beim Wechsel erhalten.
-  const bericht = typeof findReportFor === "function" ? findReportFor(gameState, player.id) : null;
+  const bericht = findReportFor(gameState, player.id);
   if(gameState.scouted && gameState.scouted[player.id]) player.estWidth = 0;
   else if(bericht) player.estWidth = Math.round(getReportWidth(bericht));
   // Bilanz beim neuen Verein beginnt bei null.
@@ -306,7 +303,7 @@ function syncPoolWithLeagues(gameState){
       capPoolPlayer(neu, club.strength);
       neu.clubName = club.name;
       neu.clubTier = "div" + (idx + 1);
-      if(typeof ensureMorale === "function") ensureMorale(neu);
+      ensureMorale(neu);
       gameState.pool.players.push(neu);
     });
   }));
@@ -349,7 +346,7 @@ function sellPlayerToPool(gameState, squadIndex){
   }
 
   const erloes = getSellPrice(player);
-  if(typeof noteDeparture === "function") noteDeparture(gameState, player, "verkauft");
+  noteDeparture(gameState, player, "verkauft");
   gameState.budget = addToBudget(gameState.budget, erloes);
   gameState.squad.splice(squadIndex, 1);
   pruneLineup(gameState);
@@ -384,7 +381,7 @@ function advancePool(gameState){
     p.contractYears = Math.max(0, getContractYears(p) - 1);
 
     if(Math.random() < getRetirementChance(p.age, p.strength)){
-      if((p.formerCoachApps || 0) >= FORMER_COACH_MIN_APPS && typeof rememberRetiredPlayer === "function") rememberRetiredPlayer(gameState, p);
+      if((p.formerCoachApps || 0) >= FORMER_COACH_MIN_APPS) rememberRetiredPlayer(gameState, p);
       releasePlayerName(p.name);   // sonst waechst die Namensreserve unbegrenzt
       abgaenge++;
       return;
@@ -445,7 +442,7 @@ function advancePool(gameState){
     neueTalente.push(talent);
     bleibt.push(talent);
   }
-  if(typeof announceAiJewel === "function") announceAiJewel(gameState, neueTalente);
+  announceAiJewel(gameState, neueTalente);
 
   // Falls der Bestand trotzdem unter das Soll faellt, mit Spielern im
   // besten Alter auffuellen.
@@ -457,7 +454,7 @@ function advancePool(gameState){
     capPoolPlayer(neu, club.strength);
     neu.clubName = club.name;
     neu.clubTier = club.tier;
-    if(typeof ensureMorale === "function") ensureMorale(neu);
+    ensureMorale(neu);
     bleibt.push(neu);
     zugaenge++;
   }
@@ -506,8 +503,8 @@ function createPoolProspect(club){
   spieler.clubName = club.name;
   spieler.clubTier = club.tier;
   // Auch KI-Vereine bilden aus: Eigengewaechse mit Akademie-Aufschlag.
-  if(typeof markAiHomegrown === "function") markAiHomegrown(gameState, spieler, club);
-  if(typeof ensureMorale === "function") ensureMorale(spieler);
+  markAiHomegrown(gameState, spieler, club);
+  ensureMorale(spieler);
   return spieler;
 }
 
@@ -632,8 +629,8 @@ function getPotentialView(gameState, player){
 
 // Gezielte Beobachtung; mit einem eigenen Scout in der Region zum halben Preis.
 function getScoutingCost(gameState, player){
-  const s = typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1;
-  const vorOrt = player && typeof getRegionStars === "function" && getRegionStars(gameState, player.nat) > 0 ? 0.5 : 1;
+  const s = getFinanceScale(gameState);
+  const vorOrt = player && getRegionStars(gameState, player.nat) > 0 ? 0.5 : 1;
   return Math.round(SCOUT_COST_BASE * s * vorOrt / 10000) * 10000;
 }
 

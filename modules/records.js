@@ -84,7 +84,7 @@ function updateSeasonRecords(gameState, saisonEintrag){
   const r = ensureRecords(gameState);
   r.currentUnbeaten = 0;
 
-  const liste = typeof getLeagueTopScorers === "function" ? getLeagueTopScorers(gameState, 1) : [];
+  const liste = getLeagueTopScorers(gameState, 1);
   if(liste.length > 0){
     const koenig = liste[0];
     saisonEintrag.topScorer = { name: koenig.name, club: koenig.club, goals: koenig.goals };

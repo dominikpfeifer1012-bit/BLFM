@@ -94,9 +94,9 @@ function customToPlayer(e){
   ATTRIBUTES.forEach(a => { roh[a] = p.attributes[a] + gewinn; });
   p.maxAttributes = normalizeAttributes(roh, Math.min(99, staerke + gewinn), e.pos);
   p.age = alter;
-  if(typeof releasePlayerName === "function") releasePlayerName(p.name);
+  releasePlayerName(p.name);
   p.name = e.name.trim();
-  if(typeof usedPlayerNames !== "undefined") usedPlayerNames.add(p.name);
+  usedPlayerNames.add(p.name);
   const code = e.nat ? String(e.nat).toUpperCase().trim() : "";
   if(/^[A-Z]{2}$/.test(code)) p.nat = code;
   p.isScoutingFind = false;
@@ -234,4 +234,4 @@ function handleCustomDataClear(){
   renderCustomDataStatus();
 }
 
-if(typeof document !== "undefined") document.addEventListener("DOMContentLoaded", renderCustomDataStatus);
+document.addEventListener("DOMContentLoaded", renderCustomDataStatus);

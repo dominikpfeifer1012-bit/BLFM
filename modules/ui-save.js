@@ -77,4 +77,4 @@ function renderSaveSlots(){
 }
 
 // Startbildschirm: Auswahl der Anzeigegroesse sofort zeigen.
-if(typeof document !== "undefined") renderUiScaleControls();
+renderUiScaleControls();

@@ -48,12 +48,6 @@ check("Unbekannte Herkunft liefert nichts", () => {
   return win.getFlag({nat:"ZZ"})==="" && win.getFlag({})==="";
 });
 
-check("Textvariante liefert nie HTML", () => {
-  win.setFlagSupport(false);
-  const t=win.getFlagText({nat:"DE"});
-  return t==="DE" && !/</.test(t) ? true : t;
-});
-
 check("Der Kader zeigt die Kürzel lesbar an", () => {
   win.setFlagSupport(false);
   win.renderSquad(gs);
@@ -63,7 +57,7 @@ check("Der Kader zeigt die Kürzel lesbar an", () => {
 
 console.log("\n--- D4: Tabellen der anderen Ligen ---");
 
-const andereLigen = () => win.getShadowDivisionNumbers(gs);
+const andereLigen = () => Object.keys(gs.shadowLeagues).map(Number);
 
 check("Für jede fremde Liga läuft eine Parallelsaison", () => {
   const nummern = andereLigen();

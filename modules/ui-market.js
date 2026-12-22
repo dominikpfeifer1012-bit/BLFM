@@ -124,11 +124,10 @@ function renderMarket(gameState){
         ? `${p.clubName}${isContractExpiring(p) ? ' <span class="tagIcon" title="Vertrag läuft aus">📝</span>' : ""}`
         : `<span style="color:var(--win);">ablösefrei</span>`;
       const pot = getPotentialView(gameState, p);
-      const rest = pot.high;
 
       html += `<tr class="rowLink" onclick="showPoolPlayerDetail('${p.id}')">
         <td><b>${POSITION_ICONS[p.pos] || ""} ${p.pos}</b></td>
-        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}${typeof renderTraitIcons === "function" ? renderTraitIcons(p) : ""}${typeof isFollower === "function" && isFollower(gameState, p) ? ' <span class="badge win" title="Will dir folgen: wechselbereit, Ablöse reduziert">🤝 folgt dir</span>' : ""}</td>
+        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}${renderTraitIcons(p)}${isFollower(gameState, p) ? ' <span class="badge win" title="Will dir folgen: wechselbereit, Ablöse reduziert">🤝 folgt dir</span>' : ""}</td>
         <td style="font-size:12px;">${vereinsText}</td>
         <td class="n">${Math.round(p.strength)}</td>
         <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:12px;"}" title="${pot.exact ? "beobachtet" : pot.source === "bericht" ? "Scoutbericht" : "Schätzung"}">${pot.text}</td>
@@ -173,9 +172,6 @@ function resetPoolFilters(){
   poolPage = 0;
   renderMarket(gameState);
 }
-
-// Profil eines Spielers aus dem Bestand — gleiche Darstellung wie im Kader,
-// aber mit Ablöse statt Verkaufsknopf.
 
 // Profil eines Spielers aus dem Bestand — gleiche Darstellung wie im Kader,
 // aber mit Ablöse statt Verkaufsknopf.

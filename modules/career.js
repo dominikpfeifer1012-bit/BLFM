@@ -135,5 +135,5 @@ function renderCareer(gameState){
           ? `<a href="#" class="textLink" onclick="setHonoursFilter('club:${st.club.replace(/'/g, "\\'")}'); return false;">${st.titel.map(t => `${t.count}× ${t.label}`).join(", ")}</a>`
           : `<span class="muted">—</span>`}</td></tr>`).join("")}
     </table></div>
-    ${typeof getLegends === "function" && getLegends(gameState).length ? `<p class="eyebrow" style="margin-top:14px;">Legenden</p>${renderLegendList(gameState, null, 10)}` : ""}`;
+    ${getLegends(gameState).length ? `<p class="eyebrow" style="margin-top:14px;">Legenden</p>${renderLegendList(gameState, null, 10)}` : ""}`;
 }

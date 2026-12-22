@@ -148,7 +148,7 @@ function renderSquad(gameState){
       + (p.id === kapitaenId ? ' <span class="badge" style="background:var(--gold); color:#10202C;" title="Kapitän">C</span>' : "");
     const flag = getFlag(p) ? `<span title="${getNationality(p).name}">${getFlag(p)}</span> ` : "";
     const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Karriereende möglich"' : "";
-    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:10.5px;" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Umschulung auf ${p.retrain.pos}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${typeof renderTraitIcons === "function" ? renderTraitIcons(p) : ""}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractYears(p)} J.</td><td class="status">${statusBadge}</td></tr>`;
+    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:10.5px;" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Umschulung auf ${p.retrain.pos}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractYears(p)} J.</td><td class="status">${statusBadge}</td></tr>`;
   });
 
   document.getElementById("squadTable").innerHTML = html;
@@ -160,7 +160,7 @@ function renderSquad(gameState){
   const salaryEl = document.getElementById("salaryLine");
   if(salaryEl){
     const perSeason = getSquadSalaryTotal(gameState.squad);
-    const jugendGehalt = typeof getYouthSquadSalary === "function" ? getYouthSquadSalary(gameState) : 0;
+    const jugendGehalt = getYouthSquadSalary(gameState);
     salaryEl.innerHTML = `Gehaltslast: <b>${fmtMoney(getMatchdaySalaryCost(gameState.squad, gameState.youthSquad))}</b> pro Spieltag · ${fmtMoney(perSeason + jugendGehalt)} pro Saison`
       + (jugendGehalt > 0 ? ` (davon ${fmtMoney(jugendGehalt)} Jugend)` : "");
   }
@@ -318,7 +318,7 @@ function renderLineupControls(gameState, info){
       <label>Training
         <select onchange="handleTrainingChange(this.value)">${trainingOptions}</select>
       </label>
-      ${typeof renderRoleControls === "function" ? renderRoleControls(gameState, info.xi || []) : ""}
+      ${renderRoleControls(gameState, info.xi || [])}
       <button class="ghost" onclick="resetLineup()"${manualCount === 0 ? " disabled" : ""}>Alles automatisch</button>
       <button class="ghost${gameState.autoRotate ? " on" : ""}" onclick="toggleAutoRotate()" title="Ab ${ROTATION_START_LIMIT} Spielen in Folge, Ersatz max. ${ROTATION_MAX_GAP} schwächer">🔄 Rotation: ${gameState.autoRotate ? "an" : "aus"}</button>
     </div>
@@ -433,10 +433,6 @@ function resetLineup(){
 // Jede Kaderaenderung wirkt sich auf Teambewertung, Budget, Gehaltslast und
 // Gegner-Vorschau aus. Ohne diesen Sammelaufruf standen die Kennzahlen oben
 // bis zum naechsten Spieltag still.
-
-// Jede Kaderaenderung wirkt sich auf Teambewertung, Budget, Gehaltslast und
-// Gegner-Vorschau aus. Ohne diesen Sammelaufruf standen die Kennzahlen oben
-// bis zum naechsten Spieltag still.
 function refreshSquadViews(){
   renderHeader(gameState);
   renderContractPanel(gameState);
@@ -491,7 +487,7 @@ function showPlayerDetail(playerId){
   (player.traits || []).forEach(k => { const t = PLAYER_TRAITS[k]; if(t) tags.push(`<span class="profTag" title="${t.text}">${t.icon} ${t.label}</span>`); });
   if(player.isYouthProduct) tags.push('<span class="profTag gold">🌱 Eigengewächs</span>');
   if((gameState.legends || []).some(l => l.id === player.id && l.club === gameState.clubName)) tags.push('<span class="profTag gold">🏛️ Vereinslegende</span>');
-  if(player.clubApps) tags.push(`<span class="profTag">Für uns: ${player.clubApps} Spiele · ${typeof getClubGoals === "function" ? getClubGoals(player) : 0} Tore</span>`);
+  if(player.clubApps) tags.push(`<span class="profTag">Für uns: ${player.clubApps} Spiele · ${getClubGoals(player)} Tore</span>`);
   if(isTalentVisible(gameState, player)) tags.push('<span class="profTag gold">✨ Ausnahmetalent</span>');
   if(player.wantsPerspective === gameState.season) tags.push('<span class="profTag warn">🗣️ Will einen Profivertrag</span>');
   if(player.adaptSeason === gameState.season) tags.push('<span class="profTag warn">🌍 Eingewöhnung</span>');
@@ -547,7 +543,7 @@ function showPlayerDetail(playerId){
       jetzt <span class="num">${Math.round(player.strength)}</span> ·
       Potenzial <span class="num">${potE.exact ? potE.lo : `${potE.lo}–${potE.hi}`}</span>${potE.exact ? "" : ' <span title="Einschätzung der Jugendtrainer; wird mit der Zeit genauer">(Schätzung)</span>'}
     </p>
-    ${typeof renderMentorBlock === "function" ? renderMentorBlock(gameState, player) : ""}
+    ${renderMentorBlock(gameState, player)}
 
     <div class="statGrid">
       ${stat("Marktwert", fmtMoney(player.value))}
@@ -675,7 +671,7 @@ function renderYouthPanel(gameState){
       ${statBox("Stärke", getYouthTeamStrength(lineup, gameState).toFixed(1), lineup.length < YOUTH_TEAM_SIZE ? `${lineup.length} aus dem Kader, ${YOUTH_TEAM_SIZE - lineup.length} aus der Akademie` : `${lineup.length} Spieler`)}
     </div>
     ${letztes}
-    ${typeof renderYouthCompetitionBlock === "function" ? renderYouthCompetitionBlock(gameState) : ""}`;
+    ${renderYouthCompetitionBlock(gameState)}`;
 
   if(kandidaten.length > 0){
     html += `<p style="margin:0 0 10px; color:var(--gold); font-size:13px;">
@@ -704,8 +700,6 @@ function renderYouthPanel(gameState){
 // ============================================
 // Rekorde
 // ============================================
-
-// ============================================
 // Jugendkader
 // ============================================
 
@@ -725,7 +719,6 @@ function renderYouthSquad(gameState){
   const el = document.getElementById("youthSquadPanel");
   if(!el) return;
   const kader = gameState.youthSquad || [];
-  const day = gameState.matchday + 1;
 
   const kopf = `<div class="statGrid" style="margin-bottom:12px;">
     ${statBox("Jugendkader", `${kader.length}/${getYouthSquadCapacity(gameState)}`)}
@@ -749,7 +742,7 @@ function renderYouthSquad(gameState){
     const pot = getPotentialView(gameState, p);
     const reif = isReadyForPromotion(gameState, p);
     const letztesJahr = p.age >= YOUTH_SQUAD_MAX_AGE;
-    const mentor = typeof getMentor === "function" ? getMentor(gameState, p) : null;
+    const mentor = getMentor(gameState, p);
     const zeichen = (isTalentVisible(gameState, p) ? " ✨" : "")
       + (p.wantsPerspective === gameState.season ? ' <span title="Will eine Perspektive (Profivertrag)">🗣️</span>' : "")
       + (p.adaptSeason === gameState.season ? ' <span title="Eingewöhnung">🌍</span>' : "")

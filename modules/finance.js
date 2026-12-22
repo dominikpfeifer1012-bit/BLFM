@@ -17,13 +17,13 @@ function ensureSeasonFinance(gameState){
 }
 
 function getFinanceScale(gameState){
-  const f = typeof getOwnRevenueFactor === "function" ? getOwnRevenueFactor() : 1;
+  const f = getOwnRevenueFactor();
   return 0.2 + f;
 }
 
 function getSponsorOffers(gameState){
   const basis = SPONSOR_BASE * getFinanceScale(gameState)
-    * (typeof getOwnProfile === "function" ? getOwnProfile(gameState).revenue : 1);
+    * getOwnProfile(gameState).revenue;
   const rund = x => Math.round(x / 50000) * 50000;
   return [
     { key: "fix", label: "Festbetrag", icon: "🏦", upfront: rund(basis), perWin: 0, goalBonus: 0 },

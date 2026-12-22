@@ -203,8 +203,6 @@ function renderRecords(gameState){
 // ============================================
 // Tabelle der anderen Liga
 // ============================================
-
-// ============================================
 // Mehrsaison-Analyse
 // ============================================
 // Zeigt die Entwicklung des Vereins ueber alle Saisons hinweg. Die Daten

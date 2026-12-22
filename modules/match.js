@@ -70,8 +70,7 @@ function getTeamStrength(gameState, teamName){
 
   // Im Pokal treten Vereine aus allen Ligen an. Ohne diesen Rueckgriff
   // bekaeme jeder Unterklassige pauschal den Standardwert.
-  const club = typeof findClubEverywhere === "function"
-    ? findClubEverywhere(gameState, teamName) : null;
+  const club = findClubEverywhere(gameState, teamName);
   return club ? club.strength : 50;
 }
 
@@ -96,7 +95,7 @@ function applyTactic(gameState, lambdaOwn, lambdaOpp){
 // Form gilt nur in der Liga (Tabellenzeile mit den letzten Ergebnissen).
 function getTeamFormBonus(gameState, teamName){
   const row = gameState.teams ? gameState.teams.find(t => t.name === teamName) : null;
-  return typeof getFormBonus === "function" ? getFormBonus(row) : 0;
+  return getFormBonus(row);
 }
 
 function getTeamSides(gameState, teamName){
@@ -104,16 +103,16 @@ function getTeamSides(gameState, teamName){
     const ad = getTeamAttackDefence(gameState.squad, gameState.matchday + 1);
     // Der Trainingsschwerpunkt wirkt sofort auf die Spielweise, nicht nur
     // ueber die langsame Entwicklung der Attribute.
-    const training = typeof getActiveTraining === "function" ? getActiveTraining() : null;
+    const training = getActiveTraining();
     const effekt = (training && training.match) || { att: 0, def: 0 };
-    const lager = typeof getCampBoost === "function" ? getCampBoost(gameState) : 0;
+    const lager = getCampBoost(gameState);
     const form = getTeamFormBonus(gameState, teamName);
     // Die Formation gibt der Mannschaft ihre Spielweise.
     const stil = getActiveFormation().style || { att: 0, def: 0 };
     // Fuehrungsspieler und Standardschuetzen der Startelf.
     const xi = getStartingXI(gameState.squad, gameState.matchday + 1);
-    const fuehrung = typeof getLeadershipBonus === "function" ? getLeadershipBonus(gameState, xi) : 0;
-    const standards = typeof getSetPieceBonus === "function" ? getSetPieceBonus(gameState, xi) : 0;
+    const fuehrung = getLeadershipBonus(gameState, xi);
+    const standards = getSetPieceBonus(gameState, xi);
     return { attack: ad.attack + effekt.att + stil.att + lager + form + fuehrung + standards,
              defence: ad.defence + effekt.def + stil.def + lager + form + fuehrung };
   }
@@ -127,10 +126,8 @@ function getMatchLambdas(gameState, home, away){
   let h = getTeamSides(gameState, home);
   let a = getTeamSides(gameState, away);
   // Philosophie des Trainers, abhaengig vom Kraefteverhaeltnis.
-  if(typeof applyPhilosophy === "function"){
-    if(home === gameState.clubName) h = applyPhilosophy(gameState, h, a);
-    else if(away === gameState.clubName) a = applyPhilosophy(gameState, a, h);
-  }
+  if(home === gameState.clubName) h = applyPhilosophy(gameState, h, a);
+  else if(away === gameState.clubName) a = applyPhilosophy(gameState, a, h);
   const basis = getBaseLambdas(h, a);
   let lambdaHome = basis.home;
   let lambdaAway = basis.away;
@@ -152,8 +149,7 @@ function getMatchLambdas(gameState, home, away){
   lambdaAway = Math.max(0.25, lambdaAway + konter.opp);
 
   // Derbys sind enger.
-  if(typeof applyDerbyEqualizer === "function") return applyDerbyEqualizer(home, away, lambdaHome, lambdaAway);
-  return { home: lambdaHome, away: lambdaAway };
+  return applyDerbyEqualizer(home, away, lambdaHome, lambdaAway);
 }
 
 function simulateMatch(gameState, home, away){
@@ -176,10 +172,8 @@ function updateStandings(teams, home, away, homeGoals, awayGoals){
   } else {
     h.drawn++; a.drawn++; h.points++; a.points++;
   }
-  if(typeof pushForm === "function"){
-    pushForm(h, homeGoals > awayGoals ? 3 : homeGoals === awayGoals ? 1 : 0);
-    pushForm(a, awayGoals > homeGoals ? 3 : homeGoals === awayGoals ? 1 : 0);
-  }
+  pushForm(h, homeGoals > awayGoals ? 3 : homeGoals === awayGoals ? 1 : 0);
+  pushForm(a, awayGoals > homeGoals ? 3 : homeGoals === awayGoals ? 1 : 0);
 }
 
 function getResultForClub(clubName, home, away, homeGoals, awayGoals){
@@ -213,11 +207,11 @@ function processInjuries(gameState, matchdayJustPlayed, chanceFactor, incidents)
 
     const isStarter = startingIds.has(player.id);
     if(incidents && isStarter) return;
-    const training = typeof getActiveTraining === "function" ? getActiveTraining().injury : 1;
-    const medizin = typeof getMedicalInjuryFactor === "function" ? getMedicalInjuryFactor(gameState) : 1;
-    const stil = isStarter && typeof getPhilosophy === "function" ? getPhilosophy(gameState).injury : 1;
+    const training = getActiveTraining().injury;
+    const medizin = getMedicalInjuryFactor(gameState);
+    const stil = isStarter ? getPhilosophy(gameState).injury : 1;
     const chance = (isStarter ? INJURY_CHANCE_STARTER : INJURY_CHANCE_BENCH) * factor * training * medizin * stil
-      * (typeof getTraitInjuryFactor === "function" ? getTraitInjuryFactor(player) : 1);
+      * getTraitInjuryFactor(player);
 
     if(Math.random() < chance){
       const duration = randInt(INJURY_MIN_DURATION, INJURY_MAX_DURATION);
@@ -270,7 +264,7 @@ function assignScorers(startingXI, goalCount){
   if(goalCount <= 0) return [];
   const feld = startingXI.filter(p => getScorerWeight(p) > 0);
   if(feld.length === 0) return [];
-  const rollen = typeof gameState !== "undefined" && gameState ? gameState.roles : null;
+  const rollen = gameState ? gameState.roles : null;
 
   const scorers = [];
   for(let i = 0; i < goalCount; i++){
@@ -337,15 +331,13 @@ function simulateMatchday(gameState, override){
     let gegnerTorschuetzen = [];
     if(vorgegeben){
       gegnerTorschuetzen = creditScorersById(gameState.pool ? gameState.pool.players : [], override.oppScorerIds || []);
-    } else if(typeof assignPoolScorers === "function"){
-      if(f.home !== gameState.clubName){
-        const namen = assignPoolScorers(gameState, f.home, homeGoals);
-        if(f.away === gameState.clubName) gegnerTorschuetzen = namen;
-      }
-      if(f.away !== gameState.clubName){
-        const namen = assignPoolScorers(gameState, f.away, awayGoals);
-        if(f.home === gameState.clubName) gegnerTorschuetzen = namen;
-      }
+    } else if(f.home !== gameState.clubName){
+      const namen = assignPoolScorers(gameState, f.home, homeGoals);
+      if(f.away === gameState.clubName) gegnerTorschuetzen = namen;
+    }
+    if(f.away !== gameState.clubName){
+      const namen = assignPoolScorers(gameState, f.away, awayGoals);
+      if(f.home === gameState.clubName) gegnerTorschuetzen = namen;
     }
 
     if(f.home === gameState.clubName || f.away === gameState.clubName){
@@ -369,10 +361,10 @@ function simulateMatchday(gameState, override){
       injuries = processInjuries(gameState, day + 1, null, ownIncidents);
       cards = processCards(startingInfo.xi, day + 1, ownIncidents);
       const goals = vorgegeben ? (override.goals || []) : [];
-      const bewertung = typeof rateOwnPlayers === "function" ? rateOwnPlayers(startingInfo.xi, {
+      const bewertung = rateOwnPlayers(startingInfo.xi, {
         ownGoals, oppGoals: isHome ? awayGoals : homeGoals, goals,
-        incidents: ownIncidents, teamRatingValue: ownStrength }) : null;
-      if(typeof recordGrades === "function") recordGrades(gameState.squad, bewertung);
+        incidents: ownIncidents, teamRatingValue: ownStrength });
+      recordGrades(gameState.squad, bewertung);
 
       events.push({
         goals, incidents: ownIncidents, grades: bewertung,
@@ -466,7 +458,7 @@ function drawDistinctMinutes(count, bias, used){
 // auch sonst mehr vom Spiel. Namen kommen aus der eigenen Startelf bzw.
 // dem Kader des Gegners im Weltbestand.
 function addChanceEvents(input, ownIsHome, ownGoals, oppGoals, used, events){
-  const gs = typeof gameState !== "undefined" ? gameState : null;
+  const gs = gameState;
   const eigene = gs && gs.squad ? getStartingXI(gs.squad, gs.matchday) : [];
   const gegnerName = ownIsHome ? input.away : input.home;
   const gegner = gs && gs.pool ? getClubRoster(gs.pool, gegnerName) : [];

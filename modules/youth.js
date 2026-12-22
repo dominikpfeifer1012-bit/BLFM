@@ -40,7 +40,7 @@ function getYouthLineup(gameState, currentMatchday1Based){
 // Uebriger Nachwuchs der Akademie, der die Elf auffuellt.
 function getAcademyFillStrength(gameState){
   const staerke = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
-  const bonus = typeof getYouthQualityBonus === "function" ? getYouthQualityBonus(gameState).strength : 0;
+  const bonus = getYouthQualityBonus(gameState).strength;
   return getYouthBaseStrength(staerke) + bonus - 2;
 }
 
@@ -59,7 +59,7 @@ function simulateYouthMatchday(gameState){
   const lineup = getYouthLineup(gameState, day);
   const eigene = getYouthTeamStrength(lineup, gameState);
   // In der Jugendliga gegen den Gegner laut Spielplan, danach Testspiele.
-  const liga = typeof getYouthLeagueFixture === "function" ? getYouthLeagueFixture(gameState) : null;
+  const liga = getYouthLeagueFixture(gameState);
   let gegner, gegnerName = null, goalsA, goalsB;
   if(liga){
     gegner = liga.strength;
@@ -76,7 +76,7 @@ function simulateYouthMatchday(gameState){
   }
   const scorers = assignYouthScorers(youth, lineup, goalsA);
   lineup.forEach(p => { p.youthApps = (p.youthApps || 0) + 1; });
-  const cup = typeof playYouthCupRound === "function" ? playYouthCupRound(gameState, eigene) : null;
+  const cup = playYouthCupRound(gameState, eigene);
 
   youth.played++;
   youth.gf += goalsA; youth.ga += goalsB;
@@ -119,7 +119,7 @@ function assignYouthScorers(youth, lineup, goalCount){
 
 function resetYouthSeason(gameState){
   gameState.youth = createFreshYouthTeam();
-  if(typeof createYouthCompetitions === "function") createYouthCompetitions(gameState);
+  createYouthCompetitions(gameState);
 }
 
 // Wer in der Jugend so stark geworden ist, dass er der ersten Mannschaft
@@ -163,15 +163,14 @@ function createYouthCandidates(gameState){
   const kandidaten = [];
   const positionen = shuffleArray(POSITION_ORDER.slice());
 
-  const anzahl = typeof getYouthIntakeCount === "function" ? getYouthIntakeCount(gameState) : 7;
+  const anzahl = getYouthIntakeCount(gameState);
   for(let i = 0; i < anzahl; i++){
     const pos = positionen[i % positionen.length];
     const spieler = genYouthPlayer(staerke, pos);
     spieler.age = randInt(YOUTH_CANDIDATE_AGE_MIN, YOUTH_CANDIDATE_AGE_MAX);
 
     // Eine ausgebaute Jugendabteilung liefert stärkere Talente mit mehr Luft.
-    const bonus = typeof getYouthQualityBonus === "function"
-      ? getYouthQualityBonus(gameState) : { strength: 0, potential: 0 };
+    const bonus = getYouthQualityBonus(gameState);
     if(bonus.strength > 0 || bonus.potential > 0){
       ATTRIBUTES.forEach(a => {
         spieler.maxAttributes[a] = Math.min(ATTRIBUTE_MAX,
@@ -182,7 +181,7 @@ function createYouthCandidates(gameState){
       spieler.maxStrength = Math.round(getMaxAttributeRating(spieler) * 10) / 10;
     }
     refreshPlayerValue(spieler);
-    if(typeof ensureMorale === "function") ensureMorale(spieler);
+    ensureMorale(spieler);
     spieler.isIntakeCandidate = true;
     kandidaten.push(spieler);
   }
@@ -284,7 +283,7 @@ function advanceYouthSquad(gameState){
       gameState.squad.push(player);
       hochgezogen.push(player);
     } else {
-      if(typeof releasePlayerName === "function") releasePlayerName(player.name);
+      releasePlayerName(player.name);
       abgaenge.push(player);
     }
   });
@@ -353,7 +352,7 @@ function ensureMinimumSquad(gameState){
       // Letzte Rueckfallebene: ein Spieler wird neu erzeugt.
       const neu = genPlayer(Math.max(45, getOwnClubStrength(gameState) - 12),
         randChoice(POSITION_ORDER), [22, 30], false);
-      if(typeof ensureMorale === "function") ensureMorale(neu);
+      ensureMorale(neu);
       neu.contractYears = randInt(CONTRACT_MIN_YEARS, CONTRACT_MAX_YEARS);
       gameState.squad.push(neu);
       verpflichtet.push(neu);
@@ -368,7 +367,7 @@ function ensureMinimumSquad(gameState){
     delete spieler.clubTier;
     delete spieler.transferListed;
     spieler.contractYears = randInt(CONTRACT_MIN_YEARS, CONTRACT_MAX_YEARS);
-    if(typeof ensureMorale === "function") ensureMorale(spieler);
+    ensureMorale(spieler);
     gameState.squad.push(spieler);
     verpflichtet.push(spieler);
   }

@@ -9,11 +9,6 @@ function starText(n, max){
   return `<span class="stars" title="${n} von ${max || 5}">${"★".repeat(n)}<span style="color:var(--ink-faint);">${"★".repeat(Math.max(0, (max || 5) - n))}</span></span>`;
 }
 
-function potentialText(gameState, player){
-  const e = getPotentialEstimate(gameState, player);
-  return e.exact ? `${e.lo}` : `${e.lo}–${e.hi}`;
-}
-
 function renderAcademyTab(gameState){
   if(!gameState || !gameState.squad || !document.getElementById("academyPanel")) return;
   ensureAcademy(gameState);
@@ -22,8 +17,8 @@ function renderAcademyTab(gameState){
   renderProspectPanel(gameState);
   renderReportPanel(gameState);
   renderAcademyLog(gameState);
-  if(typeof renderYouthSquad === "function") renderYouthSquad(gameState);
-  if(typeof renderYouthPanel === "function") renderYouthPanel(gameState);
+  renderYouthSquad(gameState);
+  renderYouthPanel(gameState);
 }
 
 // ---------- Akademie ----------

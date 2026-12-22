@@ -63,7 +63,7 @@ function createFreshCup(gameState){
 
 // Spielklasse im eigenen Land (1 = oberste Liga).
 function getCupDivisionRank(gameState, name){
-  const nr = typeof getClubDivision === "function" ? getClubDivision(gameState, name) : null;
+  const nr = getClubDivision(gameState, name);
   return nr ? (getDivisionConfig(nr).tier || nr) : 2;
 }
 
