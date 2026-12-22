@@ -188,7 +188,10 @@ check("Der Bestand enthält Spieler aller Ligen", () => {
 check("Europapokal: Startplätze aus allen fünf Ländern", () => {
   const q=gw.uefaQualification;
   if(!q) return "keine Qualifikation";
-  const laender=new Set(q.cl.map(n=>{ const d=w.getClubDivision(gw,n); return d ? K.DIVISIONS[d-1].country : null; }));
+  // Titelverteidiger koennen von ausserhalb der fuenf Ligen kommen (z. B. Portugal).
+  const verteidiger=new Set(Object.values(q.holders||{}));
+  const laender=new Set(q.cl.filter(n=>w.getClubDivision(gw,n) || !verteidiger.has(n))
+    .map(n=>{ const d=w.getClubDivision(gw,n); return d ? K.DIVISIONS[d-1].country : `unbekannt: ${n}`; }));
   return q.cl.length>=21 && laender.size===5 && q.ecl.length>=5 ? true : `CL ${q.cl.length}, ${laender.size} Länder, ECL ${q.ecl.length}`;
 });
 check("Reservekreise behalten ihre Größe", () => {
