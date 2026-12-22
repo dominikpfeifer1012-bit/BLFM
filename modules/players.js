@@ -10,6 +10,11 @@ function randFloat(min, max){
   return Math.random() * (max - min) + min;
 }
 
+// Normalverteilt um null (Box-Muller).
+function rollNormal(streuung){
+  return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()) * streuung;
+}
+
 function randChoice(arr){
   return arr[randInt(0, arr.length - 1)];
 }

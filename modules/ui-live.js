@@ -9,8 +9,9 @@
 const LIVE_PAUSES = {
   goal: 1500, red: 1300, yellowRed: 1300, penMiss: 1200, injury: 1000, penShot: 900, shootout: 900, pens: 900,
   chance: 750, save: 750, post: 800, block: 600, yellow: 550, sub: 650, tactic: 650, formation: 400,
-  half: 300, extraTime: 400, end: 500
+  half: 300, extraTime: 400, end: 500, day: 900, video: 2000, videoOk: 900, videoOff: 1500
 };
+const VIDEO_MIN_PAUSE = 1200;            // die Stille gehoert dazu, auch bei vierfachem Tempo
 
 // Tempo: 1x, 2x, 4x. Bleibt im Spielstand gespeichert.
 const LIVE_SPEEDS = [1, 2, 4];
@@ -76,6 +77,7 @@ function liveTick(){
     const evt = l.queue.shift();
     showLiveEvent(evt);
     l.pause = (LIVE_PAUSES[evt.type] || 500) / getLiveSpeed() * (evt.side === "opp" && evt.type === "sub" ? 0.6 : 1);
+    if(evt.type === "video") l.pause = Math.max(VIDEO_MIN_PAUSE, l.pause);
     if(!l.queue.length) renderLiveStats(m);
     return;
   }
@@ -91,9 +93,11 @@ function showLiveEvent(evt){
   const m = liveState.match, feed = document.getElementById("liveFeed");
   feed.insertAdjacentHTML("beforeend", renderLiveEvent(evt, m));
   feed.scrollTop = feed.scrollHeight;
-  if(evt.type !== "goal") return;
-  renderLiveGoals(m, m.events.slice(0, m.events.indexOf(evt) + 1));
   const el = document.getElementById("liveScore");
+  // Zwei Sekunden Stille: Der Spielstand wartet mit.
+  el.classList.toggle("pending", evt.type === "video");
+  if(evt.type !== "goal" && evt.type !== "videoOff") return;
+  renderLiveGoals(m, m.events.slice(0, m.events.indexOf(evt) + 1));
   el.textContent = `${evt.homeScore} : ${evt.awayScore}`;
   el.style.transform = "scale(1.14)";
   setTimeout(() => { el.style.transform = "scale(1)"; }, 220);
@@ -213,6 +217,10 @@ function renderLivePanel(){
   const geaendert = wechsel.in.length || plan.tactic !== m.tactic || plan.formation !== m.formation
     || plan.slots.some(s => !m.slots.some(x => x.slotKey === s.slotKey && x.id === s.id));
 
+  // Im Endspurt zaehlt, wie viele Routiniers auf dem Platz stehen.
+  const lage = m.comp === "league" ? getOwnStake(gameState) : null;
+  const koepfe = lage && lage !== "keller" ? `<span>Alte Hasen <b class="num">${countCalmHeads(plan.slots.filter(s => s.id).map(s => m.players[s.id]))}/${NERVES_HEADS}</b></span>` : "";
+
   const frische = id => {
     const f = Math.round(m.fresh[id]);
     return `<i class="fresh ${f >= 70 ? "good" : f >= FRESH_TIRED ? "mid" : "low"}"><i style="width:${f}%"></i></i>`;
@@ -261,7 +269,7 @@ function renderLivePanel(){
       <div class="planBench">
         <p class="planInfo"><span>Wechsel <b class="num">${m.subsUsed + wechsel.in.length}/${m.subsUsed + getSubsLeft(m)}</b></span>
           <span>Unterbrechungen <b class="num">${m.windowsUsed}/${m.windowsUsed + getWindowsLeft(m)}</b></span>
-          <span>Stärke <b class="num">${komma(jetzt)}${Math.abs(dann - jetzt) >= 0.05 ? ` → ${komma(dann)}` : ""}</b></span></p>
+          <span>Stärke <b class="num">${komma(jetzt)}${Math.abs(dann - jetzt) >= 0.05 ? ` → ${komma(dann)}` : ""}</b></span>${koepfe}</p>
         <div class="benchGrid">${bank.map(id => karte(id)).join("")}${wechsel.out.filter(id => !m.hurt.includes(id)).map(id => karte(id, true)).join("")}</div>
         <div class="planStats">${renderMatchStats(m, getLiveStats(m), true)}</div>
       </div>

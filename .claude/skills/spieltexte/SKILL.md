@@ -64,6 +64,9 @@ wie die Kabine, nicht wie eine Anleitung.
   in höchstens sieben Wörtern.
 - `modules/negotiation.js`: der Verhandlungstisch.
 - `modules/ui-match.js`: der Live-Ticker.
+- `modules/spells.js`: die Gründe für Lauf und Seuche in Kurzform („neuer
+  Trainer“), die Sätze dazu stehen bei den Handy-Nachrichten.
+- `modules/nerves.js`: was der Kapitän im Endspurt zur Aufstellung sagt.
 
 Was der Trainer nicht wissen muss, klingelt nicht. Höchstens drei Nachrichten je
 Spieltag, höchstens eine davon tut weh.

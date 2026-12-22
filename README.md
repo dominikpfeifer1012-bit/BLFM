@@ -32,7 +32,7 @@ Speicher. `tests/test_build.js` prueft, dass alle drei zusammenpassen.
 ```
 index.html                      Oberflaeche und Einstiegspunkt
 manifest.json                   Angaben fuer den Startbildschirm
-modules/                        58 Module, klassische Skripte ohne Bundler
+modules/                        61 Module, klassische Skripte ohne Bundler
   config.js                     Alle Konstanten, Laender und Ligadefinitionen
   clubs-intl.js                 Vereine in England, Spanien, Italien, Frankreich
   players.js  squad.js          Spieler, Attribute, Kader, Aufstellung
@@ -47,6 +47,8 @@ modules/                        58 Module, klassische Skripte ohne Bundler
   phone.js  phone-lines.js      Trainerhandy: Zustellung und alle Saetze
   phone-asks.js  ui-phone.js    Fragen mit Antworten und Folgen, Chats
   claims.js  idea.js            Ansagen an die Presse, Spielidee und Derbys
+  spells.js  nerves.js          Lauf und Seuche der Gegner, Endspurt, Angstgegner
+  touch.js                      Formloch und Ueberflieger im Kader, letzte Noten
   board.js  finance.js          Vorstand, Trainer-Ruf, Transfer- und Gehaltsbudget
   youth.js  facilities.js       Jugendkader, Ausbau
   academy.js  scouting.js       Akademie, Scouts, Talentsichtung
@@ -55,7 +57,7 @@ modules/                        58 Module, klassische Skripte ohne Bundler
   ui-*.js                       Oberflaeche, nach Bereichen getrennt
   game-*.js                     Spielablauf, Zustand, Eingaben
   fonts.css                     Schriften lokal eingebettet
-tests/                          24 Testsuiten fuer Node
+tests/                          25 Testsuiten fuer Node
 .claude/skills/spieltexte/      Textregel fuer alles, was im Spiel zu lesen ist
 ```
 
@@ -97,6 +99,30 @@ vier Mal je Saison will der Boulevard eine Ansage und misst einen daran.
 Eine **Spielidee** legt fest, wie die Mannschaft spielt und was sie trainiert.
 Geld gibt es in zwei Toepfen, Transfers und Gehaelter, gebaut wird eine
 Baustelle je Sommer.
+
+### Das Unerwartete
+
+Nicht immer gewinnt die groessere Zahl. Jede Ueberraschung hat einen Grund, den
+man sehen kann:
+
+- **Lauf und Seuche.** Ein Fuenftel der Gegner erwischt je Saison einen Lauf,
+  ein Fuenftel eine Seuche, ueber Monate und mit Grund: neuer Trainer,
+  Dreifachbelastung, Krach mit dem Investor. Der Ticker meldet es, Tabelle und
+  Spielkarte zeigen es. Der eigene Verein bekommt nichts davon ab.
+- **Formloch und Ueberflieger.** Ein paar eigene Spieler spielen monatelang unter
+  oder ueber ihrer Zahl. Staerke, Live-Fenster und Co-Trainer verraten es nicht,
+  die Noten schon. Drei Spiele auf der Bank, und der Kopf ist wieder frei. Wer
+  nach Noten aufstellt, holt im Schnitt gut drei Punkte mehr je Saison.
+- **Endspurt.** An den letzten fuenf Spieltagen zittert, wer etwas zu verlieren
+  hat, und wer unten steht, waechst. Leitwoelfe und Routiniers beruhigen.
+- **Angstgegner.** Fuenf Spiele ohne Sieg gegen denselben Verein, und die Beine
+  werden schwer. Ein Sieg bricht den Fluch.
+- **Koeln prueft.** Im Live-Spiel zaehlt nicht jedes Tor. Der Schnitt bleibt gleich.
+
+Mit den Startstaerken der Bundesliga wird der Beste so in rund 61 von 100
+Saisons Meister (vorher 90), ein Verein aus der unteren Haelfte kommt in rund 34
+von 100 in die Top 6 (vorher 3). Die Stellschrauben stehen in `modules/config.js`
+unter "Das Unerwartete".
 
 ## Eigene Kaderdatei (echte Spieler und Trainer)
 

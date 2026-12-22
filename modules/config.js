@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "23";
+const GAME_BUILD = "24";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -612,6 +612,68 @@ const CLAIM_KEPT_PATIENCE = 4;
 const CLAIM_BROKEN_MORALE = 8;
 const CLAIM_BROKEN_PATIENCE = 6;
 
+// --- Das Unerwartete ---
+// Lauf und Seuche der Gegner (spells.js). Punkte sind Staerkepunkte.
+const SPELL_CHANCE = 0.2;                // je Verein und Saison fuer einen Lauf, ebenso fuer eine Seuche
+const SPELL_POINTS = [7, 11];
+const SPELL_START_SPREAD = 7;            // faengt in den ersten Spieltagen an
+const SPELL_SHORT_SHARE = 0.15;          // nur bis zum Winter
+const SPELL_LATE_SHARE = 0.15;           // erst ab dem Winter
+const SPELL_COACH_CURE = 0.5;            // ein neuer Trainer beendet die Seuche
+const HALF_SEASON_GAP = 5;               // so viele Plaetze ueber oder unter der Erwartung sind eine Meldung wert
+const HALF_SEASON_TOP = 7;               // ganz oben, oder dort erwartet
+const DAY_FORM = 4.5;                    // Tagesform der Gegner (Standardabweichung)
+const DAY_FORM_SHOW = 5;                 // ab hier merkt man es nach ein paar Minuten im Spiel
+const OWN_FORM_SHOW = 1.5;               // elf Spieler gleichen sich aus, deshalb frueher
+// Endspurt und Angstgegner (nerves.js)
+const RUN_IN_MATCHDAYS = 5;
+const RUN_IN_BOTTOM = 4;                 // so viele Letzte kaempfen ums Ueberleben
+const NERVES_LEADER = 3.5;               // so sehr zittert ein Tabellenfuehrer
+const NERVES_FIGHT = 3.5;                // so sehr waechst, wer unten steht
+const NERVES_OWN = 5;                    // wir ohne einen einzigen Routinier
+const NERVES_EUROPE = 0.6;               // um Europa geht es nicht um alles
+const NERVES_AGE = 30;                   // ab hier ist einer Routinier
+const NERVES_HEADS = 5;                  // so viele Koepfe, und keiner zittert
+const BOGEY_GAMES = 5;                   // Spiele ohne Sieg bis zum Angstgegner
+const BOGEY_MAX = 2;
+const BOGEY_MAX_GAP = 4;                 // gegen viel staerkere Gegner zaehlt es nicht
+const BOGEY_POINTS = 2.5;
+const BOGEY_BROKEN_MORALE = 8;
+const BOGEY_BROKEN_PATIENCE = 3;
+// Formloch und Ueberflieger im eigenen Kader (touch.js)
+const TOUCH_PLAYERS = [2, 4];            // je Halbserie
+const TOUCH_DOWN = [8, 13];              // so viele Punkte unter der Zahl
+const TOUCH_UP = [8, 12];
+const TOUCH_DOWN_FROM = 14;              // aus den Staerksten des Kaders
+const TOUCH_UP_FROM = 17;
+const TOUCH_START_SPREAD = 4;
+const TOUCH_LENGTH = [10, 17];           // Spieltage
+const TOUCH_REST_GAMES = 3;              // so oft nicht in der Startelf, und der Kopf ist wieder frei
+const TOUCH_TEAM_WEIGHT = 4;             // wer neben sich steht, zieht die anderen mit runter
+const TOUCH_SCORER = 14;                 // so viele Punkte verdoppeln die Tore
+const PLAYER_DAY_FORM = 4.5;             // Tagesform eines Spielers (Standardabweichung)
+const GRADE_PER_TOUCH = 7;               // so viele Punkte Formloch sind eine Note
+const GRADE_PER_DAY = 10;                // und so viele Punkte Tagesform
+const LAST_GRADES = 5;
+const FORM_REPORT_GAP = 8;
+const FORM_MIN_GRADES = 4;
+const FORM_STRIKER_WEIGHT = 4;
+const FORM_DRY_GAMES = 6;
+const FORM_DRY_GRADE = 4;
+const FORM_POOR_GRADE = 4.6;
+const FORM_JOKER_GRADES = 2;
+const FORM_JOKER_GRADE = 2.5;
+const FORM_TRUST_MORALE = 5;             // "Er bleibt drin"
+const FORM_BENCHED_MORALE = 5;           // "Dann sitzt er eben"
+const BENCHED_GAP = 25;                  // von dir auf die Bank gesetzt: spielt nur, wenn sonst keiner da ist
+// Videobeweis (own-match.js): so viele Tore werden geprueft und zaehlen, und so
+// viele kommen dazu, die nicht zaehlen. Der Torschnitt bleibt gleich.
+const VIDEO_OK_SHARE = 0.05;
+const VIDEO_OFF_SHARE = 0.05;
+const VIDEO_CUP_ROUND = 1;               // im Pokal ab dem Achtelfinale
+const VIDEO_ROOMS = { de: "Köln", en: "Stockley Park", es: "Las Rozas", it: "Lissone" };
+const VIDEO_DEFAULT = "der VAR";
+
 // --- Vorstand und Saisonziel ---
 // Das Ziel richtet sich nach der Vereinsgroesse. Die Geduld sinkt, wenn du
 // hinter der Erwartung liegst, und steigt, wenn du sie uebertriffst.
@@ -880,6 +942,7 @@ const DIFFICULTIES = {
 
 // Liga-Leben: Trainerwechsel und Transfers anderer Vereine
 const COACH_FIRE_CHANCE = 0.3;
+const COACH_FLOP_GAP = 7;                // auch wer so viele Plaetze unter der Erwartung steht, wackelt
 const AI_TRANSFERS_PER_WINDOW = 4;
 const TEAM_OF_SEASON_SLOTS = [
   { label: "TW", pos: ["TW"] }, { label: "RV", pos: ["RV"] }, { label: "IV", pos: ["IV"] }, { label: "IV", pos: ["IV"] },
@@ -1364,34 +1427,34 @@ const SEAM_FR = { directDown: 2, directUp: 2, playoff: { type: "barrage", positi
 // ist eindeutig ueber alle Laender, tier ist die Spielklasse im Land.
 const DIVISIONS = [
   { nr: 1, country: "de", tier: 1, label: "1. Bundesliga", short: "1. BL",
-    clubs: CLUBS, revenueFactor: 1.0, staturePenalty: 0,
+    clubs: CLUBS, revenueFactor: 1.0, staturePenalty: 0, video: true,
     goals: BOARD_GOALS_DIV1, europe: true, seam: SEAM_DE },
   { nr: 2, country: "de", tier: 2, label: "2. Bundesliga", short: "2. BL",
-    clubs: SECOND_DIVISION_CLUBS, revenueFactor: 0.5, staturePenalty: 8,
+    clubs: SECOND_DIVISION_CLUBS, revenueFactor: 0.5, staturePenalty: 8, video: true,
     goals: BOARD_GOALS_DIV2, europe: false, seam: SEAM_DE },
   { nr: 3, country: "de", tier: 3, label: "3. Liga", short: "3. L",
     clubs: THIRD_DIVISION_CLUBS, revenueFactor: 0.22, staturePenalty: 16,
     goals: BOARD_GOALS_DIV3, europe: false },
   { nr: 4, country: "en", tier: 1, label: "Premier League", short: "PL",
-    clubs: PREMIER_LEAGUE_CLUBS, revenueFactor: 1.3, staturePenalty: 0,
+    clubs: PREMIER_LEAGUE_CLUBS, revenueFactor: 1.3, staturePenalty: 0, video: true,
     goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 5, country: "en", tier: 2, label: "Championship", short: "CH",
     clubs: CHAMPIONSHIP_CLUBS, revenueFactor: 0.6, staturePenalty: 8,
     goals: buildLowerDivisionGoals(24, 2, "Play-offs", 6, 21), europe: false },
   { nr: 6, country: "es", tier: 1, label: "LaLiga", short: "LL",
-    clubs: LALIGA_CLUBS, revenueFactor: 1.0, staturePenalty: 0,
+    clubs: LALIGA_CLUBS, revenueFactor: 1.0, staturePenalty: 0, video: true,
     goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 7, country: "es", tier: 2, label: "LaLiga 2", short: "LL2",
-    clubs: LALIGA2_CLUBS, revenueFactor: 0.4, staturePenalty: 8,
+    clubs: LALIGA2_CLUBS, revenueFactor: 0.4, staturePenalty: 8, video: true,
     goals: buildLowerDivisionGoals(22, 2, "Play-offs", 6, 18), europe: false },
   { nr: 8, country: "it", tier: 1, label: "Serie A", short: "SA",
-    clubs: SERIE_A_CLUBS, revenueFactor: 0.95, staturePenalty: 0,
+    clubs: SERIE_A_CLUBS, revenueFactor: 0.95, staturePenalty: 0, video: true,
     goals: buildTopDivisionGoals(20, 17), europe: true, seam: SEAM_PLAYOFF },
   { nr: 9, country: "it", tier: 2, label: "Serie B", short: "SB",
-    clubs: SERIE_B_CLUBS, revenueFactor: 0.4, staturePenalty: 8,
+    clubs: SERIE_B_CLUBS, revenueFactor: 0.4, staturePenalty: 8, video: true,
     goals: buildLowerDivisionGoals(20, 2, "Play-offs", 6, 16), europe: false },
   { nr: 10, country: "fr", tier: 1, label: "Ligue 1", short: "L1",
-    clubs: LIGUE1_CLUBS, revenueFactor: 0.85, staturePenalty: 0,
+    clubs: LIGUE1_CLUBS, revenueFactor: 0.85, staturePenalty: 0, video: true,
     goals: buildTopDivisionGoals(18, 15), europe: true, seam: SEAM_FR },
   { nr: 11, country: "fr", tier: 2, label: "Ligue 2", short: "L2",
     clubs: LIGUE2_CLUBS, revenueFactor: 0.35, staturePenalty: 8,

@@ -104,6 +104,7 @@ function runNextEvent(){
     return;
   }
 
+  ensureTouches(gameState);
   const anstehend = getOwnMatchSpec(gameState, evt);
   // Live-Fenster: abgerechnet wird erst nach dem Abpfiff.
   if(anstehend && isLiveEnabled()){
@@ -121,6 +122,7 @@ function settleEvent(evt, spiel){
     if(spiel) practiceIdea(gameState);
     const b = evt.type === "supercup" ? settleSupercup(spiel) : evt.type === "cup" ? settleCupRound(spiel)
       : evt.type === "europe" ? settleUefaDate(spiel) : runMatchdaySimulation(spiel);
+    if(spiel) noteDuel(gameState, getOpponentName(gameState, spiel), spiel);
     askForClaim(gameState);
     return b;
   });
@@ -172,7 +174,7 @@ function settleUefaDate(spiel){
 // Angaben fuer den Spielbericht (ui-match.js).
 function createMatchReport(spiel, extra){
   return Object.assign({ clubName: gameState.clubName, label: spiel.label, note: spiel.note, home: spiel.home, away: spiel.away,
-    homeGoals: spiel.homeGoals, awayGoals: spiel.awayGoals, extraTime: spiel.extraTime, pens: spiel.pens,
+    homeGoals: spiel.homeGoals, awayGoals: spiel.awayGoals, extraTime: spiel.extraTime, pens: spiel.pens, video: spiel.video,
     events: spiel.events, stats: spiel.stats, subs: spiel.subs }, extra);
 }
 
@@ -188,6 +190,7 @@ function getOwnTablePosition(gameState){
 function applyMatchLoad(spiel){
   const day = gameState.matchday + 1;
   const grades = rateOwnPlayers(gameState.squad, spiel, teamRating(gameState.squad, day));
+  noteGrades(gameState.squad, grades);
   reportInjuries(processInjuries(gameState, day, CUP_INJURY_FACTOR, spiel));
   reportCards(processCards(gameState, gameState.matchday, spiel));
   updateFatigue(gameState.squad, spiel.minutes);
@@ -257,6 +260,10 @@ function reportResult(evt){
   const tore = evt.home === gameState.clubName ? [evt.homeGoals, evt.awayGoals] : [evt.awayGoals, evt.homeGoals];
   const erg = `${tore[0]}:${tore[1]}`, gegner = evt.home === gameState.clubName ? evt.away : evt.home;
   const serie = gameState.currentWinStreak || 0, alltag = Math.random() < PLAIN_RESULT_CHANCE;
+  // Ein aberkanntes Tor, das den Ausschlag gab.
+  const kassiert = side => evt.match.events.some(e => e.type === "videoOff" && e.side === side);
+  if(evt.result !== "win" && tore[1] - tore[0] <= 1 && kassiert("own")){ ring(gameState, "kurve", "videoRobbed", null, { w: 50 }); return; }
+  if(evt.result !== "loss" && tore[0] - tore[1] <= 1 && kassiert("opp")){ ring(gameState, "kurve", "videoLucky", null, { w: 48 }); return; }
   if(evt.result === "win"){
     if(serie >= 5 && serie % 3 === 2) ring(gameState, "kurve", "winStreak", { n: chatNumber(serie) }, { w: 55 });
     else if(evt.opponentStrength - evt.ownStrength >= CLAIM_TOP_GAP + 3) ring(gameState, "kurve", "giantKilled", { gegner }, { w: 55 });
@@ -350,6 +357,7 @@ function runMatchdaySimulation(spiel){
   reportCards(result.cards || []);
   updateSquadMorale(gameState, { result: evt.result, match: evt.match, youthAppearances: jugendSpieler });
   checkVows(gameState, evt.match.minutes);
+  restTouches(gameState, evt.match.starters);
   checkYouthStarAchievement();
 
   if(!result.finished){
@@ -357,6 +365,10 @@ function runMatchdaySimulation(spiel){
     reportTiredPlayers();
     reportUnhappyPlayers();
     reportYouthReady();
+    reportForm(gameState);
+    reportRunIn(gameState);
+    reportSpells(gameState);
+    reportHalfSeason(gameState);
   }
   runBoardCheckpoint();
   checkCoachChanges(gameState);

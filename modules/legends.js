@@ -54,6 +54,7 @@ function noteDeparture(gameState, player, grund){
   const eintrag = upsertLegend(gameState, player, { active: false, reason: grund });
   player.formerCoachApps = player.clubApps || 0;
   player.formerClub = gameState.clubName;
+  ["touch", "lastGrades", "dry", "benched"].forEach(k => delete player[k]);
   if(grund === "Karriereende" && player.formerCoachApps >= FORMER_COACH_MIN_APPS) rememberRetiredPlayer(gameState, player);
   return eintrag;
 }

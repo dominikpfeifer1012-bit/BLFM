@@ -48,6 +48,9 @@ function sortSquadForDisplay(squad){
       cmp = getContractYears(a) - getContractYears(b);
     } else if(key === "goals"){
       cmp = (a.goalsSeason || 0) - (b.goalsSeason || 0);
+    } else if(key === "grade"){
+      // Gute Noten sind kleine Zahlen; wer nicht gespielt hat, steht hinten.
+      cmp = (getRecentGrade(b) || 9) - (getRecentGrade(a) || 9);
     }
     return cmp * mult;
   });
@@ -83,6 +86,7 @@ function renderSquad(gameState){
     <th class="sortable" onclick="handleSquadSort('name')">Name${sortArrow('name')}</th>
     <th class="sortable" onclick="handleSquadSort('strength')">GES${sortArrow('strength')}</th>
     <th class="sortable" onclick="handleSquadSort('age')">Alter${sortArrow('age')}</th>
+    <th class="sortable" onclick="handleSquadSort('grade')" title="Schnitt der letzten fünf Noten">Form${sortArrow('grade')}</th>
     <th class="sortable hideMobile" onclick="handleSquadSort('goals')">Tore${sortArrow('goals')}</th>
     <th class="sortable hideMobile" onclick="handleSquadSort('value')">Marktwert${sortArrow('value')}</th>
     <th class="sortable hideMobile" onclick="handleSquadSort('salary')">Gehalt${sortArrow('salary')}</th>
@@ -91,7 +95,7 @@ function renderSquad(gameState){
   </tr>`;
 
   if(sortedSquad.length === 0){
-    html += `<tr><td colspan="9" class="muted" style="text-align:center;">So einen haben wir nicht.</td></tr>`;
+    html += `<tr><td colspan="10" class="muted" style="text-align:center;">So einen haben wir nicht.</td></tr>`;
   }
 
   sortedSquad.forEach(p => {
@@ -118,6 +122,8 @@ function renderSquad(gameState){
     if(info.manualIds && info.manualIds.has(p.id) && !emergencyMap.has(p.id)){
       statusBadge += '<span class="tagIcon manual" title="Von dir aufgestellt">📌</span>';
     }
+
+    if(p.benched) statusBadge += '<span class="tagIcon manual" title="Von dir auf die Bank gesetzt">📌</span>';
 
     if(emergencyMap.has(p.id)){
       const em = emergencyMap.get(p.id);
@@ -149,7 +155,7 @@ function renderSquad(gameState){
       + (p.id === kapitaenId ? ' <span class="badge" style="background:var(--gold); color:#10202C;" title="Kapitän">C</span>' : "");
     const flag = getFlag(p) ? `<span title="${getNationality(p).name}">${getFlag(p)}</span> ` : "";
     const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Denkt ans Aufhören"' : "";
-    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:var(--fs-xs);" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Lernt ${POSITION_NAMES[p.retrain.pos]}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractEnd(p)}</td><td class="status">${statusBadge}</td></tr>`;
+    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:var(--fs-xs);" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Lernt ${POSITION_NAMES[p.retrain.pos]}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n">${renderRecentGrade(p)}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractEnd(p)}</td><td class="status">${statusBadge}</td></tr>`;
   });
 
   document.getElementById("squadTable").innerHTML = html;
@@ -254,7 +260,7 @@ function buildPitchSlot(slot){
   return `<div class="pitchSlot${cls}" ${click} title="${title}">
     <span class="slotPos">${slot.slotPos}${pin}</span>
     <span class="slotName">${icon} ${p.name}${goalsTag}</span>
-    <span class="slotRating">${Math.round(ratingShown)}</span>
+    <span class="slotRating">${Math.round(ratingShown)}${getRecentGrade(p) ? renderRecentGrade(p) : ""}</span>
   </div>`;
 }
 
@@ -304,8 +310,9 @@ function renderLineupControls(gameState, info){
   const el = document.getElementById("lineupControls");
   if(!el) return;
 
-  const manualCount = countManualSlots(gameState);
-  const status = manualCount === 0 ? "Der Co-Trainer stellt auf." : `${manualCount} von 11 gesetzt 📌`;
+  const manualCount = countManualSlots(gameState), bank = getBenched(gameState);
+  const status = [manualCount ? `${manualCount} von 11 gesetzt 📌` : "Der Co-Trainer stellt auf, stur nach Stärke.",
+    bank.length ? `Auf der Bank, weil du es willst: ${chatList(bank.map(callName))}.` : ""].filter(Boolean).join(" ");
 
   const dropped = info.droppedManual || [];
   const warn = dropped.length > 0
@@ -338,7 +345,7 @@ function renderLineupControls(gameState, info){
     <p class="muted" style="margin:10px 0;">${status}${warn}</p>
     <div class="filterBar" style="margin-bottom:0;">
       ${renderRoleControls(gameState, info.xi || [])}
-      <button class="ghost" onclick="resetLineup()"${manualCount === 0 ? " disabled" : ""}>Alles automatisch</button>
+      <button class="ghost" onclick="resetLineup()"${manualCount + bank.length === 0 ? " disabled" : ""}>Alles automatisch</button>
       <button class="ghost${gameState.autoRotate ? " on" : ""}" onclick="toggleAutoRotate()">Rotation: ${gameState.autoRotate ? "an" : "aus"}</button>
     </div>`;
 }
@@ -374,6 +381,7 @@ function openLineupPicker(slotKey){
     <div class="lineupOption auto" onclick="clearLineupSlot('${slotKey}')">
       <span>Macht der Co-Trainer</span>${isManualHere ? "" : '<span class="badge win">so ist es</span>'}
     </div>
+    ${slot.player ? `<div class="lineupOption auto" onclick="toggleBenched('${slot.player.id}'); closeLineupModal();"><span>${callName(slot.player)} auf die Bank</span></div>` : ""}
     <div class="lineupList">`;
 
   candidates.forEach(p => {
@@ -391,11 +399,13 @@ function openLineupPicker(slotKey){
       if(penalty > 0) note += `<span class="tag emergency">${p.pos} → ${slotPos} · −${fmtNum(penalty)}</span>`;
       if(here && here.slotKey !== slotKey) note += ` <span class="tag fatigue">steht auf ${here.slotPos}</span>`;
       if(here && here.slotKey === slotKey) note += ` <span class="badge win">spielt hier</span>`;
+      if(p.benched) note += ` <span class="tag fatigue">auf der Bank 📌</span>`;
     }
 
     const click = out ? "" : ` onclick="assignLineupPlayer('${slotKey}','${p.id}')"`;
     html += `<div class="lineupOption${out ? " disabled" : ""}"${click}>
-      <span>${icon} <b>${p.name}</b> <span class="breakdownLine">${p.pos}, ${p.age} J.</span><br>${note}</span>
+      <span>${icon} <b>${p.name}</b> <span class="breakdownLine">${p.pos}, ${p.age} J.</span>${
+        (p.lastGrades || []).length ? `<br><span class="lastGrades">${renderLastGrades(p)}</span>` : ""}${note ? `<br>${note}` : ""}</span>
       <span class="lineupValue">${out ? "–" : Math.round(getStrengthOnSlot(p, slotPos))}</span>
     </div>`;
   });
@@ -422,8 +432,17 @@ function clearLineupSlot(slotKey){
   refreshSquadViews();
 }
 
+// Auf die Bank und wieder zurueck.
+function toggleBenched(playerId){
+  const p = gameState.squad.find(x => x.id === playerId), auf = !p.benched;
+  setBenched(gameState, playerId, auf);
+  showToast(auf ? `${callName(p)} sitzt, bis du etwas anderes sagst.` : `${callName(p)} darf wieder ran.`, "info");
+  refreshSquadViews();
+}
+
 function resetLineup(){
   clearLineup(gameState);
+  getBenched(gameState).forEach(p => setBenched(gameState, p.id, false));
   refreshSquadViews();
   showToast("Der Co-Trainer stellt wieder auf.", "info");
 }
@@ -523,11 +542,12 @@ function showPlayerDetail(playerId){
       Potenzial <span class="num">${potE.exact ? potE.lo : `${potE.lo}–${potE.hi}`}</span>
     </p>
     ${renderMentorBlock(gameState, player)}
+    ${(player.lastGrades || []).length ? `<p class="gradeLine"><span class="eyebrow">Letzte Noten</span><span class="lastGrades">${renderLastGrades(player)}</span></p>` : ""}
 
     <div class="statGrid">
       ${stat("Marktwert", fmtMoney(player.value))}
       ${stat("Gehalt", fmtMoney(getPlayerSalary(player)), "pro Saison")}
-      ${stat("Tore", player.goalsSeason || 0, "diese Saison")}
+      ${stat("Tore", player.goalsSeason || 0, SCORER_WEIGHTS[player.pos] >= FORM_STRIKER_WEIGHT && player.dry >= 3 ? `seit ${chatNumber(player.dry)} Spielen keins` : "diese Saison")}
       ${stat("Notenschnitt", fmtGrade(getAverageGrade(player)), player.gradeCount ? `${player.gradeCount} Spiele${player.motmCount ? ` · ${player.motmCount}× bester Spieler` : ""}` : "")}
       ${stat("Gelbe", player.yellowCards || 0)}
       ${stat("Am Stück", player.consecutiveStarts || 0, "in der Startelf")}
@@ -542,6 +562,7 @@ function showPlayerDetail(playerId){
       </div>` : `
     <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
       ${player.id !== (getCaptain(gameState) || {}).id ? `<button class="ghost" onclick="handleSetCaptain('${player.id}')">Zum Kapitän machen</button>` : `<span class="badge" style="background:var(--gold); color:#10202C; align-self:center;">Kapitän</span>`}
+      <button class="ghost" onclick="toggleBenched('${player.id}'); showPlayerDetail('${player.id}')">${player.benched ? "Wieder aufstellen" : "Auf die Bank"}</button>
       ${player.isOnLoan
         ? player.loan.option ? `<button class="ghost" onclick="openLoanOption('${player.id}')"${player.loan.option > gameState.budget ? " disabled" : ""}>Fest verpflichten · ${fmtMoney(player.loan.option)}</button>` : ""
         : `<button class="ghost" onclick="openSaleTable('${player.id}')"${sellBlock ? " disabled" : ""}>Verkaufen</button>`}

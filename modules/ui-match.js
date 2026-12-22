@@ -11,10 +11,10 @@ let liveState = { timer: null, running: false, match: null, onEnd: null, queue: 
 const LIVE_EVENT_ICONS = {
   goal: "⚽", yellow: "🟨", yellowRed: "🟥", red: "🟥", injury: "🩹", sub: "🔁",
   chance: "💨", save: "🧤", post: "🥅", block: "🧱", penMiss: "❌", tactic: "📋", formation: "📐",
-  half: "⏸", extraTime: "⏱", shootout: "🎯", pens: "🎯", end: "🏁"
+  half: "⏸", extraTime: "⏱", shootout: "🎯", pens: "🎯", end: "🏁", day: "👀", video: "📺", videoOk: "✅", videoOff: "❌"
 };
 
-// {p} Spieler, {k} Torwart. evt.v waehlt die Variante, damit derselbe Vorfall
+// {p} Spieler, {k} Torwart, {t} Verein. evt.v waehlt die Variante, damit derselbe Vorfall
 // im Bericht genauso heisst wie im Ticker.
 const LIVE_EVENT_TEXTS = {
   goal: ["{p} schiebt ein, als wär's Training", "{p} köpft ein, keiner stört ihn", "{p} zieht aus 20 Metern ab. Drin!",
@@ -31,7 +31,15 @@ const LIVE_EVENT_TEXTS = {
   post: ["{p} trifft den Pfosten", "{p} an die Latte. Die wackelt noch", "Pfosten! {p} schlägt die Hände vors Gesicht"],
   block: ["Schuss von {p}, da ist ein Bein dazwischen", "{p} zieht ab, geblockt", "{p} schießt den eigenen Mann an"],
   penMiss: ["{p} jagt den Elfmeter in den Himmel", "{p} setzt den Elfmeter an den Pfosten", "{p} schießt den Elfmeter vorbei"],
-  penSave: ["{k} hält den Elfmeter von {p}!", "Elfmeter {p}, {k} ahnt das Eck. Gehalten!"]
+  penSave: ["{k} hält den Elfmeter von {p}!", "Elfmeter {p}, {k} ahnt das Eck. Gehalten!"],
+  // Wer heute einen guten oder schlechten Tag hat
+  goodOpp: ["{t} presst, als gäbe es Freibier", "{t} ist heute hellwach. Das wird unangenehm", "Bei {t} klappt heute sogar die Hacke"],
+  badOpp: ["{t} ist heute völlig neben der Spur", "Bei {t} verspringt jeder zweite Ball. Da geht was", "{t} sucht noch den Ball und die eigene Hälfte"],
+  goodOwn: ["Bei uns läuft der Ball heute von allein", "Die Jungs sind heute nicht zu halten", "Heute kommt bei uns jeder Pass an"],
+  badOwn: ["Bei uns verspringt heute alles", "Unsere Elf schläft noch", "Heute stehen sich unsere Jungs selbst im Weg"],
+  videoOk: ["Das Tor zählt", "Zwei Minuten Linien gezogen. Das Tor zählt", "Finger vom Ohr, Zeigefinger zur Mitte. Tor"],
+  videoOff: ["Kein Tor. Abseits, eine Schuhspitze", "Kein Tor. Da war eine Hand am Ball", "Zurückgenommen. Foul im Mittelfeld, gefühlt letzte Woche",
+    "Kein Tor. Abseits, sagt die Linie"]
 };
 
 function describeLiveEvent(evt, m){
@@ -42,7 +50,7 @@ function describeLiveEvent(evt, m){
   const stand = `${evt.homeScore}:${evt.awayScore}`;
   const satz = art => {
     const liste = LIVE_EVENT_TEXTS[art];
-    return capFirst(liste[evt.v % liste.length].replace("{p}", p).replace("{k}", evt.keeper ? `<b>${evt.keeper}</b>` : "der Torwart"));
+    return capFirst(liste[evt.v % liste.length].replace("{p}", p).replace("{t}", team).replace("{k}", evt.keeper ? `<b>${evt.keeper}</b>` : "der Torwart"));
   };
   switch(evt.type){
     case "goal": return `<b class="num">${stand}</b> · ` + satz(evt.kind === "Elfmeter" ? "penGoal" : evt.kind === "Freistoß" ? "freeKick" : "goal");
@@ -64,13 +72,17 @@ function describeLiveEvent(evt, m){
     case "pens": return `<b>Elfmeterschießen ${evt.ownPens}:${evt.oppPens}</b> · ${evt.ownPens > evt.oppPens ? "gewonnen" : "verloren"}<br>
       <span class="num">${fmtPenSeq(evt.ownSeq)}</span> ${m.clubName}<br><span class="num">${fmtPenSeq(evt.oppSeq)}</span> ${m.home === m.clubName ? m.away : m.home}`;
     case "end": return `<b>Abpfiff</b> · ${stand}`;
+    case "day": return satz((evt.good ? "good" : "bad") + (evt.side === "own" ? "Own" : "Opp"));
+    case "video": return `<b>${capFirst(m.video)} prüft</b>`;
+    case "videoOk": return satz("videoOk");
+    case "videoOff": return `<b class="num">${stand}</b> · ` + satz("videoOff");
   }
   return "";
 }
 
 function renderLiveEvent(evt, m){
   const klasse = evt.side ? ` ${evt.side}` : " neutral";
-  const gross = evt.type === "goal" ? " goal" : evt.type === "red" || evt.type === "yellowRed" ? " big" : "";
+  const gross = evt.type === "goal" ? " goal" : evt.type === "red" || evt.type === "yellowRed" ? " big" : evt.type === "video" ? " video" : "";
   const icon = evt.type === "penShot" ? (evt.scored ? "✅" : "❌") : LIVE_EVENT_ICONS[evt.type] || "•";
   return `<div class="liveEvent${klasse}${gross}"><span class="liveMinute num">${evt.minute}'</span>
     <span class="liveIcon">${icon}</span><span>${describeLiveEvent(evt, m)}</span></div>`;
@@ -87,11 +99,13 @@ function renderLiveHead(m){
   gast.className = ownIsHome ? "liveTeam" : "liveTeam own";
 }
 
-// Torschuetzen unter dem Ergebnis, je Verein auf seiner Seite.
+// Torschuetzen unter dem Ergebnis, je Verein auf seiner Seite. Ein aberkanntes
+// Tor steht da, bis der Videobeweis es zuruecknimmt.
 function renderLiveGoals(m, events){
+  const zaehlt = (e, i) => !e.off || !events.slice(i).some(x => x.type === "videoOff");
   const seite = (side) => {
     const spieler = new Map();
-    events.filter(e => e.type === "goal" && e.side === side).forEach(e => {
+    events.filter((e, i) => e.type === "goal" && e.side === side && zaehlt(e, i)).forEach(e => {
       const name = e.player ? e.player.split(" ").slice(-1)[0] : "Tor";
       spieler.set(name, (spieler.get(name) || []).concat(`${e.minute}'${e.kind === "Elfmeter" ? " (E)" : ""}`));
     });

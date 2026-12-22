@@ -17,9 +17,10 @@ function renderTable(gameState){
   sorted.forEach((t, i) => {
     const cls = t.name === gameState.clubName ? "highlight" : "";
     const z = zonen[i] ? ` style="box-shadow:inset 3px 0 0 ${zonen[i]};"` : "";
-    html += `<tr class="${cls}"${z}><td class="n">${i+1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span></td><td class="n">${t.played}</td><td class="n">${t.won}</td><td class="n">${t.drawn}</td><td class="n">${t.lost}</td><td class="n">${t.gf}:${t.ga}</td><td class="n"><b>${t.points}</b></td></tr>`;
+    html += `<tr class="${cls}"${z}><td class="n">${i+1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span>${renderSpellMark(gameState, t.name)}</td><td class="n">${t.played}</td><td class="n">${t.won}</td><td class="n">${t.drawn}</td><td class="n">${t.lost}</td><td class="n">${t.gf}:${t.ga}</td><td class="n"><b>${t.points}</b></td></tr>`;
   });
   document.getElementById("tableStandings").innerHTML = html;
+  document.getElementById("tableLegend").innerHTML = renderSpellLegend(gameState, gameState.teams);
   const cupTitle = document.getElementById("cupTitle");
   if(cupTitle) cupTitle.textContent = getCupName(gameState);
 }
@@ -111,11 +112,11 @@ function buildDivisionTable(gameState, nr){
   sorted.forEach((t, i) => {
     const stil = zonen[i] ? ` style="box-shadow:inset 3px 0 0 ${zonen[i]};"` : "";
     const eigen = t.name === gameState.clubName ? ` class="highlight"` : "";
-    html += `<tr${eigen}${stil}><td class="n">${i + 1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span></td>
+    html += `<tr${eigen}${stil}><td class="n">${i + 1}</td><td><span class="clubLink" onclick="showClubDetail(this.dataset.club)" data-club="${t.name}">${t.name}</span>${renderSpellMark(gameState, t.name)}</td>
       <td class="n">${t.played}</td><td class="n">${t.gf}:${t.ga}</td>
       <td class="n"><b>${t.points}</b></td></tr>`;
   });
-  html += `</table></div>`;
+  html += `</table></div><p class="spellLegend">${renderSpellLegend(gameState, daten.teams)}</p>`;
 
   // Letzter Spieltag dieser Liga.
   const md = daten.matchday || 0;
@@ -157,6 +158,7 @@ function showClubDetail(name){
     <p class="eyebrow">${nr ? `${getDivisionTag(nr)} · ${getDivisionLabel(nr)}` : getUefaCountryName(club && club.country ? club.country : "?")}</p>
     <h2 style="margin:2px 0 6px;">${name}</h2>
     <p class="muted" style="margin:0 0 10px;">${(() => { const pr = getClubProfile(gameState, name); return `${pr.icon} ${pr.label}`; })()}${trainer ? ` · Trainer: ${trainer}` : ""}</p>
+    ${renderSpellTag(gameState, name) ? `<p style="margin:0 0 10px;">${renderSpellTag(gameState, name)}</p>` : ""}
     <div class="statGrid" style="margin-bottom:12px;">
       <div class="stat"><div class="k">Stärke</div><div class="v">${club ? Math.round(club.strength) : "–"}</div></div>
       <div class="stat"><div class="k">Platz</div><div class="v">${platz || "–"}</div>${tab.length ? `<div class="sub">von ${tab.length}</div>` : ""}</div>

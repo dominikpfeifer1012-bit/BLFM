@@ -114,15 +114,20 @@ function getTeamSides(gameState, teamName, ohneForm){
     return { attack: ad.attack + stil.att + lager + form + fuehrung + standards,
              defence: ad.defence + stil.def + lager + form + fuehrung };
   }
-  const strength = getTeamStrength(gameState, teamName) + getTeamFormBonus(gameState, teamName);
+  const strength = getTeamStrength(gameState, teamName) + getTeamFormBonus(gameState, teamName) + getSpellPoints(gameState, teamName);
   return { attack: strength, defence: strength };
 }
 
+function addPoints(sides, n){
+  return n ? { attack: sides.attack + n, defence: sides.defence + n } : sides;
+}
+
 // Torerwartung beider Teams. Getrennt vom Wuerfeln: Das eigene Spiel rechnet
-// sie waehrend der Partie immer wieder neu.
-function getMatchLambdas(gameState, home, away, neutral){
-  let h = getTeamSides(gameState, home);
-  let a = getTeamSides(gameState, away);
+// sie waehrend der Partie immer wieder neu. heute: Punkte je Verein, die nur
+// in diesem Spiel gelten (Tagesform, Endspurt, Angstgegner).
+function getMatchLambdas(gameState, home, away, neutral, heute){
+  let h = addPoints(getTeamSides(gameState, home), heute && heute[home]);
+  let a = addPoints(getTeamSides(gameState, away), heute && heute[away]);
   // Spielidee, abhaengig vom Kraefteverhaeltnis.
   if(home === gameState.clubName) h = applyIdea(gameState, h, a);
   else if(away === gameState.clubName) a = applyIdea(gameState, a, h);
@@ -150,8 +155,10 @@ function getMatchLambdas(gameState, home, away, neutral){
   return applyDerbyEqualizer(home, away, lambdaHome, lambdaAway);
 }
 
-function simulateMatch(gameState, home, away, neutral){
-  const l = getMatchLambdas(gameState, home, away, neutral);
+// lage: Endspurt der Liga (getRunIn).
+function simulateMatch(gameState, home, away, neutral, lage){
+  const punkte = name => rollDayForm() + (lage && lage[name] ? lage[name].d : 0);
+  const l = getMatchLambdas(gameState, home, away, neutral, { [home]: punkte(home), [away]: punkte(away) });
   return rollScore(l.home, l.away);
 }
 
@@ -267,6 +274,7 @@ function simulateMatchday(gameState, spiel){
   const events = [];
   let injuries = [];
   let cards = [];
+  const lage = getOwnRunIn(gameState);
 
   roundFixtures.forEach(f => {
     const isHome = f.home === gameState.clubName;
@@ -274,7 +282,7 @@ function simulateMatchday(gameState, spiel){
     if(eigenes && !(spiel && spiel.home === f.home && spiel.away === f.away)){
       spiel = playOwnMatch(gameState, { comp: "league", home: f.home, away: f.away });
     }
-    const { homeGoals, awayGoals } = eigenes ? spiel : simulateMatch(gameState, f.home, f.away);
+    const { homeGoals, awayGoals } = eigenes ? spiel : simulateMatch(gameState, f.home, f.away, false, lage);
     updateStandings(gameState.teams, f.home, f.away, homeGoals, awayGoals);
     f.played = true;
     // Ergebnis am Spiel festhalten: Grundlage fuer Formkurve und Spielplanansicht.

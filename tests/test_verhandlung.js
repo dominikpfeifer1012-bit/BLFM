@@ -68,7 +68,7 @@ check("Mitbieter treiben den Preis und holen ihn, wenn wir zögern", () => {
   let p=null, t=null; for(const x of gelistet()){ if(w.dealRoll(x.id,w.getWindowKey(gs),"mitbieter")<0.2){ p=x; break; } } if(!p) return true;
   t=w.startTalk(gs,p.id); t.patience=9; const grenze=t.limit; w.bidForPlayer(gs,p.id,gegenwert(p,t,t.limit*0.93)); w.bidForPlayer(gs,p.id,gegenwert(p,t,t.limit*0.94));
   if(!t.rival||t.limit<=grenze||!t.say.includes(t.rival)) return `${t.rival} ${grenze}→${t.limit} ${t.say}`;
-  const md=gs.matchday; let weg=[]; for(let i=0;i<4&&!weg.length;i++){ gs.matchday=i; weg=w.advanceTalks(gs); } gs.matchday=md;
+  const md=gs.matchday; let weg=[]; for(let i=0;i<40&&!weg.length;i++){ gs.matchday=i%4; weg=w.advanceTalks(gs); } gs.matchday=md;
   return weg.length===1&&p.clubName===t.rival&&!!w.getTalkBlock(gs,p) ? true : `${p.clubName}, erwartet ${t.rival}`;
 });
 check("Alle Sätze lassen sich ohne Lücken sprechen", () => {

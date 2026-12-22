@@ -166,7 +166,7 @@ check("Elfmeterschießen: Schützen mit Namen, Treffer passen zum Ergebnis", () 
 });
 
 console.log("\n--- Abrechnung ---");
-const ergebnis=(comp,mehr)=>Object.assign({comp,home:me,away:"X",homeGoals:1,awayGoals:0,goals:[],incidents:[],cards:[],starters:[],minutes:{},on:{}},mehr);
+const ergebnis=(comp,mehr)=>Object.assign({comp,home:me,away:"X",homeGoals:1,awayGoals:0,goals:[],incidents:[],cards:[],starters:[],shape:{},minutes:{},on:{}},mehr);
 check("Karten: fünfte Gelbe 1 Spiel, Gelb-Rot 1, Rot 2; im Pokal zählt Gelb nicht", () => {
   const [a,b,c,d]=gs.squad.map(p=>p.id), p=id=>gs.squad.find(x=>x.id===id); [a,b,c,d].forEach(id=>{ p(id).suspendedUntilMatchday=0; p(id).yellowCards=0; });
   p(a).yellowCards=K.YELLOW_CARDS_FOR_BAN-1;

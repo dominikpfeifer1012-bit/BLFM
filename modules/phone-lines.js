@@ -264,6 +264,35 @@ const PHONE_LINES = {
   ],
 
   // ---------- Kapitaen ----------
+  runInCalm: [
+    "Fünf Spiele noch. Es geht um {ziel}, und hier schläft jeder gut.",
+    "Endspurt um {ziel}. Die Alten haben die Kabine im Griff."
+  ],
+  runInShaky: [
+    "Es geht um {ziel}, und ein paar Jungs kriegen nichts mehr runter. Stell die Routiniers auf.",
+    "Fünf Spiele noch, und den Jungen zittern die Knie. Wir brauchen welche, die das kennen."
+  ],
+  runInFight: [
+    "Fünf Spiele ums Überleben. Ab jetzt rennt jeder für zwei.",
+    "Keiner will runter. Heute haben alle freiwillig eine Einheit drangehängt."
+  ],
+  touchOver: [
+    "{name} lacht wieder im Training. Die Pause hat ihm gutgetan.",
+    "Stell {name} wieder auf. Der Kopf ist frei.",
+    "{name} hat heute im Training dreimal getroffen und nicht mal gejubelt. Der ist wieder da."
+  ],
+  touchBack: [
+    "Sag ich ihm. Er grinst schon.",
+    "Auf den Satz wartet er seit drei Spielen."
+  ],
+  touchWait: [
+    "Okay. Er sitzt schon in der ersten Reihe und zappelt.",
+    "Verstanden. Ich halte ihn bei Laune."
+  ],
+  bogeyBorn: [
+    "{n} Spiele gegen {gegner}, kein Sieg. Den Jungs werden schon im Bus die Beine schwer.",
+    "Schon wieder {gegner}. {n} Mal nicht gewonnen, langsam glaubt die Kabine an einen Fluch."
+  ],
   unhappy: [
     "{name} redet mit keinem mehr.",
     "{name} sitzt in der Kabine und starrt die Wand an. Der will spielen.",
@@ -391,6 +420,33 @@ const PHONE_LINES = {
   ],
 
   // ---------- Kurve ----------
+  bogeyBroken: [
+    "DER FLUCH IST WEG! {n} Spiele nichts gegen {gegner}, und dann das.",
+    "{gegner} geschlagen! Nach {n} Spielen! Ich singe seit einer Stunde."
+  ],
+  videoRobbed: [
+    "Das war ein Tor. Da kann der Keller zehn Linien ziehen.",
+    "Ich habe gejubelt, umarmt, Bier verschüttet. Und dann war es Abseits. Eine Schuhspitze!",
+    "Der Schiri fasst sich ans Ohr, und ich weiß, der Tag ist gelaufen."
+  ],
+  videoLucky: [
+    "Die lagen sich schon in den Armen. Danke, Keller, heute mag ich dich.",
+    "Deren Tor zählt nicht. Nächstes Mal trifft es wieder uns.",
+    "Ab heute bin ich für den Videobeweis. Bis Samstag."
+  ],
+  formJoker: [
+    "Wann spielt {name} endlich von Anfang an?",
+    "{name} kommt rein und alles wird gut. Stell ihn auf!",
+    "Der ganze Block hat {name} gerufen. Hast du's gehört?"
+  ],
+  jokerYes: [
+    "Ich hole mir gleich das Trikot mit seinem Namen.",
+    "Geht doch. Ich sag's dem Block."
+  ],
+  jokerNo: [
+    "Dann rufen wir eben noch lauter.",
+    "Schade. Wir haben schon ein Lied für ihn."
+  ],
   derbyWin: [
     "DERBYSIEGER! Heute zahlt keiner sein Bier selbst.",
     "{derby} gewonnen. Wir sind heiser und glücklich.",
@@ -528,6 +584,82 @@ const PHONE_LINES = {
   ],
 
   // ---------- Ticker ----------
+  halfSeason: [
+    "Halbzeit der Saison: {oben} auf Platz {x}, {unten} auf Platz {y}. Getippt hat das keiner.",
+    "Verkehrte Welt zur Winterpause: {oben} auf Platz {x}, {unten} auf Platz {y}."
+  ],
+  halfSeasonUp: [
+    "{oben} überwintert auf Platz {x}. Getippt hat das keiner.",
+    "Winterpause, und {oben} steht auf Platz {x}. Nein, die Tabelle hängt richtig herum."
+  ],
+  halfSeasonDown: [
+    "{unten} überwintert auf Platz {y}. Geplant war das anders.",
+    "Winterpause, und {unten} steht auf Platz {y}. Die Weihnachtsfeier fällt klein aus."
+  ],
+  // Lauf und Seuche (spells.js)
+  spell_trainer: [
+    "{verein} rennt wieder. Der neue Trainer {trainer} lässt keinen stehen.",
+    "Neuer Trainer, neue Mannschaft: {verein} ist unter {trainer} nicht wiederzuerkennen.",
+    "Seit {trainer} da ist, gewinnt {verein} sogar die Zweikämpfe im Training."
+  ],
+  spell_teenager: [
+    "{name} ist {alter} und schießt {verein} gerade durch die Liga.",
+    "{verein} hat {name}, {alter} Jahre alt. Die Abwehrreihen müssen noch googeln."
+  ],
+  spell_torwart: [
+    "{name} hält bei {verein} gerade alles. Vermutlich auch die Tür auf.",
+    "An {name} kommt keiner vorbei. {verein} reicht ein Tor zum Sieg."
+  ],
+  spell_eingespielt: [
+    "{verein} spielt immer mit derselben Elf. Die finden sich im Dunkeln.",
+    "Bei {verein} sitzt jeder Laufweg. Umbauen müssen da nur die Gegner."
+  ],
+  spell_ausgeruht: [
+    "{verein} hat unter der Woche frei, und das sieht man am Samstag.",
+    "Kein Europapokal, frische Beine: {verein} rennt gerade allen davon."
+  ],
+  spell_praemien: [
+    "Der Investor von {verein} hat die Prämien verdoppelt. Seitdem wird gerannt.",
+    "Bei {verein} gibt es neuerdings doppelte Prämien. Die Tabelle hat es gemerkt."
+  ],
+  spell_europa: [
+    "{verein} spielt alle drei Tage, und so sehen die Beine auch aus.",
+    "Drei Wettbewerbe, eine Mannschaft: {verein} geht die Luft aus."
+  ],
+  spell_investor: [
+    "Der Investor von {verein} will die Aufstellung mitbestimmen. So spielen sie auch.",
+    "Der Investor von {verein} redet mit der Zeitung, aber nicht mit dem Trainer."
+  ],
+  spell_kabine: [
+    "Bei {verein} wird in zwei Schichten geduscht. Die Kabine ist gespalten.",
+    "Krach bei {verein}: Trainer und Kapitän reden nur noch per Zettel."
+  ],
+  spell_lazarett: [
+    "{verein} hat acht Verletzte. Der Zeugwart macht sich schon warm.",
+    "Acht Mann im Lazarett: {verein} kriegt die Bank nicht mehr voll."
+  ],
+  spell_sturm: [
+    "{name} trifft für {verein} gerade nicht mal das Stadion.",
+    "{verein} hat das Toreschießen verlernt, allen voran {name}."
+  ],
+  spell_umbruch: [
+    "Halbe Mannschaft neu: Bei {verein} spielen sie noch mit Namensschildern.",
+    "{verein} hat im Sommer alles umgekrempelt. Jetzt sucht jeder seinen Nebenmann."
+  ],
+  spell_abgang: [
+    "{name} will weg, und bei {verein} redet keiner mehr über Fußball.",
+    "Wechseltheater um {name}: {verein} spielt, als wäre er schon fort."
+  ],
+  spellUpOver: [
+    "Der Lauf von {verein} ist vorbei.",
+    "{verein} kann doch noch verlieren.",
+    "Bei {verein} ist die Luft raus."
+  ],
+  spellDownOver: [
+    "{verein} kann wieder gewinnen.",
+    "Aufatmen bei {verein}: Die Seuche ist vorbei.",
+    "{verein} hat sich gefangen."
+  ],
   upset: [
     "{s} schlägt {v} {erg}.",
     "Überraschung: {s} gewinnt {erg} gegen {v}.",
@@ -541,6 +673,28 @@ const PHONE_LINES = {
   ],
 
   // ---------- Boulevard ----------
+  formDry: [
+    "{name}: {n} Spiele, kein Tor. Wie lange schauen Sie sich das an?",
+    "{n} Spiele ohne Treffer. Kennt {name} den Weg zum Tor noch?",
+    "{name} trifft seit {n} Spielen nur noch die Bande. Bleibt er drin?"
+  ],
+  formPoor: [
+    "Note {note} im Schnitt. {name} bettelt um eine Pause, sehen Sie das auch?",
+    "{name} spielt, als hätte er links und rechts vertauscht. Note {note} im Schnitt.",
+    "Wir geben {name} im Schnitt eine {note}. Und Sie?"
+  ],
+  formTrust: [
+    "Treu wie ein alter Vereinsschal. Das drucken wir.",
+    "Mutig. Nächstes Spiel schauen wir ganz genau hin."
+  ],
+  formBenched: [
+    "Klare Kante. Das wird die Überschrift.",
+    "Auf die Bank, ohne Umweg. Notiert."
+  ],
+  askFluch: [
+    "{n} Spiele ohne Sieg gegen {gegner}. Ist das ein Fluch?",
+    "{gegner} liegt Ihnen nicht. Haben Sie Angst?"
+  ],
   askDerby: [
     "Derby gegen {gegner}. Ihre Ansage an die Fans?",
     "{derby}. Wer gewinnt?"

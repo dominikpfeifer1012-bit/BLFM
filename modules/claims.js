@@ -13,6 +13,9 @@ const CLAIMS = {
     when: (gs, evt, spiel) => evt.type === "cup" && gs.cup.round >= CLAIM_CUP_ROUND ? { runde: evt.label, gegner: getOpponentName(gs, spiel) } : null },
   derby: { ask: "askDerby", bold: "Das Derby gewinnen wir.", tame: "Wir wissen, worum es geht.", match: "league", ok: ["win"],
     when: (gs, evt, spiel) => { const d = evt.type === "league" ? getDerby(spiel.home, spiel.away) : null; return d ? { derby: d.name, gegner: getOpponentName(gs, spiel) } : null; } },
+  fluch: { ask: "askFluch", bold: "Damit ist jetzt Schluss.", tame: "Statistik schießt keine Tore.", match: "league", ok: ["win"],
+    when: (gs, evt, spiel) => { const gegner = getOpponentName(gs, spiel);
+      return evt.type === "league" && isBogey(gs, gegner) ? { gegner, n: chatNumber(getWinless(gs, gegner)) } : null; } },
   keller: { ask: "askKeller", bold: "Wir bleiben drin. Punkt.", tame: "Fragen Sie mich im Mai.",
     when: gs => { const platz = getOwnPosition(gs), unten = getDivisionBelow(gs);
       return unten && gs.matchday >= CLAIM_FROM_MATCHDAY && platz > gs.teams.length - 4 ? { platz, liga: unten } : null; } },

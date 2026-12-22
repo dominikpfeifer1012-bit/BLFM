@@ -71,7 +71,7 @@ function simulateShadowSeason(clubPool){
 }
 
 function resolvePlayoff(teamA, teamB){
-  const { goalsA, goalsB } = simulateGenericMatch(teamA.strength, teamB.strength, true);
+  const { goalsA, goalsB } = simulateGenericMatch(teamA.strength + rollDayForm(), teamB.strength + rollDayForm(), true);
   if(goalsA === goalsB){
     const e = penaltyShootout(teamA.strength, teamB.strength);
     return e.home > e.away ? teamA : teamB;
@@ -663,10 +663,10 @@ function playShadowRound(gameState, shadow){
   const runde = getRoundFixtures(shadow.fixtures, shadow.teams.length, shadow.matchday).filter(f => !f.played);
   if(runde.length === 0){ shadow.matchday++; return 0; }
 
+  const lage = getRunIn(shadow.teams, shadow.matchday, getRoundsForTeams(shadow.teams.length));
+  const heute = name => rollClubStrength(gameState, name, shadow.teams.find(t => t.name === name).strength) + (lage[name] ? lage[name].d : 0);
   runde.forEach(f => {
-    const home = shadow.teams.find(t => t.name === f.home);
-    const away = shadow.teams.find(t => t.name === f.away);
-    const { goalsA, goalsB } = simulateGenericMatch(home.strength, away.strength);
+    const { goalsA, goalsB } = simulateGenericMatch(heute(f.home), heute(f.away));
     updateStandings(shadow.teams, f.home, f.away, goalsA, goalsB);
     f.played = true; f.homeGoals = goalsA; f.awayGoals = goalsB;
 
