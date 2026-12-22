@@ -30,13 +30,21 @@ check("Verkauf im Profil zählt in die Transferbilanz", () => {
 });
 
 console.log("--- Aufstellung ---");
-check("Fehlender Stürmer wird gemeldet und lässt sich suchen", () => {
-  const sicher=gs.squad.map(p=>[p,p.pos,p.altPos]);
-  gs.squad.forEach(p=>{ if(p.pos==="ST") p.pos="IV"; p.altPos=(p.altPos||[]).filter(x=>x!=="ST"); });
-  w.switchTab("kader"); const kader=$("lineupWarning").textContent; w.switchTab("uebersicht"); const start=$("nextMatchCard").textContent;
-  w.openTransferMarket("ST"); const nurST=[...$("marketResults").querySelectorAll("tr.rowLink td:first-child")].every(td=>/ST/.test(td.textContent));
-  sicher.forEach(([p,pos,alt])=>{ p.pos=pos; p.altPos=alt; }); w.resetPoolFilters();
-  return /Kein ST im Kader/.test(kader) && /Notlösung auf [^·]*ST/.test(start) && $("poolPos").value==="ALL" && nurST ? true : `${kader} | ${start.slice(-60)}`;
+// Nur Innenverteidiger und Torhueter: unabhaengig vom zufaelligen Kader fehlt der Stuermer.
+function ohneStuermer(fn){
+  const sicher=gs.squad.map(p=>[p,p.pos,p.altPos,p.attributes]); const iv=gs.squad.find(p=>p.pos==="IV");
+  gs.squad.forEach(p=>{ if(p.pos!=="TW") Object.assign(p,{pos:"IV",altPos:[],attributes:JSON.parse(JSON.stringify(iv.attributes))}); });
+  try{ return fn(); } finally{ sicher.forEach(([p,pos,alt,attr])=>Object.assign(p,{pos,altPos:alt,attributes:attr})); }
+}
+check("Fehlender Stürmer wird im Kader gemeldet", () => ohneStuermer(()=>{ w.switchTab("kader"); const t=$("lineupWarning").textContent; return /Kein ST im Kader/.test(t) ? true : t; }));
+check("Die Startseite warnt vor Liga-, Pokal- und Supercupspielen", () => ohneStuermer(()=>{
+  const echt=w.getNextEvent, fehlt=[];
+  for(const evt of [{type:"league"},{type:"cup",label:"1. Runde",beforeMatchday:3},{type:"supercup",label:"Supercup",beforeMatchday:1}]){
+    w.getNextEvent=()=>evt; w.renderNextMatch(gs); if(!/Notlösung auf [^·]*ST/.test($("nextMatchCard").textContent)) fehlt.push(evt.type); }
+  w.getNextEvent=echt; return fehlt.length ? "fehlt bei "+fehlt.join(", ") : true; }));
+check("Knopf sucht den fehlenden Spieler auf dem Markt", () => {
+  w.openTransferMarket("ST"); const z=[...$("marketResults").querySelectorAll("tr.rowLink td:first-child")]; const nurST=z.length>0 && z.every(td=>/ST/.test(td.textContent)); w.resetPoolFilters();
+  return nurST && $("poolPos").value==="ALL" ? true : `${z.length} Treffer`;
 });
 check("Selbst umgestellte Spieler lösen keine Warnung aus", () => {
   const info=w.getStartingXIInfo(gs.squad,1); const st=info.allSlots.find(s=>s.slotPos==="ST"), iv=gs.squad.find(p=>p.pos==="IV");

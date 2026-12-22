@@ -106,6 +106,7 @@ function renderNextMatch(gameState){
     return;
   }
 
+  const warnung = renderLineupWarning(gameState, getStartingXIInfo(gameState.squad, gameState.matchday + 1), true);
   const evt = getNextEvent(gameState);
   if(evt.type === "cup" || evt.type === "europe" || evt.type === "supercup"){
     const isCup = evt.type === "cup";
@@ -122,7 +123,8 @@ function renderNextMatch(gameState){
       <p class="muted" style="margin:0 0 10px;">${teamsLeft}</p>
       <div class="statGrid">
         ${statBox("Eigene Stärke", teamRating(gameState.squad, gameState.matchday + 1), null, true)}
-      </div>`;
+      </div>
+      ${warnung}`;
     return;
   }
 
@@ -152,7 +154,7 @@ function renderNextMatch(gameState){
       </div>
     </div>
     ${renderTacticMatchup(info)}
-    ${renderLineupWarning(gameState, getStartingXIInfo(gameState.squad, gameState.matchday + 1), true)}`;
+    ${warnung}`;
 }
 
 function renderMiniTable(gameState){
