@@ -145,6 +145,7 @@ function renderSquad(gameState){
 
     const icon = POSITION_ICONS[p.pos] || "";
     const youthTag = (p.isYouthProduct ? ' <span title="Eigengewächs aus der Jugend">🌱</span>' : "")
+      + (p.isOnLoan ? ` <span class="badge reserve" title="Von ${p.loan.club}">Leihe</span>` : "")
       + (p.id === kapitaenId ? ' <span class="badge" style="background:var(--gold); color:#10202C;" title="Kapitän">C</span>' : "");
     const flag = getFlag(p) ? `<span title="${getNationality(p).name}">${getFlag(p)}</span> ` : "";
     const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Karriereende möglich"' : "";
@@ -475,6 +476,7 @@ function resetLineup(){
 function refreshSquadViews(){
   renderHeader(gameState);
   renderContractPanel(gameState);
+  renderLoanPanel(gameState);
   renderNextMatch(gameState);
   renderSquad(gameState);
   renderSquadAnalysis(gameState);
@@ -509,12 +511,7 @@ function showPlayerDetail(playerId){
   const pct = v => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
   const fatigue = getFatiguePenalty(player);
 
-  // Verkauf im Profil nur, wenn Fenster offen und Kader gross genug ist.
-  const sellWindow = checkTransferWindow(gameState);
-  let sellBlock = null;
-  if(ausJugend) sellBlock = null;
-  else if(!sellWindow.open) sellBlock = sellWindow.message;
-  else if(!canSellFromSquad(gameState.squad)) sellBlock = `Kader zu klein zum Verkaufen (Minimum ${MIN_SQUAD_SIZE} Spieler).`;
+  const sellBlock = ausJugend ? null : getSellBlock(gameState, player);
 
   const tags = [];
   (player.traits || []).forEach(k => { const t = PLAYER_TRAITS[k]; if(t) tags.push(`<span class="profTag" title="${t.text}">${t.icon} ${t.label}</span>`); });
@@ -526,6 +523,9 @@ function showPlayerDetail(playerId){
   if(player.adaptSeason === gameState.season) tags.push('<span class="profTag warn">🌍 Eingewöhnung</span>');
   if(player.scoutedFrom && SCOUT_REGIONS[player.scoutedFrom]) tags.push(`<span class="profTag">🔍 Gesichtet: ${SCOUT_REGIONS[player.scoutedFrom].label}</span>`);
   if(player.isScoutingFind) tags.push('<span class="profTag gold">🔍 Scouting-Fund</span>');
+  if(player.isOnLoan) tags.push(`<span class="profTag">🔁 Geliehen von ${player.loan.club}</span>`);
+  if(player.sellOn) tags.push(`<span class="profTag">${player.sellOn.pct} % Weiterverkauf an ${player.sellOn.club}</span>`);
+  if(player.promise && !player.promise.broken) tags.push(`<span class="profTag">🤝 Zugesagt: ${DEAL_ROLES[player.promise.role].label}</span>`);
   if(fatigue > 0) tags.push(`<span class="profTag warn">🥵 Müde -${fmtNum(fatigue)}</span>`);
   if(player.age >= RETIREMENT_MIN_AGE) tags.push('<span class="profTag warn">Karriereende möglich</span>');
   if(isContractExpiring(player)) tags.push('<span class="profTag warn">📝 Vertrag läuft aus</span>');
@@ -598,16 +598,15 @@ function showPlayerDetail(playerId){
       </div>` : `
     <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
       ${player.id !== (getCaptain(gameState) || {}).id ? `<button class="ghost" onclick="handleSetCaptain('${player.id}')">©️ Zum Kapitän</button>` : `<span class="badge" style="background:var(--gold); color:#10202C; align-self:center;">Kapitän</span>`}
-      <button class="ghost" id="profileSellBtn" onclick="handleProfileSell('${player.id}')"${sellBlock ? " disabled" : ""}
-        title="${sellBlock || ""}">
-        Verkaufen · ${fmtMoney(getSellPrice(player))}
-      </button>
-      ${player.age <= YOUTH_SQUAD_MAX_AGE
+      ${player.isOnLoan
+        ? player.loan.option ? `<button class="ghost" onclick="openLoanOption('${player.id}')"${player.loan.option > gameState.budget ? " disabled" : ""}>Fest verpflichten · ${fmtMoney(player.loan.option)}</button>` : ""
+        : `<button class="ghost" onclick="openSaleTable('${player.id}')"${sellBlock ? " disabled" : ""}>Verkaufen</button>`}
+      ${player.age <= YOUTH_SQUAD_MAX_AGE && !player.isOnLoan
         ? `<button class="ghost" onclick="handleDemoteToYouth('${player.id}')">⬇ In die Jugend</button>` : ""}
-      ${player.age <= LOAN_MAX_AGE
+      ${player.age <= LOAN_MAX_AGE && !player.isOnLoan
         ? `<button class="ghost" onclick="handleLoanOut('${player.id}')"${canLoanOut(gameState, player) ? ` disabled title="${canLoanOut(gameState, player)}"` : ""}>🔁 Verleihen</button>` : ""}
     </div>
-    ${sellBlock ? `<p class="muted" style="margin:8px 0 0;">${sellBlock}</p>` : ""}
+    ${sellBlock && !player.isOnLoan ? `<p class="muted" style="margin:8px 0 0;">${sellBlock}</p>` : ""}
     ${renderRenewalBlock(player)}`}
 
     <p style="margin:16px 0 0;"><span class="badge ${statusClass}">${statusLine}</span></p>
@@ -618,23 +617,6 @@ function showPlayerDetail(playerId){
 
 function closePlayerModal(){
   document.getElementById("playerModalOverlay").classList.remove("show");
-}
-
-// Verkauf aus dem Spielerprofil: erst bestaetigen, dann ausfuehren.
-function handleProfileSell(playerId){
-  const btn = document.getElementById("profileSellBtn");
-  const index = gameState.squad.findIndex(p => p.id === playerId);
-  if(index === -1) return;
-
-  if(btn && btn.dataset.confirm !== "1"){
-    btn.dataset.confirm = "1";
-    btn.textContent = "Wirklich verkaufen? ✔";
-    btn.style.background = "var(--loss)";
-    btn.style.color = "#fff";
-    return;
-  }
-
-  if(handleSellPlayer(index)) closePlayerModal();
 }
 
 // Die zwei staerksten Attribute als kurze Marken — im Markt schneller lesbar
@@ -656,7 +638,7 @@ function renderSquadStats(gameState){
     statBox("Abwehr", Math.round(sides.defence)) +
     statBox("Budget", fmtMoney(gameState.budget), negBudget ? "im Minus" : "verfügbar") +
     statBox("Gehalt", fmtMoney(getMatchdaySalaryCost(squad, gameState.youthSquad)), "pro Spieltag") +
-    statBox("Kaderwert", fmtMoney(squad.reduce((s, p) => s + p.value, 0)), `${squad.length} Spieler`) +
+    statBox("Kaderwert", fmtMoney(getSquadValue(squad)), `${squad.length} Spieler`) +
     (() => {
       const schnitt = getSquadMoraleAverage(squad);
       const unzufrieden = getUnhappyPlayers(gameState).length;
@@ -836,7 +818,7 @@ function renderContractPanel(gameState){
   const el = document.getElementById("contractPanel");
   if(!el) return;
   const xi = new Set(getStartingXIIds(gameState.squad, gameState.matchday + 1));
-  const liste = (gameState.squad || []).filter(p => isContractExpiring(p))
+  const liste = (gameState.squad || []).filter(p => !p.isOnLoan && isContractExpiring(p))
     .sort((a, b) => (xi.has(b.id) - xi.has(a.id)) || b.strength - a.strength);
   if(liste.length === 0){
     el.innerHTML = '<p class="muted" style="margin:0;">Keine auslaufenden Verträge.</p>';

@@ -13,7 +13,7 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector("meta[na
 // Versionskennung: steht auch an jedem Modul (?v=) und in config.js (GAME_BUILD).
 // Bei jeder Aenderung an den Modulen erhoehen, sonst mischt der Browser alte
 // und neue Dateien aus seinem Speicher (siehe tests/test_build.js).
-window.BLFM_BUILD = "21";
+window.BLFM_BUILD = "22";
 // Anzeigegroesse je Geraet (wie der Browser-Zoom), vor dem ersten Zeichnen.
 // Standard 80 %: kompakter, mehr auf einen Blick.
 (function(){
@@ -35,7 +35,7 @@ window.BLFM_BUILD = "21";
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230B1620'/%3E%3Ctext y='.85em' x='8' font-size='78'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <!-- Schriften liegen lokal in modules/fonts.css — kein Internet noetig. -->
-<link rel="stylesheet" href="modules/fonts.css?v=21">
+<link rel="stylesheet" href="modules/fonts.css?v=22">
 <style>
 :root{
   --bg:#0B1620; --bg-deep:#071019;
@@ -277,6 +277,38 @@ tr.dim:hover td{ opacity:1; }
 .profTag.gold{ border-color:var(--gold-deep); color:var(--gold); }
 .profTag.warn{ border-color:#FCA311; color:#FCA311; }
 
+/* ---- Verhandlungstisch ---- */
+.modalBox.dealBox{ max-width:500px; }
+.dealHead{ margin-bottom:12px; }
+.dealSay{ background:var(--bg-deep); border-left:3px solid var(--gold); border-radius:var(--r-sm); padding:10px 13px; margin:10px 0 12px; }
+.dealSay p{ margin:0 0 6px; font-size:16px; line-height:1.35; }
+.dealBox .chipBtn{ border-radius:var(--r-sm); }
+.dealWho{ display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:var(--fs-s); color:var(--ink-faint); }
+.dealPatience{ display:flex; align-items:center; gap:4px; }
+.dealPatience i{ width:9px; height:9px; border-radius:50%; background:var(--line); }
+.dealPatience i.on{ background:var(--win); } .dealPatience.low i.on{ background:var(--loss); }
+.dealStats{ margin-bottom:12px; }
+.dealRow{ display:flex; align-items:center; gap:6px 12px; margin-bottom:9px; }
+.dealRow .chipBar{ flex:1; margin:0; } .dealRow .chipBtn{ flex:1 1 auto; }
+.dealLabel{ flex:0 0 96px; font-size:var(--fs-m); color:var(--ink-dim); }
+.dealMain{ flex-wrap:wrap; justify-content:space-between; }
+.dealMain .dealLabel{ flex:1 1 auto; }
+.dealMain b{ font-size:24px; color:var(--gold); }
+.dealSlider{ flex:1 1 100%; display:flex; align-items:center; gap:10px; }
+.dealSlider input{ flex:1; min-width:0; padding:0; border:none; background:transparent; accent-color:var(--gold); }
+.dealSlider button{ flex:none; width:var(--tap); height:var(--tap); padding:0; font-size:18px; line-height:1; }
+.dealPlan{ margin:0; font-size:var(--fs-s); color:var(--ink-dim); }
+.dealPlan:empty{ display:none; }
+.dealAgreed{ margin:0; font-size:var(--fs-m); color:var(--win); }
+/* Knoepfe bleiben sichtbar, wenn das Fenster auf kleinen Geraeten scrollt */
+.dealActions{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; position:sticky; bottom:-22px;
+  margin:0 0 -22px; padding:12px 0 22px; background:var(--panel); }
+.dealActions .wide{ grid-column:1 / -1; }
+.dealFoot{ margin:4px 0 0; font-size:var(--fs-s); }
+.dealEnd{ text-align:center; padding:18px 6px 6px; }
+.dealEnd h2{ margin:0 0 8px; font-size:30px; } .dealEnd p{ margin:0 0 18px; font-size:15px; }
+.dealEnd.good h2{ color:var(--gold); } .dealEnd.bad h2{ color:var(--loss); }
+
 /* ---- Spielfenster: Kopf, Inhalt, Fusszeile ----
    playing = Ticker laeuft, deciding = Eingriff, report = nach dem Abpfiff */
 .modalBox.liveBox{ max-width:560px; max-height:100%; display:flex; flex-direction:column; overflow:hidden; padding:16px 18px; }
@@ -419,6 +451,7 @@ tr.dim:hover td{ opacity:1; }
 .offerRow{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:9px 0; border-top:1px solid var(--line); font-size:var(--fs-m); }
 .offerRow:first-child{ border-top:none; }
 .offerText{ flex:1 1 260px; min-width:0; }
+.offerBid{ display:block; margin-top:2px; }
 .offerButtons{ display:flex; gap:6px; flex-wrap:wrap; }
 .offerButtons button{ padding:6px 10px; font-size:var(--fs-s); }
 .scoutOrders{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -444,7 +477,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 #setup .fileBtn,.fileBtn{ display:inline-block; padding:9px 16px; border:1px solid var(--line); border-radius:var(--r-sm); cursor:pointer; font-family:var(--display);
   text-transform:uppercase; letter-spacing:.06em; font-weight:600; font-size:14px; color:var(--ink-dim) !important; margin:0 !important; }
 .contractRow{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:var(--fs-m); }
-.contractRow button{ padding:5px 10px; font-size:var(--fs-s); white-space:nowrap; }
+.contractRow b.num{ white-space:nowrap; } .contractRow button{ padding:5px 10px; font-size:var(--fs-s); white-space:nowrap; }
 .contractName{ min-width:0; }
 #log{ max-height:440px; overflow-y:auto; font-size:var(--fs-m); }
 #log > div{ padding:5px 0; }
@@ -501,6 +534,8 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   .offerRow,.contractRow,.filterBar{ font-size:var(--fs-s); }
   .newsRow{ font-size:var(--fs-s); }
   .duelLine{ font-size:var(--fs-s); }
+  .dealActions{ bottom:-16px; margin-bottom:-16px; padding:10px 0 16px; }
+  .dealSay p{ font-size:14px; } .dealMain b{ font-size:20px; } .dealLabel{ flex-basis:84px; font-size:var(--fs-s); }
   .modalBox{ padding:16px; }
   .stat .v{ font-size:14px; white-space:nowrap; }
   .posIcon{ display:none; }
@@ -715,7 +750,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
             <div id="contractPanel"></div>
           </div>
           <div class="card" id="loanCard" style="--o:5;">
-            <div class="cardHead"><h3>Verliehene Spieler</h3></div>
+            <div class="cardHead"><h3>Leihen</h3></div>
             <div id="loanPanel"></div>
           </div>
           <div class="card" style="--o:6;">
@@ -767,6 +802,10 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
       <div class="card" style="margin-bottom:16px;">
         <div class="cardHead"><h3>Angebote für deine Spieler</h3></div>
         <div id="offerPanel"></div>
+      </div>
+      <div class="card" id="dealsCard" style="margin-bottom:16px; display:none;">
+        <div class="cardHead"><h3>Laufende Geschäfte</h3></div>
+        <div id="dealsPanel"></div>
       </div>
       <div class="card" id="transferMarket">
         <div class="cardHead"><h3>Transfermarkt</h3>
@@ -929,6 +968,13 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
+<div id="dealOverlay" class="modalOverlay">
+  <div class="modalBox dealBox">
+    <button type="button" class="modalClose" onclick="closeDeal()" aria-label="Schließen">✕</button>
+    <div id="dealContent"></div>
+  </div>
+</div>
+
 <div id="lineupModalOverlay" class="modalOverlay">
   <div class="modalBox">
     <button type="button" class="modalClose" onclick="closeLineupModal()" aria-label="Schließen">✕</button>
@@ -983,57 +1029,60 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<script src="modules/clubs-intl.js?v=21"></script>
-<script src="modules/config.js?v=21"></script>
-<script src="modules/names.js?v=21"></script>
-<script src="modules/players.js?v=21"></script>
-<script src="modules/squad.js?v=21"></script>
-<script src="modules/morale.js?v=21"></script>
-<script src="modules/development.js?v=21"></script>
-<script src="modules/budget.js?v=21"></script>
-<script src="modules/transfermarkt.js?v=21"></script>
-<script src="modules/pool.js?v=21"></script>
-<script src="modules/offers.js?v=21"></script>
-<script src="modules/youth.js?v=21"></script>
-<script src="modules/match.js?v=21"></script>
-<script src="modules/match-events.js?v=21"></script>
-<script src="modules/own-match.js?v=21"></script>
-<script src="modules/league.js?v=21"></script>
-<script src="modules/board.js?v=21"></script>
-<script src="modules/facilities.js?v=21"></script>
-<script src="modules/finance.js?v=21"></script>
-<script src="modules/press.js?v=21"></script>
-<script src="modules/records.js?v=21"></script>
-<script src="modules/league-life.js?v=21"></script>
-<script src="modules/custom-data.js?v=21"></script>
-<script src="modules/cup.js?v=21"></script>
-<script src="modules/uefa.js?v=21"></script>
-<script src="modules/jobs.js?v=21"></script>
-<script src="modules/career.js?v=21"></script>
-<script src="modules/identity.js?v=21"></script>
-<script src="modules/legends.js?v=21"></script>
-<script src="modules/traits.js?v=21"></script>
-<script src="modules/philosophy.js?v=21"></script>
-<script src="modules/academy.js?v=21"></script>
-<script src="modules/scouting.js?v=21"></script>
-<script src="modules/youth-comps.js?v=21"></script>
-<script src="modules/ui-core.js?v=21"></script>
-<script src="modules/ui-header.js?v=21"></script>
-<script src="modules/ui-squad.js?v=21"></script>
-<script src="modules/ui-market.js?v=21"></script>
-<script src="modules/ui-competitions.js?v=21"></script>
-<script src="modules/ui-uefa.js?v=21"></script>
-<script src="modules/ui-stats.js?v=21"></script>
-<script src="modules/ui-academy.js?v=21"></script>
-<script src="modules/ui-match.js?v=21"></script>
-<script src="modules/ui-live.js?v=21"></script>
-<script src="modules/ui-save.js?v=21"></script>
-<script src="modules/save.js?v=21"></script>
-<script src="modules/game-state.js?v=21"></script>
-<script src="modules/game-loop.js?v=21"></script>
-<script src="modules/game-competitions.js?v=21"></script>
-<script src="modules/game-season.js?v=21"></script>
-<script src="modules/game-actions.js?v=21"></script>
+<script src="modules/clubs-intl.js?v=22"></script>
+<script src="modules/config.js?v=22"></script>
+<script src="modules/names.js?v=22"></script>
+<script src="modules/players.js?v=22"></script>
+<script src="modules/squad.js?v=22"></script>
+<script src="modules/morale.js?v=22"></script>
+<script src="modules/development.js?v=22"></script>
+<script src="modules/budget.js?v=22"></script>
+<script src="modules/transfermarkt.js?v=22"></script>
+<script src="modules/pool.js?v=22"></script>
+<script src="modules/negotiation.js?v=22"></script>
+<script src="modules/offers.js?v=22"></script>
+<script src="modules/loans.js?v=22"></script>
+<script src="modules/youth.js?v=22"></script>
+<script src="modules/match.js?v=22"></script>
+<script src="modules/match-events.js?v=22"></script>
+<script src="modules/own-match.js?v=22"></script>
+<script src="modules/league.js?v=22"></script>
+<script src="modules/board.js?v=22"></script>
+<script src="modules/facilities.js?v=22"></script>
+<script src="modules/finance.js?v=22"></script>
+<script src="modules/press.js?v=22"></script>
+<script src="modules/records.js?v=22"></script>
+<script src="modules/league-life.js?v=22"></script>
+<script src="modules/custom-data.js?v=22"></script>
+<script src="modules/cup.js?v=22"></script>
+<script src="modules/uefa.js?v=22"></script>
+<script src="modules/jobs.js?v=22"></script>
+<script src="modules/career.js?v=22"></script>
+<script src="modules/identity.js?v=22"></script>
+<script src="modules/legends.js?v=22"></script>
+<script src="modules/traits.js?v=22"></script>
+<script src="modules/philosophy.js?v=22"></script>
+<script src="modules/academy.js?v=22"></script>
+<script src="modules/scouting.js?v=22"></script>
+<script src="modules/youth-comps.js?v=22"></script>
+<script src="modules/ui-core.js?v=22"></script>
+<script src="modules/ui-header.js?v=22"></script>
+<script src="modules/ui-squad.js?v=22"></script>
+<script src="modules/ui-market.js?v=22"></script>
+<script src="modules/ui-negotiation.js?v=22"></script>
+<script src="modules/ui-competitions.js?v=22"></script>
+<script src="modules/ui-uefa.js?v=22"></script>
+<script src="modules/ui-stats.js?v=22"></script>
+<script src="modules/ui-academy.js?v=22"></script>
+<script src="modules/ui-match.js?v=22"></script>
+<script src="modules/ui-live.js?v=22"></script>
+<script src="modules/ui-save.js?v=22"></script>
+<script src="modules/save.js?v=22"></script>
+<script src="modules/game-state.js?v=22"></script>
+<script src="modules/game-loop.js?v=22"></script>
+<script src="modules/game-competitions.js?v=22"></script>
+<script src="modules/game-season.js?v=22"></script>
+<script src="modules/game-actions.js?v=22"></script>
 
 </body>
 </html>

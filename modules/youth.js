@@ -231,6 +231,7 @@ function demoteToYouthSquad(gameState, playerId){
   if(idx === -1) return { success: false, message: "Spieler nicht im Kader." };
 
   const player = gameState.squad[idx];
+  if(player.isOnLoan) return { success: false, message: `${player.name} ist nur geliehen.` };
   if(player.age > YOUTH_SQUAD_MAX_AGE){
     return { success: false, message: `${player.name} ist mit ${player.age} zu alt für die Jugend.` };
   }

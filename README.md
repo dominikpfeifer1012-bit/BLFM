@@ -32,12 +32,14 @@ Speicher. `tests/test_build.js` prueft, dass alle drei zusammenpassen.
 ```
 index.html                      Oberflaeche und Einstiegspunkt
 manifest.json                   Angaben fuer den Startbildschirm
-modules/                        51 Module, klassische Skripte ohne Bundler
+modules/                        54 Module, klassische Skripte ohne Bundler
   config.js                     Alle Konstanten, Laender und Ligadefinitionen
   clubs-intl.js                 Vereine in England, Spanien, Italien, Frankreich
   players.js  squad.js          Spieler, Attribute, Kader, Aufstellung
   development.js  morale.js     Entwicklung und Zufriedenheit
-  pool.js  transfermarkt.js     Weltbestand und Transfers
+  pool.js  transfermarkt.js     Weltbestand und Transferfenster
+  negotiation.js  offers.js     Verhandlungen, Raten, Beteiligungen, Angebote
+  loans.js  ui-negotiation.js   Leihen, Verhandlungstisch
   match.js  match-events.js     Torformel, Spieltag, Form, Noten, Elfmeter
   own-match.js  ui-live.js      Eigenes Spiel Minute fuer Minute, Live-Fenster mit Eingriff
   league.js  cup.js             Ligen, Auf- und Abstieg je Land, Pokale
@@ -50,7 +52,7 @@ modules/                        51 Module, klassische Skripte ohne Bundler
   ui-*.js                       Oberflaeche, nach Bereichen getrennt
   game-*.js                     Spielablauf, Zustand, Eingaben
   fonts.css                     Schriften lokal eingebettet
-tests/                          22 Testsuiten fuer Node
+tests/                          23 Testsuiten fuer Node
 ```
 
 Die Module werden als klassische Skripte geladen, nicht als ES-Module. Das ist
@@ -79,7 +81,8 @@ mit Ligaphase (36 Teams), K.o.-Play-offs und Hin- und Rueckspiel,
 UEFA-Fuenfjahreswertung mit Zusatz-CL-Plaetzen, Supercups, Ehrentafel,
 Rotationshilfe, eine Ligen-Ansicht
 mit allen Tabellen und Vereinskadern, Weltbestand mit rund 3800 Spielern, vier Spielerattribute, Vertraege,
-Gehaelter, Vorstand mit Saisonziel und Entlassung, Jugendkader mit eigener
+Gehaelter, Transferverhandlungen mit Raten, Weiterverkaufsbeteiligung und
+Mitbietern, Leihen mit Kaufoption, Vorstand mit Saisonziel und Entlassung, Jugendkader mit eigener
 Mannschaft, Moral, Trainingsschwerpunkte, taktische Konter, Pressekonferenzen,
 Investitionen in Stadion und Infrastruktur, Live-Spiele mit Wechseln und
 Umstellungen, Spielstatistik, Statistiken ueber

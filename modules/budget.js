@@ -134,10 +134,15 @@ function calculatePlayerSalary(strength, age){
 }
 
 // Gehalt eines Spielers im eigenen Kader: Grundgehalt nach Staerke und Alter,
-// multipliziert mit dem, was bei der letzten Vertragsverlaengerung
-// ausgehandelt wurde.
+// multipliziert mit dem, was ausgehandelt wurde. Bei Leihspielern nur unser
+// Anteil.
 function getPlayerSalary(p){
-  return Math.round(calculatePlayerSalary(p.strength, p.age) * (p.salaryFactor || 1));
+  return Math.round(calculatePlayerSalary(p.strength, p.age) * (p.salaryFactor || 1) * (p.isOnLoan ? p.loan.pct / 100 : 1));
+}
+
+// Leihspieler gehoeren uns nicht.
+function getSquadValue(squad){
+  return squad.reduce((sum, p) => sum + (p.isOnLoan ? 0 : p.value), 0);
 }
 
 function getSquadSalaryTotal(squad){

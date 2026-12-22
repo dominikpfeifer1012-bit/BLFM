@@ -94,7 +94,7 @@ function updateSquadMorale(gameState, context){
     if(isContractExpiring(player)) delta += MORALE_EXPIRING_CONTRACT;
     delta += getActiveTraining().morale || 0;
 
-    delta = getTraitMoraleDelta(player, delta);
+    delta = getPromiseMoraleDelta(player, getTraitMoraleDelta(player, delta));
 
     // Sanfte Rueckkehr zum Ruhepunkt: ohne sie wuerden Ausschlaege ewig
     // nachwirken und die Moral bliebe an den Raendern kleben.
@@ -102,6 +102,7 @@ function updateSquadMorale(gameState, context){
     delta += (MORALE_NEUTRAL - aktuell) * MORALE_REVERSION;
 
     setMorale(player, aktuell + delta);
+    if(context.match && !isUnavailable(player, day)) trackPromise(gameState, player, minuten[player.id]);
   });
   applyCaptainInfluence(gameState, xiIds);
 }

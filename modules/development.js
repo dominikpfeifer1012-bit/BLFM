@@ -197,6 +197,7 @@ function processContracts(squad){
 // die der Verein zu klein ist, lehnen ab. Vorher war die Verlaengerung eine
 // Formsache mit festem Handgeld.
 function getRenewalTerms(gameState, player){
+  if(player.isOnLoan) return { refused: true, reason: `Gehört ${player.loan.club}.` };
   if(player.age >= RETIREMENT_FORCED_AGE - 1){
     return { refused: true, reason: `${player.name} beendet seine Karriere.` };
   }
