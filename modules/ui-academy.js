@@ -139,7 +139,7 @@ function renderReportPanel(gameState){
     return { r, p, e, empf: getRecommendation(gameState, (e.lo + e.hi) / 2, p.strength) };
   }).sort((x, y) => y.empf.stars - x.empf.stars || y.e.hi - x.e.hi);
   el.innerHTML = `<div class="tableWrap"><table>
-    <tr><th>Pos</th><th>Name</th><th class="hideMobile">Verein</th><th class="n">Bew.</th><th class="n">Pot.</th><th>Empfehlung</th></tr>
+    <tr><th>Pos</th><th>Name</th><th class="hideMobile">Verein</th><th class="n">GES</th><th class="n">POT</th><th>Urteil</th></tr>
     ${zeilen.map(({ p, e, empf }) => `<tr class="rowLink" onclick="showPoolPlayerDetail('${p.id}')">
       <td><b>${p.pos}</b></td>
       <td>${getFlag(p)} ${p.name} <span class="muted">${p.age}</span>${p.transferListed ? "" : '<br><span class="muted">offiziell unverkäuflich</span>'}</td>

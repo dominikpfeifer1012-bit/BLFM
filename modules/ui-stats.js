@@ -105,22 +105,21 @@ function renderRecords(gameState){
       : null, r.biggestDefeat ? saison(r.biggestDefeat.season) : "") +
     zeile("Längste Siegesserie", r.longestWinStreak > 0
       ? `<b class="num">${r.longestWinStreak}</b> Spiele` : null) +
-    zeile("Längste Serie ohne Niederlage", r.longestUnbeaten > 0
+    zeile("Ungeschlagen am Stück", r.longestUnbeaten > 0
       ? `<b class="num">${r.longestUnbeaten}</b> Spiele` : null) +
     zeile("Beste Saison", r.bestSeason
       ? `Platz <b class="num">${r.bestSeason.finalPosition}</b> in der ${getDivisionLabel(r.bestSeason.division || 1)}`
       : null, r.bestSeason ? `${r.bestSeason.club} · ${saison(r.bestSeason.season)}` : "") +
-    zeile("Bester Torjäger einer Saison", r.topScorerSeason
-      ? `<b class="num">${r.topScorerSeason.goals}</b> Tore — ${r.topScorerSeason.name}`
+    zeile("Meiste Tore in einer Saison", r.topScorerSeason
+      ? `${r.topScorerSeason.name}, <b class="num">${r.topScorerSeason.goals}</b>`
       : null, r.topScorerSeason ? `${r.topScorerSeason.club} · ${saison(r.topScorerSeason.season)}` : "") +
     zeile("Meiste Tore für uns", r.mostGoalsCareer
-      ? `<b class="num">${r.mostGoalsCareer.goals}</b> Tore — ${r.mostGoalsCareer.name}` : null,
-      "über die gesamte Amtszeit") +
+      ? `${r.mostGoalsCareer.name}, <b class="num">${r.mostGoalsCareer.goals}</b>` : null) +
     zeile("Teuerster Transfer", r.mostExpensiveSigning
-      ? `<b>${fmtMoney(r.mostExpensiveSigning.fee)}</b> — ${r.mostExpensiveSigning.name}`
+      ? `${r.mostExpensiveSigning.name}, <b>${fmtMoney(r.mostExpensiveSigning.fee)}</b>`
       : null, r.mostExpensiveSigning
-        ? `${r.mostExpensiveSigning.pos}, Bewertung ${r.mostExpensiveSigning.strength} · ${saison(r.mostExpensiveSigning.season)}` : "") +
-    zeile("Höchste Teambewertung", r.highestTeamRating
+        ? `${r.mostExpensiveSigning.pos} ${r.mostExpensiveSigning.strength} · ${saison(r.mostExpensiveSigning.season)}` : "") +
+    zeile("Stärkstes Team", r.highestTeamRating
       ? `<b class="num">${r.highestTeamRating.value}</b>` : null,
       r.highestTeamRating ? saison(r.highestTeamRating.season) : "");
 
@@ -175,13 +174,13 @@ function renderSeasonTrends(gameState){
   const historie = [...(gameState.seasonHistory || [])];
   // Eine Entwicklung braucht zwei Punkte; vorher waeren es zehn leere Kacheln.
   if(historie.length < 2){
-    el.innerHTML = `<p class="muted" style="margin:0;">${historie.length === 0 ? "Noch keine abgeschlossene Saison." : "Ab der zweiten abgeschlossenen Saison."}</p>`;
+    el.innerHTML = '<p class="muted" style="margin:0;">Ab der zweiten Saison.</p>';
     return;
   }
 
   const saisons = historie.map(s => `${s.season}/${(s.season + 1) % 100}`);
 
-  const karte = (titel, werte, farbe, format, invertiert, hinweis) => {
+  const karte = (titel, werte, farbe, format, invertiert) => {
     const gueltig = werte.filter(w => w != null);
     const letzter = gueltig.length ? gueltig[gueltig.length - 1] : null;
     return `<div class="stat" style="padding:12px 14px;">
@@ -190,7 +189,6 @@ function renderSeasonTrends(gameState){
         <span class="num" style="font-size:15px; color:${farbe};">${letzter != null ? format(letzter) : "—"}</span>
       </div>
       ${buildTrendChart(werte, saisons, farbe, invertiert)}
-      ${hinweis ? `<div class="sub" style="margin-top:4px;">${hinweis}</div>` : ""}
     </div>`;
   };
 
@@ -201,60 +199,16 @@ function renderSeasonTrends(gameState){
   const bilanz = historie.map(s => (s.transferIn || 0) - (s.transferOut || 0));
 
   el.innerHTML = `<div class="statGrid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));">
-    ${karte("Platzierung", historie.map(s => s.finalPosition), "var(--gold)", v => "Platz " + zahl(v), true,
-      "niedriger ist besser")}
+    ${karte("Platzierung", historie.map(s => s.finalPosition), "var(--gold)", v => "Platz " + zahl(v), true)}
     ${karte("Punkte", historie.map(s => s.points), "var(--win)", zahl, false)}
-    ${karte("Vereinsstanding", historie.map(s => s.stature), "var(--info)", v => fmtNum(v), false,
-      "bestimmt die Einnahmen")}
-    ${karte("Teambewertung", historie.map(s => s.teamRating), "var(--gold)", zahl, false)}
+    ${karte("Ansehen", historie.map(s => s.stature), "var(--info)", v => fmtNum(v), false)}
+    ${karte("Team", historie.map(s => s.teamRating), "var(--gold)", zahl, false)}
     ${karte("Kaderwert", historie.map(s => s.squadValue), "var(--win)", geld, false)}
-    ${karte("Gehaltslast", historie.map(s => s.salaryTotal), "var(--loss)", geld, true,
-      "pro Saison")}
+    ${karte("Gehälter", historie.map(s => s.salaryTotal), "var(--loss)", geld, true)}
     ${karte("Transferbilanz", bilanz, "var(--info)",
-      v => (v > 0 ? "+" : "") + fmtMoney(v), false, "Erlöse minus Ablösen")}
-    ${karte("Eigengewächse", historie.map(s => s.youthProducts), "var(--win)", zahl, false,
-      "im Kader")}
+      v => (v > 0 ? "+" : "") + fmtMoney(v), false)}
+    ${karte("Eigengewächse", historie.map(s => s.youthProducts), "var(--win)", zahl, false)}
     ${karte("Altersschnitt", historie.map(s => s.avgAge), "var(--ink-dim)", v => fmtNum(v), false)}
     ${karte("Stimmung", historie.map(s => s.morale), "var(--draw)", zahl, false)}
-  </div>
-  ${renderTrendSummary(historie)}`;
-}
-
-// Eine kurze Einordnung in Worten — Zahlenreihen allein sagen wenig.
-function renderTrendSummary(historie){
-  if(historie.length < 2) return "";
-
-  const erste = historie[0], letzte = historie[historie.length - 1];
-  const saetze = [];
-
-  const platzDiff = erste.finalPosition - letzte.finalPosition;
-  if(Math.abs(platzDiff) >= 2){
-    saetze.push(platzDiff > 0
-      ? `Platz +${platzDiff} seit Saison 1`
-      : `Platz −${-platzDiff} seit Saison 1`);
-  }
-
-  if(erste.stature != null && letzte.stature != null){
-    const d = letzte.stature - erste.stature;
-    if(Math.abs(d) >= 2){
-      saetze.push(`Standing ${fmtNum(erste.stature)} → ${fmtNum(letzte.stature)}`);
-    }
-  }
-
-  const titel = historie.filter(s => isTopDivision(s.division || 1) && s.finalPosition === 1).length;
-  if(titel > 0) saetze.push(`${titel}× Meister`);
-
-  const pokale = historie.filter(s => s.cupResult === "Sieger").length;
-  if(pokale > 0) saetze.push(`${pokale}× Pokal`);
-
-  const gesamtBilanz = historie.reduce((sum, s) => sum + (s.transferIn || 0) - (s.transferOut || 0), 0);
-  if(Math.abs(gesamtBilanz) > 100000){
-    saetze.push(`Transferbilanz ${gesamtBilanz >= 0 ? "+" : "−"}${fmtMoney(Math.abs(gesamtBilanz))}`);
-  }
-
-  const vereine = [...new Set(historie.map(s => s.club).filter(Boolean))];
-  if(vereine.length > 1) saetze.push(`Stationen: ${vereine.join(", ")}`);
-
-  if(saetze.length === 0) return "";
-  return `<p class="muted" style="margin:14px 0 0; font-size:var(--fs-m);">${saetze.join(" · ")}</p>`;
+  </div>`;
 }

@@ -24,7 +24,7 @@ function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
 const w=neueWelt();
 const $=id=>w.document.getElementById(id);
 $("clubSelect").value="FC Bayern München"; w.startCareer();
-const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=w.gameState; gs.liveMatches=false;
 const K=w.K;
 const schliessen=()=>{ w.closeLiveMatch(); w.document.querySelectorAll(".modalOverlay.show").forEach(e=>e.classList.remove("show")); };
 

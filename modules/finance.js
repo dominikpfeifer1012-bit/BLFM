@@ -131,9 +131,12 @@ function getSpecialBudget(gameState){
 
 // Im Sommer mal so, mal so; wer da nichts hoerte, bekommt das Angebot im Winter.
 function maybeOfferSpecialBudget(gameState){
-  const s = getSpecialBudget(gameState), sommer = gameState.matchday < getSeasonMatchdays(gameState) / 3;
-  if(s.blocked || ensureSeasonFinance(gameState).extraAsked || (sommer && Math.random() > SPECIAL_BUDGET_SUMMER_CHANCE)) return;
-  ensureSeasonFinance(gameState).extraAsked = true;
+  const fin = ensureSeasonFinance(gameState), s = getSpecialBudget(gameState);
+  // Einmal je Saison gewuerfelt, sonst kaeme das Angebot irgendwann sicher.
+  if(fin.extraInSummer == null) fin.extraInSummer = Math.random() < SPECIAL_BUDGET_SUMMER_CHANCE;
+  const sommer = gameState.matchday < getSeasonMatchdays(gameState) / 3;
+  if(s.blocked || fin.extraAsked || (sommer && !fin.extraInSummer)) return;
+  fin.extraAsked = true;
   ring(gameState, "praesident", "extra", { geld: chatMoney(s.amount) }, { ask: ["extra"], id: "extra" });
 }
 
@@ -171,6 +174,13 @@ function getSalaryFrame(gameState){
 
 function getSalaryRoom(gameState){
   return getSalaryFrame(gameState) - getSquadSalaryTotal(gameState.squad);
+}
+
+function sayTooExpensive(wert){ return `${fmtMoney(wert)} haben wir nicht.`; }
+
+function saySalaryLimit(gameState){
+  const frei = getSalaryRoom(gameState);
+  return frei > 0 ? `Das Gehalt sprengt den Rahmen. Frei sind ${fmtMoney(frei)}.` : "Für neue Gehälter ist kein Geld mehr da.";
 }
 
 // Gehalt, das ein Spieler vom Markt bei uns verlangt.

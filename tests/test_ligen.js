@@ -70,7 +70,7 @@ console.log("\n--- Start in jeder Liga ---");
   $("clubSelect").value=verein;
   win.startCareer();
   const gs=win.gameState;
-  gs.liveMatches=false; gs.pressConferences=false;
+  gs.liveMatches=false;
 
   check(`Start in Liga ${nr} (${verein})`, () => {
     if(gs.division!==nr) return `division=${gs.division}`;
@@ -128,7 +128,7 @@ console.log("\n--- Auf- und Abstieg über drei Ligen ---");
 const w=neueWelt();
 const $w=id=>w.document.getElementById(id);
 $w("clubSelect").value="Hertha BSC"; w.startCareer();
-const gw=w.gameState; gw.liveMatches=false; gw.pressConferences=false;
+const gw=w.gameState; gw.liveMatches=false;
 
 check("Vor der Saison: alle Ligen in Sollgröße", () =>
   SOLL_GROESSEN.every((g,i)=>w.getLeaguePool(gw,i+1).length===g) ? true : "Verteilung falsch");

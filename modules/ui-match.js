@@ -17,13 +17,21 @@ const LIVE_EVENT_ICONS = {
 // {p} Spieler, {k} Torwart. evt.v waehlt die Variante, damit derselbe Vorfall
 // im Bericht genauso heisst wie im Ticker.
 const LIVE_EVENT_TEXTS = {
-  goal: ["{p} trifft", "{p} schiebt ein", "{p} köpft ein", "{p} trifft aus der Distanz", "{p} staubt ab",
-    "{p} schließt einen Konter ab", "{p} verwandelt nach einer Ecke", "{p} trifft ins lange Eck"],
-  chance: ["{p} verzieht knapp", "{p} köpft drüber", "{p} trifft nur das Außennetz", "{p} schießt am langen Eck vorbei"],
-  bigChance: ["{p} vergibt freistehend", "{p} schießt aus kurzer Distanz drüber"],
-  save: ["{p} zieht ab, {k} pariert", "{k} hält gegen {p}", "{k} lenkt den Schuss von {p} zur Ecke", "{p} köpft, {k} ist zur Stelle"],
-  post: ["{p} trifft den Pfosten", "{p} trifft die Latte"],
-  block: ["Schuss von {p} geblockt", "{p} zieht ab, ein Abwehrspieler wirft sich dazwischen"]
+  goal: ["{p} schiebt ein, als wär's Training", "{p} köpft ein, keiner stört ihn", "{p} zieht aus 20 Metern ab. Drin!",
+    "{p} steht goldrichtig und drückt ihn rein", "{p} schließt den Konter ab", "Ecke, Gewühl, {p}. Tor!",
+    "{p} ins lange Eck. Unhaltbar", "{p} lässt zwei stehen und trifft", "{p} hält einfach den Fuß hin",
+    "{p} haut ihn unter die Latte", "{p} lupft. Frech. Drin", "{p} staubt ab"],
+  penGoal: ["{p} verwandelt den Elfmeter", "Elfmeter {p}, falsches Eck für den Torwart. Drin", "Elfmeter, {p}, trocken in die Mitte"],
+  freeKick: ["{p} zirkelt den Freistoß in den Winkel", "Freistoß {p}, über die Mauer, drin", "{p} nagelt den Freistoß unter die Latte"],
+  chance: ["{p} knapp vorbei", "{p} köpft drüber", "{p} ans Außennetz, die Hälfte jubelt schon", "{p} will es zu genau machen. Vorbei",
+    "{p} zieht ab, der Ball landet im Oberrang", "{p} rutscht weg, Chance vertan"],
+  bigChance: ["{p} allein vorm Tor. Und vorbei!", "{p} muss nur noch einschieben. Drüber", "{p} vergibt aus fünf Metern", "{p} schießt den liegenden Torwart an"],
+  save: ["{p} zieht ab, {k} ist unten", "{k} fischt den Schuss von {p} aus dem Eck", "{k} hält gegen {p}", "{p} köpft, {k} kratzt ihn von der Linie",
+    "{k} boxt den Schuss von {p} weg", "{p} aus der Drehung, {k} hat ihn"],
+  post: ["{p} trifft den Pfosten", "{p} an die Latte. Die wackelt noch", "Pfosten! {p} schlägt die Hände vors Gesicht"],
+  block: ["Schuss von {p}, da ist ein Bein dazwischen", "{p} zieht ab, geblockt", "{p} schießt den eigenen Mann an"],
+  penMiss: ["{p} jagt den Elfmeter in den Himmel", "{p} setzt den Elfmeter an den Pfosten", "{p} schießt den Elfmeter vorbei"],
+  penSave: ["{k} hält den Elfmeter von {p}!", "Elfmeter {p}, {k} ahnt das Eck. Gehalten!"]
 };
 
 function describeLiveEvent(evt, m){
@@ -34,21 +42,20 @@ function describeLiveEvent(evt, m){
   const stand = `${evt.homeScore}:${evt.awayScore}`;
   const satz = art => {
     const liste = LIVE_EVENT_TEXTS[art];
-    return liste[evt.v % liste.length].replace("{p}", p).replace("{k}", evt.keeper ? `<b>${evt.keeper}</b>` : "der Torwart");
+    return capFirst(liste[evt.v % liste.length].replace("{p}", p).replace("{k}", evt.keeper ? `<b>${evt.keeper}</b>` : "der Torwart"));
   };
   switch(evt.type){
-    case "goal": return `<b class="num">${stand}</b> · ` + (evt.kind === "Elfmeter" ? `${p} verwandelt den Elfmeter`
-      : evt.kind === "Freistoß" ? `${p} trifft per Freistoß` : satz("goal"));
+    case "goal": return `<b class="num">${stand}</b> · ` + satz(evt.kind === "Elfmeter" ? "penGoal" : evt.kind === "Freistoß" ? "freeKick" : "goal");
     case "chance": return satz(evt.big ? "bigChance" : "chance");
     case "save": case "post": case "block": return satz(evt.type);
-    case "penMiss": return evt.saved && evt.keeper ? `<b>${evt.keeper}</b> hält den Elfmeter von ${p}` : `${p} verschießt den Elfmeter`;
-    case "yellow": return `${p} sieht Gelb${evt.count >= YELLOW_CARDS_FOR_BAN ? ` · ${evt.count}. Gelbe, nächstes Spiel gesperrt` : evt.count ? ` (${evt.count}.)` : ""}`;
-    case "yellowRed": return `${p} sieht Gelb-Rot`;
-    case "red": return `${p} sieht Rot`;
-    case "injury": return `${p} muss verletzt raus${evt.duration ? ` (${evt.duration} Spiele)` : ""}`;
+    case "penMiss": return satz(evt.saved ? "penSave" : "penMiss");
+    case "yellow": return `Gelb für ${p}${evt.count >= YELLOW_CARDS_FOR_BAN ? `. Die ${evt.count}., nächstes Spiel fehlt er` : evt.count ? ` (${evt.count}.)` : ""}`;
+    case "yellowRed": return `Gelb-Rot für ${p}`;
+    case "red": return `Rot für ${p}`;
+    case "injury": return `${p} verletzt raus${evt.duration ? `, fehlt ${chatGames(evt.duration)}` : ""}`;
     case "sub": return evt.pairs.map(x => `<b>${x.in}</b>${x.out ? ` für ${x.out}` : ""}`).join(", ") + club;
     case "tactic": return evt.side === "own" ? `Umstellung: <b>${TACTICS[evt.tactic].label}</b>`
-      : `${team} ${evt.tactic === "offensive" ? "wirft alles nach vorn" : evt.tactic === "defensive" ? "zieht sich zurück" : "ordnet sich neu"}`;
+      : `${team} ${evt.tactic === "offensive" ? "wirft alles nach vorn" : evt.tactic === "defensive" ? "stellt sich hinten rein" : "ordnet sich neu"}`;
     case "formation": return `Formation: <b>${evt.formation}</b>`;
     case "half": return `<b>Halbzeit</b> · ${stand}`;
     case "extraTime": return `<b>Verlängerung</b> · ${stand} nach 90 Minuten`;

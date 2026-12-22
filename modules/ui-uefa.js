@@ -108,7 +108,7 @@ function showUefaDrawModal(key, stufe){
         const t = comp.teams.find(x => x.name === gegner);
         return `<div class="confRow"><span>${f.round + 1}. Spieltag</span><b>${heim ? "🏠" : "✈️"}</b><span>${gegner} <span class="muted">(Topf ${t.pot}, ${Math.round(t.strength)})</span></span></div>`;
       }).join("")}</div>`;
-    if(uefa.goal) inhalt += `<p style="margin-top:12px;">Vorstandsziel: <b>${uefa.goal.label}</b></p>`;
+    if(uefa.goal) inhalt += `<p style="margin-top:12px;">Ziel: <b>${uefa.goal.label}</b></p>`;
   } else {
     const t = comp.ties.find(x => x.a === me || x.b === me);
     if(!t) return;
@@ -152,10 +152,8 @@ function renderUefaRanking(gameState){
 let honoursFilter = "alle";
 function setHonoursFilter(wert){
   honoursFilter = wert;
-  showStatsPage("titel");
-  renderHonours(gameState);
-  const el = document.getElementById("honoursList");
-  if(el && wert !== "alle" && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  showPage("titel");
+  if(wert !== "alle") scrollToCard("honoursList", "start");
 }
 
 function renderHonours(gameState){
@@ -163,7 +161,7 @@ function renderHonours(gameState){
   if(!el) return;
   const alle = gameState.honours || [];
   if(alle.length === 0){
-    el.innerHTML = `<p class="muted">Noch keine Titel vergeben.</p>`;
+    el.innerHTML = `<p class="muted">Kommt im Mai.</p>`;
     return;
   }
   ensureHonourAttribution(gameState);
@@ -191,5 +189,5 @@ function renderHonours(gameState){
         <option value="meine"${honoursFilter === "meine" ? " selected" : ""}>Meine Titel</option>
         ${vereine.map(v => `<option value="club:${v.replace(/"/g, "&quot;")}"${club === v ? " selected" : ""}>Mit ${v}</option>`).join("")}
       </select></div>
-    ${liste || `<p class="muted">Keine Titel.</p>`}`;
+    ${liste || `<p class="muted">Hier fehlt noch was.</p>`}`;
 }

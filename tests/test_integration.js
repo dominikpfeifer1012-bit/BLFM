@@ -62,7 +62,7 @@ const gs = win.gameState;
 gs.liveMatches = false;
 
 check("Alle Kernsysteme sind angelegt", () => {
-  const fehlt = ["squad","pool","youth","board","cup","uefa","teams","fixtures","lineup","formation","tactic","clubStature"]
+  const fehlt = ["squad","pool","youth","board","cup","uefa","teams","fixtures","lineup","formation","idea","phone","clubStature"]
     .filter(k => gs[k] == null);
   return fehlt.length === 0 ? true : "fehlt: " + fehlt.join(", ");
 });
@@ -224,8 +224,8 @@ check("Stimmung bleibt in sinnvollem Bereich", () => {
 
 // ---------------- Anzeige ----------------
 console.log("\n--- Anzeige ---");
-check("Alle sechs Tabs füllen sich", () => {
-  for(const t of ["uebersicht","kader","transfers","wettbewerbe","statistik","jobs"]){
+check("Alle fünf Tabs füllen sich", () => {
+  for(const t of ["spieltag","kader","transfers","tabellen","karriere"]){
     win.switchTab(t);
     if($("tab-" + t).textContent.trim().length < 30) return t + " leer";
   }
@@ -235,12 +235,12 @@ check("Alle sechs Tabs füllen sich", () => {
 // Regressionstest: der Transfermarkt war leer, wenn man den Tab direkt
 // anklickte, weil ihn niemand gezeichnet hat.
 check("Transfermarkt ist nach einem Tabwechsel gefüllt", () => {
-  win.switchTab("uebersicht");
+  win.switchTab("spieltag");
   $("marketList").innerHTML = "";
   win.switchTab("transfers");
   const inhalt = $("marketList").innerHTML;
   if(inhalt.length === 0) return "Markt blieb leer";
-  return /Anfragen|Keine Treffer/.test(inhalt) ? true : "keine Angebotsliste";
+  return /Anfragen|gibt es nicht/.test(inhalt) ? true : "keine Angebotsliste";
 });
 
 check("Auch renderAll zeichnet den Markt", () => {
@@ -250,7 +250,7 @@ check("Auch renderAll zeichnet den Markt", () => {
 });
 
 check("Der Transfermarkt-Knopf führt zum Tab", () => {
-  win.switchTab("uebersicht");
+  win.switchTab("spieltag");
   win.openTransferMarket();
   return $("tab-transfers").classList.contains("active")
     && $("marketList").innerHTML.length > 0 ? true : "Knopf wirkungslos";

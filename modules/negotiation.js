@@ -198,10 +198,12 @@ function getTalkBlock(gs, player){
   const fenster = checkTransferWindow(gs);
   if(!fenster.open) return fenster.message + ".";
   if(isTalkBroken(gs, player.id)) return "Die Gespräche sind geplatzt.";
-  if(gs.squad.length >= MAX_SQUAD_SIZE) return `Kader voll (${MAX_SQUAD_SIZE} Spieler).`;
-  if(!isWillingToJoin(gs, player)) return `${player.name} hat kein Interesse.`;
+  if(gs.squad.length >= MAX_SQUAD_SIZE) return saySquadFull();
+  if(!isWillingToJoin(gs, player)) return `${player.name} will nicht zu uns.`;
   return null;
 }
+
+function saySquadFull(){ return `${MAX_SQUAD_SIZE} Mann, mehr Spinde haben wir nicht.`; }
 
 const DEAL_LINES = {
   // Verein, der abgibt
@@ -282,9 +284,9 @@ function startTalk(gs, playerId){
 // Reicht das Geld fuer die erste Rate, und ist fuer weitere Raten noch Luft?
 function getPaymentBlock(gs, paket){
   const plan = splitFee(paket.fee, paket.rates);
-  if(plan[0] > gs.budget) return `Budget reicht nicht (${fmtMoney(plan[0])}).`;
+  if(plan[0] > gs.budget) return sayTooExpensive(plan[0]);
   const spaeter = paket.fee - plan[0];
-  if(spaeter > 0 && spaeter > getInstalmentRoom(gs)) return `Der Vorstand trägt höchstens noch ${fmtMoney(getInstalmentRoom(gs))} an Raten mit.`;
+  if(spaeter > 0 && spaeter > getInstalmentRoom(gs)) return `So viel auf Raten macht der Präsident nicht mit. Höchstens noch ${fmtMoney(getInstalmentRoom(gs))}.`;
   return null;
 }
 
@@ -377,7 +379,7 @@ function offerTerms(gs, playerId, vertrag, letztes){
   if(!player || !t || t.phase !== "spieler") return { success: false, message: "Kein offenes Gespräch." };
   const gehalt = getTermsSalary(player, vertrag.factor);
   const sperre = getTalkBlock(gs, player) || getPaymentBlock(gs, t.deal)
-    || (gehalt > getSalaryRoom(gs) ? `Gehaltsrahmen: Frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gs)))}.` : null);
+    || (gehalt > getSalaryRoom(gs) ? saySalaryLimit(gs) : null);
   if(sperre) return { success: false, message: sperre };
 
   const r = haggle(t.terms, (vertrag.factor + getTermsBonus(player, t.wish, vertrag.role, vertrag.years)) * 1000, 1, letztes);

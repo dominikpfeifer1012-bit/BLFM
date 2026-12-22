@@ -96,8 +96,6 @@ function acceptJobOffer(clubName){
   gameState.fixtures = generateFixtures(gameState.teams.map(t => t.name));
   gameState.shadowLeagues = createShadowLeagues(gameState);
   gameState.cup = createFreshCup(gameState);
-  createYouthCompetitions(gameState);
-  setupSideGoals(gameState);
   if(gameState.pool) advancePool(gameState);
   const folger = markFollowers(gameState, folgerIds, clubName);
 
@@ -427,7 +425,7 @@ function finishSeason(){
   updateSeasonRecords(gameState, saisonEintrag);
   gameState.seasonHistory.push(saisonEintrag);
 
-  if(vernachlaessigt) ring(gameState, "praesident", "neglect", null, { w: 70 });
+  if(vernachlaessigt) ring(gameState, "praesident", "neglect", null, { must: true });
   else if(gameState.clubAmbition - anspruchVorher >= 1) ring(gameState, "praesident", "ambition", null, { w: 40 });
 
   const neueLiga = getDivisionLabel(promoRelResult.ownDivisionNow);
@@ -515,8 +513,7 @@ function startNextSeason(){
   gameState.board = createFreshBoard(getBoardReferenceStrength(gameState), gameState.division,
     gameState.board ? gameState.board.patience : null);
 
-  setupSideGoals(gameState);
-  resetYouthSeason(gameState);
+  gameState.youth = createFreshYouthTeam();
   resetMoraleForNewSeason(gameState.squad);
   gameState.seasonTransferIn = 0;
   gameState.seasonTransferOut = 0;
@@ -539,11 +536,14 @@ function startNextSeason(){
 }
 
 // Europapokal und Supercups einer neuen Saison anlegen (Saisonstart,
-// Vereinswechsel, neue Karriere).
+// Vereinswechsel, neue Karriere). Youth League und Nebenziele richten sich
+// danach, wo der Verein europaeisch spielt, deshalb erst am Schluss.
 function startUefaSeasonForClub(gameState){
   createUefaSeason(gameState, gameState.uefaQualification);
   createSupercups(gameState);
   playBackgroundSupercups(gameState);
   advanceUefaBackground(gameState);
   if(gameState.uefa && gameState.uefa.own) queueUefaDrawModal(gameState, gameState.uefa.own, -1);
+  createYouthCompetitions(gameState);
+  setupSideGoals(gameState);
 }

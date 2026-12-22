@@ -133,12 +133,12 @@ function saveGameState(gameState, slot){
       localStorage.removeItem(slotKey(AUTOSAVE_SLOT));
       localStorage.setItem(slotKey(nummer), daten);
     }
-    return { success: true, message: `Spielstand auf Platz ${nummer} gespeichert.` };
+    return { success: true, message: `Gespeichert auf Platz ${nummer}.` };
   } catch(e) {
     console.error("saveGameState:", e);
     return {
       success: false,
-      message: "Speichern nicht möglich: Der Browser blockiert den lokalen Speicher. Export nutzen."
+      message: "Dein Browser speichert nichts. Nimm den Export."
     };
   }
 }
@@ -269,10 +269,10 @@ function exportGameState(gameState){
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    return { success: true, message: `Spielstand als ${name} exportiert.` };
+    return { success: true, message: `Exportiert als ${name}.` };
   } catch(e) {
     console.error("exportGameState:", e);
-    return { success: false, message: "Export fehlgeschlagen." };
+    return { success: false, message: "Der Export hat nicht geklappt." };
   }
 }
 
@@ -281,11 +281,11 @@ function parseImportedSave(text){
     const daten = JSON.parse(text);
     const state = migrateSave(daten);
     if(!state || !state.clubName || !Array.isArray(state.squad)){
-      return { success: false, message: "Die Datei enthält keinen gültigen Spielstand." };
+      return { success: false, message: "In der Datei steckt kein Spielstand." };
     }
     return { success: true, state: state };
   } catch(e) {
-    return { success: false, message: "Die Datei konnte nicht gelesen werden." };
+    return { success: false, message: "Die Datei lässt sich nicht lesen." };
   }
 }
 

@@ -81,7 +81,7 @@ console.log("--- Vereinsentwicklung ---");
 console.log("\n--- Ex-Verein und Laufbahn ---");
 const w=neueWelt(); const $=id=>w.document.getElementById(id);
 $("clubSelect").value="AS Rom"; w.startCareer();
-const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+const gs=w.gameState; gs.liveMatches=false;
 const romVorher=w.findClubEverywhere(gs,"AS Rom").strength;
 gs.squad.forEach(p=>{ if(p.maxAttributes) Object.keys(p.maxAttributes).forEach(k=>p.maxAttributes[k]=99); w.applyAttributeChange(p, 10); });
 const kader=w.teamRating(gs.squad,1);
@@ -112,13 +112,13 @@ check("Titel mit Rom bleibt meiner und lässt sich filtern", () => {
   return meine.length===1 && rom.length===1 && neapel.length===0 ? true : `${meine.length}/${rom.length}/${neapel.length}`;
 });
 check("Statistik zeigt Laufbahn und Ehrentafel-Filter je Verein", () => {
-  w.switchTab("statistik");
-  const karte=$("careerPanel").innerHTML, sel=$("honoursFilterSelect");
+  w.showPage("laufbahn");
+  const karte=$("careerPanel").innerHTML; w.showPage("titel"); const sel=$("honoursFilterSelect");
   if(!karte.includes("AS Rom")||!karte.includes("SSC Neapel")) return "Laufbahn fehlt";
   const opts=[...sel.options].map(o=>o.value);
   if(!opts.includes("club:AS Rom")) return opts.join(",");
   w.setHonoursFilter("club:SSC Neapel");
-  const leer=$("honoursList").innerHTML.includes("Keine Titel");
+  const leer=$("honoursList").innerHTML.includes("Hier fehlt noch was");
   w.setHonoursFilter("club:AS Rom");
   return leer && $("honoursList").innerHTML.includes("Coppa Italia") ? true : "Filter falsch";
 });
@@ -142,7 +142,7 @@ check("Altstand: zurückgesetzter Ex-Verein wird aus seinem Kader repariert", ()
 console.log("\n--- Formationen ---");
 {
   const w=neueWelt(); const $=id=>w.document.getElementById(id);
-  $("clubSelect").value="VfB Stuttgart"; w.startCareer(); const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+  $("clubSelect").value="VfB Stuttgart"; w.startCareer(); const gs=w.gameState; gs.liveMatches=false;
   const F=w.K.FORMATIONS, namen=Object.keys(F);
   check("Mindestens 14 Formationen, alle gruppiert", () => {
     const gruppiert=w.K.FORMATION_GROUPS.flatMap(g=>g.names);
@@ -160,6 +160,7 @@ console.log("\n--- Formationen ---");
     return true;
   });
   check("Jede Formation stellt eine volle Elf und zeichnet das Feld", () => {
+    w.showPage("profis");
     for(const n of namen){
       w.handleFormationChange(n);
       if(w.getStartingXI(gs.squad,1).length!==11) return n;

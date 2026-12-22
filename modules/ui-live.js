@@ -155,8 +155,7 @@ function endLiveMatch(){
   try {
     bericht = onEnd(getMatchResult(match));
   } catch(e){
-    console.error("Abrechnung fehlgeschlagen:", e);
-    showToast("Simulation fehlgeschlagen (Details in der Konsole).", "error");
+    undoBrokenRun(e);
   }
   completeDeferredMatchday();
   if(bericht) renderMatchReport(bericht); else closeLiveMatch();
@@ -303,11 +302,11 @@ function pickLiveBench(id){
 function placeLivePlayer(slotKey, id){
   const m = liveState.match, slots = liveState.plan.slots.map(s => Object.assign({}, s));
   const platz = slots.find(s => s.slotKey === slotKey);
-  if(!platz.id){ showToast("In Unterzahl: erst einen Spieler vom Platz antippen, der raus soll.", "info"); return; }
+  if(!platz.id){ showToast("Erst antippen, wer raus soll.", "info"); return; }
   platz.id = id;
   const rein = getPlanChanges(m, slots).in.length;
-  if(rein > getSubsLeft(m)){ showToast(`Nur noch ${getSubsLeft(m)} Wechsel möglich.`, "error"); return; }
-  if(rein && !canSubNow(m)){ showToast("Keine Unterbrechung mehr für Wechsel.", "error"); return; }
+  if(rein > getSubsLeft(m)){ showToast(saySubsLeft(m), "error"); return; }
+  if(rein && !canSubNow(m)){ showToast("Keine Wechselpause mehr übrig.", "error"); return; }
   liveState.plan.slots = slots;
   pickNextHurt();
 }
@@ -327,7 +326,7 @@ function setLiveFormation(name){
 
 function setAutoSubs(an){
   gameState.autoSubs = !!an;
-  showToast(an ? "Co-Trainer wechselt ab der 60. Minute, solange du es nicht selbst tust." : "Du wechselst selbst. Bei Verletzungen hält das Spiel an.", "info");
+  showToast(an ? "Der Co-Trainer wechselt ab der 60." : "Du wechselst selbst.", "info");
 }
 
 // Der Co-Trainer traegt seine Wechsel in den Entwurf ein.
@@ -335,7 +334,7 @@ function askLiveCoach(){
   const m = liveState.match, plan = liveState.plan;
   const frei = getSubsLeft(m) - getPlanChanges(m, plan.slots).in.length;
   const v = canSubNow(m) ? suggestSubs(gameState, m, Math.min(3, frei), COACH_TIP_GAIN, plan.slots) : { list: [] };
-  if(!v.list.length){ showToast("Der Co-Trainer würde nichts ändern.", "info"); return; }
+  if(!v.list.length){ showToast("Co-Trainer: „Ich würde nichts anfassen.“", "info"); return; }
   plan.slots = v.slots;
   liveState.pick = null;
   renderLivePanel();

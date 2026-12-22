@@ -9,7 +9,7 @@ const mods = [...fs.readFileSync("/home/claude/bl/index.html","utf8")
   .matchAll(/modules\/([a-z-]+\.js)/g)].map(m => m[1]);
 win.eval("try{localStorage.clear();}catch(e){}");
 win.eval(mods.map(f=>fs.readFileSync("/home/claude/bl/"+f,"utf8")).join("\n")
-  +"\nwindow.K={TOTAL_MATCHDAYS,NATIONALITY_BY_CODE,LOG_PAGE_SIZE,LOG_MAX_ENTRIES,POSITION_ORDER,DIVISION_COUNT:DIVISIONS.length,CLUB_COUNT:DIVISIONS.reduce((s,d)=>s+d.clubs.length,0)};");
+  +"\nwindow.K={TOTAL_MATCHDAYS,NATIONALITY_BY_CODE,POSITION_ORDER,DIVISION_COUNT:DIVISIONS.length,CLUB_COUNT:DIVISIONS.reduce((s,d)=>s+d.clubs.length,0)};");
 let fails=0;
 function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
   console.log(`${ok?"OK  ":"FAIL"}  ${l}${ok?"":" -> "+r}`); if(!ok)fails++;
@@ -110,7 +110,7 @@ check("Tore werden auch dort zugeordnet", () => {
 });
 
 check("Die Ligen-Ansicht erreicht jede fremde Liga", () => {
-  win.switchTab("wettbewerbe");
+  win.showPage("ligen");
   const fehlt = andereLigen().filter(nr => {
     const d = win.getDivisionConfig(nr);
     win.selectLeagueBrowser(d.country, nr);
@@ -249,51 +249,14 @@ check("Keine Laufzeitfehler nach allen Schritten", () => errors.length===0 ? tru
 
 console.log(fails===0?"\nAlle Tests bestanden.":`\n${fails} Test(s) fehlgeschlagen.`);
 
-console.log("\n--- T1/T3: Aufteilung und Protokoll ---");
+console.log("\n--- T1: Aufteilung ---");
 
 check("Alle Oberflächenfunktionen sind erreichbar", () => {
   const noetig=["renderAll","renderHeader","renderSquad","renderMarket","renderTable",
     "renderRecords","presentMatch","openSaveModal","showPlayerDetail","switchTab",
-    "renderShadowTable","renderYouthPanel","renderBoardPanel","renderLog"];
+    "renderShadowTable","renderYouthPanel","renderBoardPanel","renderPhone"];
   const fehlt=noetig.filter(f=>typeof win[f]!=="function");
   return fehlt.length===0 ? true : "fehlt: "+fehlt.join(", ");
-});
-
-check("Das Protokoll zeigt nur eine Seite", () => {
-  const gs=win.gameState;
-  const gesamt=gs.log.length;
-  const gezeigt=$("log").querySelectorAll("div").length;
-  return gesamt<=win.K.LOG_PAGE_SIZE || gezeigt<=win.K.LOG_PAGE_SIZE+2
-    ? true : `${gezeigt} Einträge bei ${gesamt}`;
-});
-
-check("Bei vielen Einträgen erscheint das Blättern", () => {
-  const gs=win.gameState;
-  while(gs.log.length<100) win.addLogEntry(gs,"Testeintrag "+gs.log.length);
-  win.renderLog(gs);
-  return /Seite 1 von/.test($("log").textContent) ? true : "keine Seitenangabe";
-});
-
-check("Blättern wechselt die Seite", () => {
-  const gs=win.gameState;
-  const ersteSeite=$("log").textContent;
-  win.logTurnPage(1);
-  const zweiteSeite=$("log").textContent;
-  return ersteSeite!==zweiteSeite && /Seite 2 von/.test(zweiteSeite)
-    ? true : "Seite hat sich nicht geändert";
-});
-
-check("Ein neuer Eintrag springt auf Seite 1", () => {
-  const gs=win.gameState;
-  win.addLogEntry(gs,"Ganz neue Meldung");
-  return /Seite 1 von/.test($("log").textContent)
-    && /Ganz neue Meldung/.test($("log").textContent) ? true : "nicht zurückgesprungen";
-});
-
-check("Das Protokoll bleibt begrenzt", () => {
-  const gs=win.gameState;
-  for(let i=0;i<400;i++) win.addLogEntry(gs,"Fülleintrag "+i);
-  return gs.log.length<=win.K.LOG_MAX_ENTRIES ? true : gs.log.length;
 });
 
 check("Keine Laufzeitfehler nach der Aufteilung", () => errors.length===0 ? true : errors.join(" | "));
@@ -357,6 +320,14 @@ check("Über fünf Saisons sieht man hunderte verschiedene Spieler", () => {
     win.advancePool(gs);
   }
   return ids.size>600 ? true : `nur ${ids.size} verschiedene`;
+});
+
+check("Teenager sind noch nicht fertig, wachsen aber hinein", () => {
+  const p=gs.pool.players, z=(a,b,s)=>p.filter(x=>x.age>=a&&x.age<=b&&x.strength>=s).length;
+  if(z(0,17,80)>0) return `${z(0,17,80)} U17 mit 80 und mehr`;
+  if(z(0,19,87)>0) return `${z(0,19,87)} Teenager mit 87 und mehr`;
+  if(p.some(x=>x.age>=23&&x.full!=null)) return "mit 23 noch nicht ausgewachsen";
+  return z(23,30,87)>60 ? true : `nur ${z(23,30,87)} Stars im besten Alter`;
 });
 
 check("Zugänge kommen als Jugendliche herein", () => {

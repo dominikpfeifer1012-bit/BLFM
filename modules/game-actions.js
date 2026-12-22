@@ -109,9 +109,9 @@ function handleImportSave(input){
     if(!ergebnis.success){ showToast(ergebnis.message, "error"); return; }
     applyLoadedState(ergebnis.state);
     closeSaveModal();
-    showToast("Spielstand importiert.", "success");
+    showToast("Geladen.", "success");
   };
-  leser.onerror = function(){ showToast("Die Datei ließ sich nicht lesen.", "error"); };
+  leser.onerror = function(){ showToast("Die Datei lässt sich nicht lesen.", "error"); };
   leser.readAsText(datei);
   input.value = "";
 }
@@ -133,9 +133,8 @@ function showUpdateNotice(){
   box.id = "updateNotice";
   box.className = "modalOverlay show";
   box.innerHTML = `<div class="modalBox" style="max-width:420px; text-align:center;">
-    <p class="eyebrow">Update</p>
-    <h3 style="margin:6px 0 10px;">Das Spiel wurde aktualisiert</h3>
-    <p class="muted" style="margin:0 0 16px;">Dein Browser hat noch alte Dateien geladen. Einmal neu laden, dann passt alles. Spielstände bleiben erhalten.</p>
+    <h3 style="margin:6px 0 10px;">Neue Version</h3>
+    <p class="muted" style="margin:0 0 16px;">Einmal neu laden. Deine Spielstände bleiben.</p>
     <button onclick="reloadFresh()">Neu laden</button>
   </div>`;
   document.body.appendChild(box);
@@ -160,6 +159,8 @@ window.onload = function(){
     String(b.savedAt || "").localeCompare(String(a.savedAt || "")))[0];
   const geladen = loadGameState(juengster.slot);
   if(!geladen.found) return;
+  // Fuer eine neue Karriere steht der Name vom letzten Mal schon da.
+  document.getElementById("managerName").value = juengster.manager || "";
 
   pendingLoad = geladen;
   const info = document.getElementById("loadConfirmInfo");
@@ -185,7 +186,7 @@ function applyLoadedState(state){
     // Abgebrochenes, mehrfach angelaufenes Saisonende zurueckdrehen. Vor dem
     // Aufraeumen des Bestands, sonst waeren die Abgewanderten schon verteilt.
     const reparatur = repairInterruptedSeasonEnd(gameState);
-    if(reparatur) setTimeout(() => showToast(`Spielstand repariert: ${reparatur.zurueck} Spieler zurück im Kader.`, "success"), 300);
+    if(reparatur) setTimeout(() => showToast(`Repariert: ${reparatur.zurueck} Spieler sind zurück im Kader.`, "success"), 300);
     ensureSquadAttributes(gameState.youthSquad);
     ensureSquadMorale(gameState.youthSquad);
     registerExistingNames(gameState.youthSquad);

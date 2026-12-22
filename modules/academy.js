@@ -317,12 +317,12 @@ function getMentee(gameState, mentor){
 
 function canMentor(gameState, mentor, mentee){
   if(!mentor || !mentee) return "Spieler nicht gefunden.";
-  if(mentee.age > DEV_RISK_MAX_AGE) return `Mentoren gibt es nur für Spieler bis ${DEV_RISK_MAX_AGE}.`;
-  if(mentor.age < MENTOR_MIN_AGE) return `Ein Mentor sollte mindestens ${MENTOR_MIN_AGE} sein.`;
-  if(mentor.strength < mentee.strength + MENTOR_MIN_GAP) return "Der Mentor muss deutlich stärker sein.";
-  if(getPositionLine(mentor.pos) !== getPositionLine(mentee.pos)) return "Mentor und Talent spielen in verschiedenen Mannschaftsteilen.";
+  if(mentee.age > DEV_RISK_MAX_AGE) return `Mit ${mentee.age} braucht er keinen mehr, der ihm die Schuhe zeigt.`;
+  if(mentor.age < MENTOR_MIN_AGE) return `Unter ${MENTOR_MIN_AGE} ist man selbst noch Lehrling.`;
+  if(mentor.strength < mentee.strength + MENTOR_MIN_GAP) return "Von dem kann er nichts lernen.";
+  if(getPositionLine(mentor.pos) !== getPositionLine(mentee.pos)) return "Die beiden spielen ganz woanders auf dem Platz.";
   const anderer = getMentee(gameState, mentor);
-  if(anderer && anderer.id !== mentee.id) return `${mentor.name} betreut schon ${anderer.name}.`;
+  if(anderer && anderer.id !== mentee.id) return `${lastName(mentor.name)} kümmert sich schon um ${lastName(anderer.name)}.`;
   return null;
 }
 

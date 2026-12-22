@@ -69,7 +69,6 @@ body{ font-family:var(--body); background:var(--bg); color:var(--ink); margin:0;
 h1,h2,h3,h4{ font-family:var(--display); text-transform:uppercase; letter-spacing:.045em; margin:0; font-weight:700; }
 h1{ font-size:30px; } h2{ font-size:23px; } h3{ font-size:17px; } h4{ font-size:14px; color:var(--ink-dim); }
 .num{ font-family:var(--mono); font-variant-numeric:tabular-nums; }
-.linkSmall{ font-size:var(--fs-s); }
 .warnBox{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 0 10px; padding:8px 12px;
   border:1px solid rgba(252,163,17,.45); background:rgba(252,163,17,.1); border-radius:var(--r-sm); font-size:var(--fs-m); }
 .warnBox button.ghost{ border-color:#FCA311; color:#FCA311; }
@@ -111,7 +110,6 @@ input:focus,select:focus{ border-color:var(--gold); outline:none; }
    breite Tabelle die Seite auseinander und die Tab-Leiste rutscht am Handy weg. */
 .grid{ display:grid; gap:16px; align-content:start; grid-template-columns:minmax(0,1fr); }
 .g2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
-.g3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 .g23{ grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
 .gKader{ grid-template-columns:minmax(0,5fr) minmax(0,8fr); }
 
@@ -208,7 +206,6 @@ tr.dim:hover td{ opacity:1; }
 .tag.fatigue{ background:var(--panel-2); color:var(--ink-dim); border:1px solid var(--line); }
 .tag.suspended{ background:#6A040F; color:#fff; }
 .matchupTag{ padding:2px 8px; border-radius:4px; font-size:var(--fs-xs); font-weight:600; }
-.matchupTag.favored{ background:var(--win); color:#06231C; }
 .matchupTag.underdog{ background:var(--loss); color:#fff; }
 .matchupTag.neutral{ background:var(--draw); color:#2A2205; }
 .windowBadge{ padding:5px 10px; border-radius:var(--r-sm); font-size:var(--fs-s); font-weight:600; }
@@ -540,7 +537,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 #setup input,#setup select{ width:100%; }
 
 /* minmax(0,1fr) statt 1fr: sonst drueckt eine breite Tabelle die ganze Seite auseinander */
-@media (max-width:820px){ .g2,.g3,.g23,.gKader{ grid-template-columns:minmax(0,1fr); }
+@media (max-width:820px){ .g2,.g23,.gKader{ grid-template-columns:minmax(0,1fr); }
   /* Eine Spalte: Karten nach Wichtigkeit statt spaltenweise (--o an der Karte) */
   .flow > .grid{ display:contents; } .flow .card{ order:var(--o, 9); } }
 @media (max-width:560px){
@@ -652,7 +649,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 <div id="setup" class="card">
   <h1 style="margin:0 0 18px;">Bundesliga Karrieremodus</h1>
   <div class="field"><label for="managerName">Name</label>
-    <input id="managerName" placeholder="Dein Name" value="Dominik Pfeifer"></div>
+    <input id="managerName" placeholder="Dein Name"></div>
   <div class="field"><label for="clubSelect">Verein</label>
     <select id="clubSelect" onchange="updateClubProfileInfo()"></select>
     <p class="muted" id="clubProfileInfo" style="margin:6px 0 0; font-size:var(--fs-s);"></p></div>

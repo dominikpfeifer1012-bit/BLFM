@@ -1,4 +1,4 @@
-// Vorstand, Trainer-Ruf, Vereinskasse, Gehaltsrahmen.
+// Vorstand, Trainer-Ruf, Vereinskonto und -kasse, Gehaltsbudget.
 const fs=require("fs"); const {JSDOM,VirtualConsole}=require("jsdom");
 const roh=fs.readFileSync("/home/claude/bl/index.html","utf8");
 const mods=[...roh.matchAll(/modules\/([a-z-]+\.js)/g)].map(m=>m[1]);
@@ -8,7 +8,7 @@ function karriere(verein){
   const w=dom.window; w.__errors=[]; w.addEventListener("error",e=>w.__errors.push(e.message));
   w.eval(code+"\nwindow.K={AMBITION_MAX_FALL,NEGLECT_PATIENCE,SPECIAL_BUDGET_COST,RESERVE_SWEEP_SHARE};");
   w.document.getElementById("clubSelect").value=verein; w.startCareer();
-  const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+  const gs=w.gameState; gs.liveMatches=false;
   return { w, gs, $:id=>w.document.getElementById(id) };
 }
 let fails=0;
@@ -36,7 +36,7 @@ console.log("--- Anspruch ---");
     delete gs.clubAmbition; gs.clubStature=78; gs.seasonHistory=[{season:gs.season-3,club:gs.clubName,stature:92},{season:gs.season-1,club:"Anderer",stature:95}];
     const a=w.ensureClubAmbition(gs); gs.seasonHistory=[]; return a===89 ? true : a;
   });
-  check("Der Vorstand zeigt Anspruch und Rückstand", () => { gs.clubAmbition=92; w.renderBoardPanel(gs); const t=$("boardPanel").textContent; return /Anspruch 92/.test(t) && /darunter/.test(t) ? true : t.slice(0,120); });
+  check("Der Präsident zeigt, was der Mannschaft fehlt", () => { gs.clubAmbition=92; w.renderBoardPanel(gs); const t=$("boardPanel").textContent, m=t.match(/(\d+) Punkte fehlen/); return m && +m[1]===92-w.teamRating(gs.squad,gs.matchday+1) ? true : t.slice(0,120); });
 }
 console.log("--- Vereinskasse ---");
 {
@@ -45,28 +45,40 @@ console.log("--- Vereinskasse ---");
     gs.budget=ueblich+10000000; gs.clubReserve=0; const b=w.sweepToReserve(gs); gs.budget=ueblich-1000000; const nichts=w.sweepToReserve(gs);
     return b===5000000 && gs.clubReserve===5000000 && nichts===0 ? true : `${b} / ${gs.clubReserve} / ${nichts}`;
   });
-  check("Ausbau zahlt zuerst die Kasse, den Rest das Budget", () => {
-    const kosten=w.getFacilityCost(gs,"stadium"); gs.clubReserve=kosten-500000; gs.budget=3000000; const r=w.upgradeFacility(gs,"stadium");
-    return r.success && gs.clubReserve===0 && gs.budget===2500000 ? true : `${gs.clubReserve} / ${gs.budget}`;
+  check("Einnahmen und Gehälter laufen über das Vereinskonto, das Budget bleibt", () => {
+    gs.clubFlow=0; const b=gs.budget; w.bookMatchday(gs,200000); const einer=gs.clubFlow; for(let i=0;i<9;i++) w.bookMatchday(gs,0);
+    return gs.budget===b && einer!==0 && gs.clubFlow!==einer ? true : `${b}→${gs.budget}, Konto ${gs.clubFlow}`;
   });
-  check("Akademie wird ebenso bezahlt", () => {
-    const kosten=w.getAcademyUpgradeCost(gs,"infra"); gs.clubReserve=kosten; gs.budget=1000; const r=w.upgradeAcademy(gs,"infra"); return r.success && gs.clubReserve===0 && gs.budget===1000 ? true : r.message;
+  check("Abrechnung: Plus kommt ins Budget, das Konto ist leer", () => {
+    gs.budget=1000000; gs.clubFlow=2500000; const s=w.settleClubFlow(gs); return s===2500000 && gs.budget===3500000 && gs.clubFlow===0 ? true : `${s} / ${gs.budget} / ${gs.clubFlow}`;
+  });
+  check("Abrechnung: Ein Minus gleicht zuerst die Kasse aus", () => {
+    gs.budget=1000000; gs.clubFlow=-3000000; gs.clubReserve=5000000; w.settleClubFlow(gs); return gs.budget===0 && gs.clubReserve===3000000 ? true : `${gs.budget} / ${gs.clubReserve}`;
+  });
+  check("Winter: Der Präsident rechnet ab und sagt, wie viel", () => {
+    gs.phone.msgs=[]; gs.budget=1000000; gs.clubReserve=0; gs.clubFlow=4000000; w.openWinterWindow(gs); const m=gs.phone.msgs.find(x=>x.from==="praesident");
+    return m && /4 Mio\./.test(m.text) && gs.budget===5000000 ? true : m ? m.text : "keine Nachricht";
   });
   check("Die Kasse deckt Schulden vor jedem Zwangsverkauf", () => { gs.clubReserve=2000000; gs.budget=-1500000; gs.debtMatchdays=5; const n=gs.squad.length; w.handleDebt(); return gs.budget===0 && gs.clubReserve===500000 && gs.debtMatchdays===0 && gs.squad.length===n ? true : `${gs.budget} / ${gs.clubReserve}`; });
-  check("Sonderbudget: nur bei Zufriedenheit, einmal je Saison, kostet Geduld", () => {
-    gs.clubReserve=20000000; gs.budget=0; gs.board.patience=60; const nein=w.requestSpecialBudget(gs).success; gs.board.patience=90;
-    const ja=w.requestSpecialBudget(gs).success, geld=gs.budget, zweimal=w.requestSpecialBudget(gs).success;
+  check("Das Extra: nur bei Zufriedenheit, einmal je Saison, kostet Geduld", () => {
+    gs.clubReserve=20000000; gs.budget=0; gs.board.patience=60; const nein=w.grantSpecialBudget(gs)>0; gs.board.patience=90;
+    const ja=w.grantSpecialBudget(gs)>0, geld=gs.budget, zweimal=w.grantSpecialBudget(gs)>0;
     return !nein && ja && geld>0 && geld+gs.clubReserve===20000000 && !zweimal && gs.board.patience===90-w.K.SPECIAL_BUDGET_COST ? true : JSON.stringify({nein,ja,geld,zweimal});
   });
-  check("Großer Verein baut teurer als ein kleiner", () => { const mitte=w.getFacilityCost(gs,"medical"); const s=gs.clubStature; gs.clubStature=92; const gross=w.getFacilityCost(gs,"medical"); gs.clubStature=60; const klein=w.getFacilityCost(gs,"medical"); gs.clubStature=s; return klein<mitte && mitte<gross ? true : `${klein}/${mitte}/${gross}`; });
+  check("Das Extra wird höchstens einmal angeboten, im Sommer nicht immer", () => {
+    let sommer=0; for(let i=0;i<60;i++){ gs.finance=null; gs.clubReserve=20000000; gs.board.patience=90; gs.phone.msgs=[]; for(let k=0;k<5;k++) w.maybeOfferSpecialBudget(gs);
+      const n=gs.phone.msgs.filter(m=>m.ask&&m.ask.k==="extra").length; if(n>1) return `${n} Angebote`; sommer+=n; }
+    return sommer>10 && sommer<50 ? true : `${sommer} von 60 Sommern`;
+  });
+  check("Großer Verein baut teurer als ein kleiner", () => { const kosten=s=>{ gs.clubStature=s; gs.clubReserve=99e6; gs.facilities.medical=0; gs.finance.built=null; w.buildFacility(gs,"medical"); return 99e6-gs.clubReserve; }; const s=gs.clubStature, a=kosten(60), b=kosten(78), c=kosten(92); gs.clubStature=s; return a<b && b<c ? true : `${a}/${b}/${c}`; });
 }
-console.log("--- Gehaltsrahmen ---");
+console.log("--- Gehaltsbudget ---");
 {
   const { w, gs, $ }=karriere("SV Elversberg");
-  check("Der Rahmen lässt dem Startkader Luft", () => { const f=w.getSalaryFrame(gs), g=w.getSquadSalaryTotal(gs.squad); return f>g*1.04 && f<g*2 ? true : `${g} von ${f}`; });
+  check("Das Gehaltsbudget lässt dem Startkader Luft", () => { const f=w.getSalaryFrame(gs), g=w.getSquadSalaryTotal(gs.squad); return f>g*1.04 && f<g*2 ? true : `${g} von ${f}`; });
   check("Zu teurer Spieler wird abgelehnt, Budget und Kader bleiben", () => {
     gs.budget=100000000; w.getSalaryFrame(gs); gs.finance.salaryFrame=w.getSquadSalaryTotal(gs.squad)+100000; const p=gs.pool.players.find(x=>x.transferListed && x.clubName && x.strength<=w.getTransferInterestLimit(gs) && w.getOfferedSalary(x)>100000);
-    const n=gs.squad.length, r=w.signPlayerFromPool(gs,p.id); return !r.success && /Gehaltsrahmen/.test(r.message) && gs.squad.length===n && gs.budget===100000000 ? true : r.message;
+    const n=gs.squad.length, r=w.signPlayerFromPool(gs,p.id); return !r.success && /Gehalt/.test(r.message) && gs.squad.length===n && gs.budget===100000000 ? true : r.message;
   });
   check("Nach einem Verkauf passt er", () => {
     const teuer=[...gs.squad].sort((a,b)=>w.getPlayerSalary(b)-w.getPlayerSalary(a))[0]; w.sellPlayerToPool(gs,gs.squad.indexOf(teuer)); const frei=w.getSalaryRoom(gs);
@@ -75,7 +87,7 @@ console.log("--- Gehaltsrahmen ---");
   check("Angezeigtes Gehalt gleich dem späteren Gehalt", () => {
     const p=gs.pool.players.find(x=>x.transferListed && !x.clubName && x.strength<=w.getTransferInterestLimit(gs) && w.getOfferedSalary(x)<=w.getSalaryRoom(gs)); if(!p) return true; const vorher=w.getOfferedSalary(p); w.signPlayerFromPool(gs,p.id); return w.getPlayerSalary(p)===vorher ? true : `${vorher} / ${w.getPlayerSalary(p)}`;
   });
-  check("Rahmen steht im Kader und auf dem Markt", () => { w.switchTab("kader"); const a=$("salaryFrameLine").textContent; w.switchTab("transfers"); return /Gehaltsrahmen/.test(a) && /Gehaltsrahmen/.test($("marketResults").textContent) ? true : "fehlt"; });
+  check("Beide Töpfe stehen im Kopf, die Gehälter auch auf dem Markt", () => { w.renderHeader(gs); const a=$("headerChips").textContent; w.switchTab("transfers"); return /Transfers/.test(a) && /Gehälter frei/.test(a) && /Gehälter/.test($("marketResults").textContent) ? true : "fehlt"; });
 }
 console.log("--- Trainer-Ruf ---");
 {
@@ -90,10 +102,11 @@ console.log("--- Trainer-Ruf ---");
 console.log("--- Eine Saison und Vereinswechsel ---");
 {
   const { w, gs, $ }=karriere("VfB Stuttgart"); schwaechen(w,gs,8); w.syncOwnClubStrength(gs); gs.budget=90000000; saison(w,gs);
-  check("Saisonende: Überschuss in der Kasse, Hinweis in der Bilanz", () => gs.clubReserve>10000000 && gs.lastSeasonSummary.reserve===gs.clubReserve && /Vereinskasse/.test($("seasonSummaryHost").textContent) ? true : gs.clubReserve);
-  check("Volle Kasse und schwacher Kader: der Vorstand mahnt Investitionen an", () => gs.log.some(e=>/unter dem Anspruch/.test(e.msg)) ? true : "kein Hinweis");
-  check("Der Ruf wird mit Gründen begründet", () => gs.log.some(e=>/Trainer-Ruf .*: .*(Niveau|Ziel)/.test(e.msg)) || Math.abs(gs.reputation-40)<1 ? true : "keine Gründe");
-  check("Neuer Verein: eigene Kasse, eigener Anspruch, neuer Rahmen", () => {
+  const sagt=(von,sätze)=>gs.phone.msgs.some(m=>m.from===von&&sätze.some(s=>m.text.includes(s)));
+  check("Saisonende: Der Verein holt sich die Hälfte des Überschusses", () => gs.clubReserve>10000000 ? true : gs.clubReserve);
+  check("Geld da, Mannschaft schlechter: der Präsident merkt sich das", () => sagt("praesident",["Das merke ich mir","wie ein Huhn"]) ? true : "kein Hinweis");
+  check("Er sagt im neuen Sommer, was er einbehalten hat", () => { const n=gs.phone.n; gs.pendingYouthCandidates=null; w.startNextSeason(); return gs.phone.msgs.some(m=>m.id>n&&m.from==="praesident"&&/einkassiert|hab ich mir geholt/.test(m.text)) ? true : gs.phone.msgs.filter(m=>m.id>n&&m.from==="praesident").map(m=>m.text).join(" | "); });
+  check("Neuer Verein: eigene Kasse, eigener Anspruch, neue Budgets", () => {
     const ziel=w.getAllLeagueClubs(gs).find(c=>c.name==="SV Elversberg")||w.getAllLeagueClubs(gs)[30]; w.acceptJobOffer(ziel.name);
     return gs.clubReserve===0 && gs.clubAmbition<80 && gs.finance.season===gs.season && w.getSalaryFrame(gs)<9000000 ? true : JSON.stringify([gs.clubReserve,gs.clubAmbition,w.getSalaryFrame(gs)]);
   });

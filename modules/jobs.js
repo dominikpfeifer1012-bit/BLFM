@@ -80,12 +80,12 @@ function applyForJob(gameState, clubName){
   const jm = ensureJobMarket(gameState);
   const club = getJobList(gameState).find(c => c.name === clubName);
   if(!club) return { success: false, message: "Verein nicht gefunden." };
-  if(club.status) return { success: false, message: `Bewerbung bei ${clubName} läuft bereits.` };
+  if(club.status) return { success: false, message: "Die haben deine Bewerbung schon." };
   if(!club.open && club.chance <= 0) return { success: false, message: `${clubName} sucht keinen Trainer.` };
   if(countApplications(gameState) >= JOB_MAX_APPLICATIONS){
-    return { success: false, message: `Höchstens ${JOB_MAX_APPLICATIONS} Bewerbungen je Saison.` };
+    return { success: false, message: `${capFirst(chatNumber(JOB_MAX_APPLICATIONS))} Bewerbungen reichen. Sonst spricht sich das rum.` };
   }
-  if(club.chance <= 0) return { success: false, message: `${clubName} lehnt ab: Trainer-Ruf zu gering.` };
+  if(club.chance <= 0) return { success: false, message: `${clubName} will einen größeren Namen.` };
 
   const zusage = Math.random() < club.chance;
   jm.applications[clubName] = zusage ? "zusage" : "absage";
@@ -98,7 +98,7 @@ function applyForJob(gameState, clubName){
   }
 
   if(durchgesickert) ring(gameState, "praesident", "jobLeak", { verein: clubName });
-  const text = zusage ? `${clubName} will dich. Wechsel zum Saisonende.` : `${clubName} sagt ab.`;
+  const text = zusage ? `${clubName} will dich. Los geht's im Sommer.` : `${clubName} sagt ab.`;
   return { success: true, accepted: zusage, leaked: durchgesickert, message: text };
 }
 
@@ -157,17 +157,16 @@ function renderJobMarket(gameState){
         : `<span class="badge win">Zusage</span>`;
     }
     if(c.status === "absage") return `<span class="badge loss">Absage</span>`;
-    if(c.chance <= 0) return `<span class="muted">${c.open ? "Ruf zu gering" : "besetzt"}</span>`;
+    if(c.chance <= 0) return `<span class="muted">${c.open ? "zu groß für dich" : "besetzt"}</span>`;
     if(aufgebraucht) return `<span class="muted">–</span>`;
     return `<button class="ghost" onclick="handleApplyForJob('${c.name.replace(/'/g, "\\'")}')">${c.open ? "Bewerben" : "Anfragen"}</button>`;
   };
 
   el.innerHTML = `
-    <p style="margin:0 0 10px;">Trainer-Ruf <b>${Math.round(ruf)}</b> (${getReputationLabel(ruf)})
+    <p style="margin:0 0 10px;">Dein Ruf: <b>${Math.round(ruf)}</b>, ${getReputationLabel(ruf)}
       ${zusagen.length ? ` · <span style="color:var(--win);">${zusagen.length} ${zusagen.length === 1 ? "Zusage" : "Zusagen"}</span>` : ""}
-      ${zusagen.length && !gameState.seasonEnded ? `<span class="muted"> · Wechsel zum Saisonende</span>` : ""}
       · Bewerbungen <b>${bewerbungen}/${JOB_MAX_APPLICATIONS}</b></p>
-    ${anfragbar && jobFilter.onlyOpen && !aufgebraucht ? `<p class="muted" style="margin:0 0 10px;">Dein Ruf erlaubt Anfragen bei ${anfragbar} besetzten ${anfragbar === 1 ? "Verein" : "Vereinen"} deiner Größe und darüber. <a class="textLink" onclick="setJobFilter('onlyOpen', false)">Anzeigen</a></p>` : ""}
+    ${anfragbar && jobFilter.onlyOpen && !aufgebraucht ? `<p class="muted" style="margin:0 0 10px;">${anfragbar === 1 ? "Ein Verein mit Trainer würde" : `${anfragbar} Vereine mit Trainer würden`} dir zuhören. <a class="textLink" onclick="setJobFilter('onlyOpen', false)">Welche?</a></p>` : ""}
     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
       <select onchange="setJobFilter('country', this.value)">
         <option value="alle"${jobFilter.country === "alle" ? " selected" : ""}>Alle Länder</option>
@@ -181,7 +180,7 @@ function renderJobMarket(gameState){
         <input type="checkbox"${jobFilter.onlyOpen ? " checked" : ""} onchange="setJobFilter('onlyOpen', this.checked)"> Nur freie Stellen
       </label>
     </div>
-    ${liste.length === 0 ? `<p class="muted">Keine freien Stellen.</p>` : `
+    ${liste.length === 0 ? `<p class="muted">Gerade sucht keiner.</p>` : `
     <div class="tableWrap"><table id="jobTable">
       <tr><th>Verein</th><th class="n">Stärke</th><th class="n">Ruf</th><th class="hideMobile">Chance</th><th></th></tr>
       ${liste.map(c => `<tr>

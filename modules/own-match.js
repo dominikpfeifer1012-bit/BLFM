@@ -496,6 +496,8 @@ function playInjuries(gameState, m){
 function isAutoSubs(gameState){ return gameState.autoSubs !== false; }
 function isCoachActive(gameState, m){ return m.autopilot || isAutoSubs(gameState); }
 
+function saySubsLeft(m){ const n = getSubsLeft(m); return n > 0 ? `Du darfst nur noch ${chatNumber(n)}${n === 1 ? "n" : ""} bringen.` : "Du hast schon alle Wechsel verbraucht."; }
+
 function getSubsLeft(m){
   return Math.max(0, SUBS_MAX + (m.extraTime ? SUBS_EXTRA_TIME : 0) - m.subsUsed);
 }
@@ -536,13 +538,13 @@ function checkPitchPlan(m, plan){
   const { out, in: rein } = getPlanChanges(m, plan.slots);
   const ids = plan.slots.filter(s => s.id).map(s => s.id);
   if(new Set(ids).size !== ids.length) return "Ein Spieler steht doppelt auf dem Platz.";
-  if(rein.some(id => !getAvailableBench(m).includes(id))) return "Dieser Spieler kann nicht eingewechselt werden.";
-  if(rein.length > getSubsLeft(m)) return `Nur noch ${getSubsLeft(m)} Wechsel möglich.`;
-  if(rein.length && !canSubNow(m)) return "Keine Unterbrechung mehr für Wechsel.";
+  if(rein.some(id => !getAvailableBench(m).includes(id))) return "Der darf nicht rein.";
+  if(rein.length > getSubsLeft(m)) return saySubsLeft(m);
+  if(rein.length && !canSubNow(m)) return "Keine Wechselpause mehr übrig.";
   const keeper = plan.slots.find(s => s.slotPos === "TW");
   if(keeper && !keeper.id) return "Im Tor muss jemand stehen.";
   const verletzt = m.hurt.filter(id => ids.includes(id));
-  if(verletzt.length) return `${m.players[verletzt[0]].name} ist verletzt und muss raus.`;
+  if(verletzt.length) return `${m.players[verletzt[0]].name} kann nicht weiter. Erst ihn auswechseln.`;
   // Ohne Ersatz darf nur ein Verletzter gehen, wenn kein Wechsel mehr moeglich ist.
   const erlaubt = canReplaceMore(m, rein.length) ? 0 : out.filter(id => m.hurt.includes(id)).length;
   if(out.length - rein.length > erlaubt) return "Jeder Platz braucht einen Spieler.";

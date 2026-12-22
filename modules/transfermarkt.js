@@ -43,8 +43,8 @@ function checkTransferWindow(gameState){
   return {
     open: false,
     message: nextStart
-      ? `Transferfenster geschlossen bis Spieltag ${nextStart}`
-      : "Transferfenster geschlossen bis Saisonende"
+      ? `Fenster zu bis Spieltag ${nextStart}`
+      : "Fenster zu bis zum Sommer"
   };
 }
 

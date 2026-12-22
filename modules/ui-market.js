@@ -53,7 +53,7 @@ function poolTurnPage(delta){
 function renderMarket(gameState){
   const container = document.getElementById("marketList");
   if(!container) return;
-  if(!gameState.pool){ container.innerHTML = `<p class="muted">Kein Spielerbestand geladen.</p>`; return; }
+  if(!gameState.pool){ container.innerHTML = ``; return; }
 
   // Die Filterleiste wird nur einmal aufgebaut. Wuerde sie bei jeder Eingabe
   // neu gezeichnet, verloere das Suchfeld nach jedem Buchstaben den Cursor.
@@ -73,19 +73,19 @@ function buildMarketFilters(){
   return `
   <div class="filterBar" id="marketFilterBar">
     <select id="poolPos" onchange="readPoolFilters()" aria-label="Position">${posOptionen}</select>
-    <input type="text" id="poolSearch" placeholder="Name oder Verein..." value="${poolFilters.search}" oninput="readPoolFilters()" style="min-width:150px;">
-    <button class="ghost onlyMobile" onclick="document.getElementById('marketFilterBar').classList.toggle('open')">Mehr Filter</button>
+    <input type="text" id="poolSearch" placeholder="Name oder Verein" value="${poolFilters.search}" oninput="readPoolFilters()" style="min-width:150px;">
+    <button class="ghost onlyMobile" onclick="document.getElementById('marketFilterBar').classList.toggle('open')">Filter</button>
     <span class="moreFilters">
       <select id="poolNat" onchange="readPoolFilters()" aria-label="Land">${natOptionen}</select>
       <label>Alter <input type="number" id="poolMinAge" value="${poolFilters.minAge}" style="width:58px;" onchange="readPoolFilters()">
         – <input type="number" id="poolMaxAge" value="${poolFilters.maxAge}" style="width:58px;" onchange="readPoolFilters()"></label>
-      <label>ab Bewertung <input type="number" id="poolMinStrength" value="${poolFilters.minStrength}" style="width:58px;" onchange="readPoolFilters()"></label>
+      <label>GES ab <input type="number" id="poolMinStrength" value="${poolFilters.minStrength}" style="width:58px;" onchange="readPoolFilters()"></label>
       <label>bis <input type="number" id="poolMaxFee" value="${poolFilters.maxFeeMio}" style="width:66px;" step="0.5" onchange="readPoolFilters()"> Mio. €</label>
       <label><input type="checkbox" id="poolFreeOnly"${poolFilters.freeOnly ? " checked" : ""} onchange="readPoolFilters()"> nur ablösefrei</label>
       <label><input type="checkbox" id="poolExpiringOnly"${poolFilters.expiringOnly ? " checked" : ""} onchange="readPoolFilters()"> Vertrag läuft aus</label>
-      <label><input type="checkbox" id="poolWillingOnly"${poolFilters.willingOnly ? " checked" : ""} onchange="readPoolFilters()"> nur Wechselwillige</label>
+      <label><input type="checkbox" id="poolWillingOnly"${poolFilters.willingOnly ? " checked" : ""} onchange="readPoolFilters()"> nur wer kommen würde</label>
       <label><input type="checkbox" id="poolAll"${poolFilters.all ? " checked" : ""} onchange="readPoolFilters()"> auch Unverkäufliche</label>
-      <button class="ghost" onclick="resetPoolFilters()">Filter zurücksetzen</button>
+      <button class="ghost" onclick="resetPoolFilters()">Zurücksetzen</button>
     </span>
   </div>`;
 }
@@ -114,13 +114,13 @@ function renderMarketResults(gameState){
   const seite = sortiert.slice(poolPage * POOL_PAGE_SIZE, (poolPage + 1) * POOL_PAGE_SIZE);
 
   let html = tw.open
-    ? `<p class="muted" style="margin:0 0 8px;">Transferfenster bis Spieltag ${getCurrentWindowEnd(gameState.matchday + 1)} · ${stats.gelistet} Spieler verfügbar, ${stats.frei} ablösefrei · erreichbar bis Stärke ${grenze}</p>`
-    : `<p style="margin:0 0 8px; color:#FCA311;">🔒 ${tw.message}</p>`;
+    ? `<p class="muted" style="margin:0 0 8px;">Offen bis Spieltag ${getCurrentWindowEnd(gameState.matchday + 1)}. ${stats.gelistet} auf der Liste, ${stats.frei} ablösefrei. Über ${grenze} kommt keiner zu uns.</p>`
+    : `<p class="warnLine">${tw.message}.</p>`;
   html += renderSalaryFrame(gameState);
   const gehaltFrei = getSalaryRoom(gameState);
 
   if(sortiert.length === 0){
-    el.innerHTML = html + `<p class="muted" style="text-align:center; padding:18px 0;">Keine Treffer.</p>`;
+    el.innerHTML = html + `<p class="muted" style="text-align:center; padding:18px 0;">So einen gibt es nicht.</p>`;
     return;
   }
 
@@ -130,8 +130,8 @@ function renderMarketResults(gameState){
         <th class="sortable" onclick="poolSortBy('pos')">Pos${poolSortArrow('pos')}</th>
         <th class="sortable" onclick="poolSortBy('name')">Name${poolSortArrow('name')}</th>
         <th class="hideMobile">Verein</th>
-        <th class="n sortable" onclick="poolSortBy('strength')">Bew.${poolSortArrow('strength')}</th>
-        <th class="n sortable" onclick="poolSortBy('potential')">Pot.${poolSortArrow('potential')}</th>
+        <th class="n sortable" onclick="poolSortBy('strength')">GES${poolSortArrow('strength')}</th>
+        <th class="n sortable" onclick="poolSortBy('potential')">POT${poolSortArrow('potential')}</th>
         <th class="n sortable" onclick="poolSortBy('age')">Alter${poolSortArrow('age')}</th>
         <th class="hideMobile">Stärken</th>
         <th class="n sortable" onclick="poolSortBy('fee')">Ablöse${poolSortArrow('fee')}</th>
@@ -149,15 +149,15 @@ function renderMarketResults(gameState){
 
     html += `<tr class="rowLink" onclick="showPoolPlayerDetail('${p.id}')">
         <td><b><span class="posIcon">${POSITION_ICONS[p.pos] || ""} </span>${p.pos}</b></td>
-        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}<span class="hideMobile">${renderTraitIcons(p)}</span>${isFollower(gameState, p) ? ' <span class="badge win" title="Will dir folgen: wechselbereit, Ablöse reduziert">🤝 folgt dir</span>' : ""}<span class="onlyMobileBlock muted">${p.clubName ? `${p.clubName}${auslaufend ? " 📝" : ""}` : vereinsText}</span></td>
+        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}<span class="hideMobile">${renderTraitIcons(p)}</span>${isFollower(gameState, p) ? ' <span class="badge win" title="Für dich billiger">folgt dir</span>' : ""}<span class="onlyMobileBlock muted">${p.clubName ? `${p.clubName}${auslaufend ? " 📝" : ""}` : vereinsText}</span></td>
         <td class="hideMobile" style="font-size:var(--fs-s);">${vereinsText}</td>
         <td class="n">${Math.round(p.strength)}</td>
-        <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:var(--fs-s);"}" title="${pot.exact ? "beobachtet" : pot.source === "bericht" ? "Scoutbericht" : "Schätzung"}">${pot.text}</td>
+        <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:var(--fs-s);"}" title="${pot.exact ? "beobachtet" : pot.source === "bericht" ? "Scoutbericht" : "geschätzt"}">${pot.text}</td>
         <td class="n">${p.age}</td>
         <td class="hideMobile">${topAttributeTags(p)}</td>
         <td class="n"${bezahlbar ? "" : ' style="color:var(--loss);"'}>${fmtMoney(fee)}</td>
-        <td class="n hideMobile"${passt ? "" : ' style="color:var(--loss);" title="Passt nicht in den Gehaltsrahmen"'}>${fmtMoney(gehalt)}</td>
-        <td>${!willig(p) ? `<span class="muted" title="Erreichbar bis Stärke ${grenze}">Kein Interesse</span>`
+        <td class="n hideMobile"${passt ? "" : ' style="color:var(--loss);" title="Sprengt das Gehaltsbudget"'}>${fmtMoney(gehalt)}</td>
+        <td>${!willig(p) ? '<span class="muted">Will nicht</span>'
           : isTalkBroken(gameState, p.id) ? '<span class="muted">Geplatzt</span>'
           : `<button${isTalkActive(getTalk(gameState, p.id)) ? ' class="ghost"' : ""} onclick="event.stopPropagation(); openDeal('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${isTalkActive(getTalk(gameState, p.id)) ? "Weiter" : "Anfragen"}</button>`}</td>
       </tr>`;
@@ -201,7 +201,7 @@ function showPoolPlayerDetail(playerId){
         <p class="muted" style="margin:0;">${POSITION_ICONS[player.pos] || ""} ${player.pos} · ${player.age} Jahre${nat ? ` · ${nat.name}` : ""}</p>
         <p class="muted" style="margin:2px 0 0;">${player.clubName || "vereinslos"}</p>
       </div>
-      <div class="profRating"><div class="v">${Math.round(player.strength)}</div><div class="k">Bewertung</div></div>
+      <div class="profRating"><div class="v">${Math.round(player.strength)}</div><div class="k">GES</div></div>
     </div>
 
     <p class="eyebrow">Attribute</p>
@@ -221,16 +221,16 @@ function showPoolPlayerDetail(playerId){
     </div>
 
     <div class="statGrid">
-      ${stat("Ablöse", fmtMoney(fee), !player.clubName ? "Handgeld" : player.transferListed ? "Forderung" : "unverkäuflich")}
+      ${stat("Ablöse", fmtMoney(fee), !player.clubName ? "Handgeld" : player.transferListed ? "" : "offiziell unverkäuflich")}
       ${stat("Gehalt", fmtMoney(getOfferedSalary(player)), "pro Saison")}
       ${(() => { const pv = getPotentialView(gameState, player);
-        return stat("Potenzial", pv.text, pv.exact ? `bis ${Math.round(player.maxStrength)}` : "Schätzung"); })()}
-      ${stat("Vertrag", `${getContractYears(player)} J.`, isContractExpiring(player) ? "läuft aus" : "")}
+        return stat("Potenzial", pv.text, pv.exact ? `bis ${Math.round(player.maxStrength)}` : "geschätzt"); })()}
+      ${player.clubName ? stat("Vertrag", `bis ${getContractEnd(player)}`, isContractExpiring(player) ? "läuft aus" : "") : ""}
     </div>
 
     ${renderPoolPlayerScoutInfo(gameState, player)}
     ${getPotentialView(gameState, player).exact ? "" : `<div style="margin-top:10px;">
-      <button class="ghost" onclick="handleScoutPlayer('${player.id}')"${getScoutingCost(gameState, player) > gameState.budget ? " disabled" : ""}>🔍 Beobachten lassen · ${fmtMoney(getScoutingCost(gameState, player))}</button>
+      <button class="ghost" onclick="handleScoutPlayer('${player.id}')"${getScoutingCost(gameState, player) > gameState.budget ? " disabled" : ""}>Beobachten lassen · ${fmtMoney(getScoutingCost(gameState, player))}</button>
 </div>`}
 
     <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -251,10 +251,10 @@ function handleScoutPlayer(playerId){
 // Scoutbericht und Herkunft im Profil eines Marktspielers.
 function renderPoolPlayerScoutInfo(gameState, player){
   const tags = [];
-  if(player.homegrownAt) tags.push(`<span class="profTag">🌱 Eigengewächs von ${player.homegrownAt}</span>`);
+  if(player.homegrownAt) tags.push(`<span class="profTag">Aus der Jugend von ${player.homegrownAt}</span>`);
   const pv = getPotentialView(gameState, player);
   // Ein Scouting-Fund (unterschaetzt) faellt nur auf, wenn man genau hinsieht.
-  if(player.isScoutingFind && (pv.exact || pv.source === "bericht")) tags.push('<span class="profTag gold">🔍 Unterschätzt</span>');
+  if(player.isScoutingFind && (pv.exact || pv.source === "bericht")) tags.push('<span class="profTag gold">Geheimtipp</span>');
   let bericht = "";
   if(pv.report){
     const r = pv.report;
@@ -264,7 +264,7 @@ function renderPoolPlayerScoutInfo(gameState, player){
     bericht = `<div class="renewBox" style="font-size:var(--fs-m);">
       <p class="eyebrow" style="margin:0 0 4px;">Scoutbericht${scout ? ` · ${scout.name} ${starText(scout.quality)}` : ""}</p>
       <p style="margin:0;">Potenzial ${pv.lo}–${pv.hi} · ${starText(empf.stars)} ${empf.text}</p>
-      <p class="muted" style="margin:2px 0 0; font-size:var(--fs-s);">${r.watched || 0} Spieltage beobachtet${scout && scout.region === r.region ? ", wird genauer" : ""}</p>
+      <p class="muted" style="margin:2px 0 0; font-size:var(--fs-s);">${r.watched || 0} Spieltage beobachtet</p>
     </div>`;
   }
   return (tags.length ? `<div class="profTags">${tags.join("")}</div>` : "") + bericht;

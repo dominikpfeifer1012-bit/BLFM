@@ -16,9 +16,10 @@ function ensureLoans(gameState){
 
 function canLoanOut(gameState, player){
   if(player.isOnLoan) return `${player.name} ist nur geliehen.`;
-  if(!checkTransferWindow(gameState).open) return "Verleihen geht nur, solange das Transferfenster offen ist.";
-  if(player.age > LOAN_MAX_AGE) return `Verliehen werden nur Spieler bis ${LOAN_MAX_AGE} Jahre.`;
-  if(!canSellFromSquad(gameState.squad)) return `Kader zu klein (Minimum ${MIN_SQUAD_SIZE} Spieler).`;
+  const fenster = checkTransferWindow(gameState);
+  if(!fenster.open) return fenster.message + ".";
+  if(player.age > LOAN_MAX_AGE) return `Mit ${player.age} leiht den keiner mehr.`;
+  if(!canSellFromSquad(gameState.squad)) return saySquadThin();
   return null;
 }
 
@@ -33,7 +34,7 @@ function loanOutPlayer(gameState, playerId){
   pruneLineup(gameState);
   ensureLoans(gameState).push({ player, club: club ? club.name : "einem anderen Verein", fromMatchday: gameState.matchday });
   gameState.incomingOffers = ensureOffers(gameState).filter(o => o.playerId !== player.id);
-  return { success: true, message: `🔁 ${player.name} wird bis Saisonende an ${club ? club.name : "einen anderen Verein"} verliehen.` };
+  return { success: true, message: `${player.name} spielt bis zum Sommer bei ${club ? club.name : "einem anderen Verein"}.` };
 }
 
 // Zum Saisonende: Leihspieler kehren zurueck, mit Entwicklung je nach Leihdauer.
@@ -124,8 +125,8 @@ function bidForLoan(gameState, playerId, paket, letztes){
   if(!player || !t || t.phase !== "verein") return { success: false, message: "Kein offenes Gespräch." };
   const gehalt = Math.round(getTermsSalary(player, player.salaryFactor || 1) * paket.pct / 100);
   const sperre = getTalkBlock(gameState, player) || getBorrowBlock(gameState, player)
-    || (paket.fee > gameState.budget ? `Budget reicht nicht (${fmtMoney(paket.fee)}).` : null)
-    || (gehalt > getSalaryRoom(gameState) ? `Gehaltsrahmen: Frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}.` : null);
+    || (paket.fee > gameState.budget ? sayTooExpensive(paket.fee) : null)
+    || (gehalt > getSalaryRoom(gameState) ? saySalaryLimit(gameState) : null);
   if(sperre) return { success: false, message: sperre };
 
   const r = haggle(t, getBorrowWorth(gameState, player, paket), 1, letztes);
@@ -143,14 +144,14 @@ function borrowPlayer(gameState, player, paket){
   const club = player.clubName, tier = player.clubTier;
   gameState.budget = addToBudget(gameState.budget, -paket.fee);
   gameState.pool.players = gameState.pool.players.filter(p => p.id !== player.id);
-  ["clubName", "clubTier", "transferListed", "followCoach", "followSeason", "promise", "sellOn"].forEach(k => delete player[k]);
+  ["clubName", "clubTier", "transferListed", "followCoach", "followSeason", "promise", "sellOn", "full"].forEach(k => delete player[k]);
   Object.assign(player, { isOnLoan: true, loan: { club, tier, pct: paket.pct, option: paket.option || null },
     joinedSeason: gameState.season, consecutiveStarts: 0,
     clubApps: 0, clubGoals: 0, clubSeasons: 0, clubSince: gameState.season, seasonStartStrength: player.strength });
   gameState.squad.push(player);
   return { success: true, player, fee: paket.fee,
-    message: `🔁 ${player.name} (${player.pos}, ${Math.round(player.strength)}) kommt bis Saisonende von ${club}`
-      + `${paket.fee > 0 ? `, Leihgebühr ${fmtMoney(paket.fee)}` : ""}${paket.option ? `, Kaufoption ${fmtMoney(paket.option)}` : ""}.` };
+    message: `${player.name} kommt bis zum Sommer von ${club}.`
+      + `${paket.fee > 0 ? ` Leihgebühr: ${fmtMoney(paket.fee)}.` : ""}${paket.option ? ` Kaufoption: ${fmtMoney(paket.option)}.` : ""}` };
 }
 
 function getOptionSalaryFactor(player){
@@ -162,16 +163,16 @@ function buyBorrowedPlayer(gameState, playerId){
   const player = (gameState.squad || []).find(p => p.id === playerId && p.isOnLoan);
   if(!player || !player.loan.option) return { success: false, message: "Keine Kaufoption." };
   const fee = player.loan.option;
-  if(fee > gameState.budget) return { success: false, message: `Budget reicht nicht (${fmtMoney(fee)}).` };
+  if(fee > gameState.budget) return { success: false, message: sayTooExpensive(fee) };
   const wunsch = getOptionSalaryFactor(player);
   if(getTermsSalary(player, wunsch) - getPlayerSalary(player) > getSalaryRoom(gameState)){
-    return { success: false, message: `Gehaltsrahmen: Frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}.` };
+    return { success: false, message: saySalaryLimit(gameState) };
   }
   gameState.budget -= fee;
   const club = player.loan.club;
   delete player.isOnLoan; delete player.loan;
   Object.assign(player, { salaryFactor: wunsch, contractYears: getWishYears(player), joinedSeason: gameState.season, purchaseFee: fee });
-  return { success: true, player, fee, message: `✅ Kaufoption gezogen: ${player.name} bleibt, ${fmtMoney(fee)} an ${club}.` };
+  return { success: true, player, fee, message: `${player.name} bleibt. ${fmtMoney(fee)} gehen an ${club}.` };
 }
 
 // Saisonende oder Trainerwechsel: Leihspieler gehen zurueck.

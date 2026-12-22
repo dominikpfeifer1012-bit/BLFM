@@ -4,6 +4,18 @@
 // Teil der aufgeteilten Spiellogik. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
 
+// Bricht ein Spieltag mit einem Fehler ab, gilt wieder der Stand davor.
+// Frueher blieb ein halber Spieltag stehen und wurde gespeichert.
+let stateBefore = null;
+
+function undoBrokenRun(e){
+  console.error("Abgebrochen:", e);
+  gameState = JSON.parse(stateBefore);
+  phoneQueue = [];
+  renderAll(gameState);
+  showToast("Da ging etwas schief. Alles steht wieder wie vorher.", "error");
+}
+
 function handleSimulateMatchday(){
   if(gameState.board && gameState.board.dismissed){
     showToast("Du bist entlassen.", "error");
@@ -25,11 +37,11 @@ function handleSimulateMatchday(){
     // Ohne finally bliebe der Knopf nach einem Fehler dauerhaft gesperrt.
     holdModals();
     let aufgeschoben = false;
+    stateBefore = JSON.stringify(gameState);
     try {
       aufgeschoben = runNextEvent() === "deferred";
     } catch(e) {
-      console.error("Simulation fehlgeschlagen:", e);
-      showToast("Da ging etwas schief. Der Spieltag zählt nicht.", "error");
+      undoBrokenRun(e);
     } finally {
       // Im Live-Fenster schliesst completeDeferredMatchday nach dem Abpfiff ab.
       if(!aufgeschoben) completeDeferredMatchday();
@@ -38,6 +50,7 @@ function handleSimulateMatchday(){
 }
 
 function completeDeferredMatchday(){
+  stateBefore = null;
   autoSave();
   releaseModals();
   const btn = document.getElementById("simulateBtn");
@@ -441,7 +454,8 @@ function simulateUntil(ziel){
   const platzVorher = getOwnTablePosition(gameState);
   batchRun = { ziel };
   holdModals();
-  let termine = 0;
+  stateBefore = JSON.stringify(gameState);
+  let termine = 0, bilanzZeigen = true;
   try {
     withPhone(() => {
       while(termine++ < 120){
@@ -451,11 +465,12 @@ function simulateUntil(ziel){
       }
     }, PHONE_PER_BATCH);
   } catch(e){
-    console.error("Vorspulen fehlgeschlagen:", e);
-    showToast("Beim Vorspulen ging etwas schief.", "error");
-  } finally {
     batchRun = null;
+    bilanzZeigen = false;
+    undoBrokenRun(e);
   }
+  batchRun = null;
+  stateBefore = null;
 
   const bilanz = { win: 0, draw: 0, loss: 0 };
   gameState.fixtures.forEach((f, idx) => {
@@ -464,7 +479,7 @@ function simulateUntil(ziel){
     bilanz[getResultForClub(gameState.clubName, f.home, f.away, f.homeGoals, f.awayGoals)]++;
   });
   const platz = getOwnTablePosition(gameState), z = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
-  showToast(`${z(bilanz.win, "Sieg", "Siege")}, ${bilanz.draw} Remis, ${z(bilanz.loss, "Niederlage", "Niederlagen")}.`
+  if(bilanzZeigen) showToast(`${z(bilanz.win, "Sieg", "Siege")}, ${bilanz.draw} Remis, ${z(bilanz.loss, "Niederlage", "Niederlagen")}.`
     + (platz ? ` Platz ${platz}${platzVorher && platzVorher !== platz ? `, vorher ${platzVorher}` : ""}.` : ""), "info");
   renderAll(gameState);
   autoSave();

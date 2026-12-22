@@ -106,8 +106,6 @@ function startCareer(){
   ensureAcademy(gameState);
   createStartingYouthSquad(gameState);
   ensureCoaches(gameState);
-  createYouthCompetitions(gameState);
-  setupSideGoals(gameState);
   withPhone(() => {
     openSeasonBudget(gameState, "welcome");
     startUefaSeasonForClub(gameState);

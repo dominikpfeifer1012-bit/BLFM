@@ -35,9 +35,9 @@ function phoneLine(gs, key, werte){
 
 // Am Satzanfang gross: "Acht Verträge laufen aus", aber "im Sommer acht Mann weg".
 function fillLine(satz, werte){
-  return satz.replace(/(^|[.!?] )?\{(\w+)\}/g, (_, davor, k) => {
+  return satz.replace(/([.!?] )?\{(\w+)\}/g, (_, davor, k, stelle) => {
     const wert = werte && werte[k] != null ? String(werte[k]) : "";
-    return davor == null ? wert : davor + capFirst(wert);
+    return davor ? davor + capFirst(wert) : stelle === 0 ? capFirst(wert) : wert;
   }).replace("Mio..", "Mio.");
 }
 

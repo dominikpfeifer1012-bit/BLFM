@@ -10,7 +10,7 @@ function neueWelt(){
   const win=dom.window;
   const errors=[]; win.addEventListener("error",e=>errors.push(e.message));
   win.eval("try{localStorage.clear();}catch(e){}");
-  win.eval(code+"\nwindow.K={CLUB_PROFILES,PLAYER_TRAITS,PHILOSOPHIES,LEGEND_MIN_APPS,FOLLOW_FEE_DISCOUNT};");
+  win.eval(code+"\nwindow.K={CLUB_PROFILES,PLAYER_TRAITS,LEGEND_MIN_APPS,FOLLOW_FEE_DISCOUNT};");
   win.__errors=errors;
   return win;
 }
@@ -23,10 +23,10 @@ function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
   console.log(e.stack.split("\n").slice(1,4).map(x=>"      "+x.trim()).join("\n")); fails++; } }
 
 const zu=w=>w.document.querySelectorAll(".modalOverlay.show").forEach(e=>e.classList.remove("show"));
-function karriere(club, phil){
+function karriere(club, idee){
   const w=neueWelt(); const $=id=>w.document.getElementById(id);
-  $("clubSelect").value=club; if(phil) $("philosophySelect").value=phil; w.startCareer();
-  const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+  $("clubSelect").value=club; if(idee) $("ideaSelect").value=idee; w.startCareer();
+  const gs=w.gameState; gs.liveMatches=false;
   return { w, gs, $ };
 }
 
@@ -52,8 +52,8 @@ console.log("--- Vereinsidentität ---");
     return yb.strength>=2 && yb.potential>=3 && w.getSellPrice(p) > w.calculateSellValue(p.value) ? true : JSON.stringify(yb);
   });
   check("Zwei Nebenziele, im Vorstand sichtbar", () => {
-    w.switchTab("uebersicht");
-    return gs.board.sideGoals.length===2 && /Nebenziele/.test($("boardPanel").textContent) ? true : JSON.stringify(gs.board.sideGoals);
+    w.showPage("verein"); const t=$("boardPanel").textContent;
+    return gs.board.sideGoals.length===2 && gs.board.sideGoals.every(z=>t.includes(z.label)) ? true : JSON.stringify(gs.board.sideGoals);
   });
   check("Nebenziele werden am Saisonende ausgewertet", () => {
     gs.seasonTransferIn=5e6; gs.seasonTransferOut=1e6;
@@ -122,7 +122,7 @@ console.log("\n--- Legenden und Beziehungen ---");
     gs.seasonEnded=true; const vorher=75; w.acceptJobOffer("SC Freiburg");
     return gs.board.patience>vorher ? true : `Geduld ${gs.board.patience}`;
   });
-  check("Laufbahn zeigt Legenden", () => { w.switchTab("statistik"); return /Legenden/.test(w.document.getElementById("careerPanel").textContent) ? true : "fehlt"; });
+  check("Laufbahn zeigt Legenden", () => { w.showPage("laufbahn"); return /Legenden/.test(w.document.getElementById("careerPanel").textContent) ? true : "fehlt"; });
 }
 
 console.log("\n--- Eigenschaften und Rollen ---");
@@ -137,23 +137,23 @@ console.log("\n--- Eigenschaften und Rollen ---");
     const st={pos:"ST",traits:["torinstinkt"]}, r={traits:["robust"]}, a={traits:["anfaellig"]};
     return w.getScorerWeight(st)>w.getScorerWeight({pos:"ST",traits:[]}) && w.getTraitInjuryFactor(r)<1 && w.getTraitInjuryFactor(a)>1 ? true : "falsch";
   });
-  check("Rollen: gesetzter Elfmeterschütze trifft, Tor-Art im Protokoll", () => {
+  check("Rollen: gesetzter Elfmeterschütze trifft, Tor-Art wird gemerkt", () => {
     const xi=w.getStartingXI(gs.squad,1); const schuetze=xi.find(p=>p.pos==="IV")||xi[2];
     w.handleRoleChange("penalty", schuetze.id);
     const rnd=w.Math.random; w.Math.random=()=>0.05; const t=w.pickGoalScorerWithType(xi, gs.roles); w.Math.random=rnd;
     return t.player===schuetze && t.type==="Elfmeter" ? true : `${t.player&&t.player.name} ${t.type}`;
   });
-  check("Rollenauswahl im Kader-Tab", () => { w.switchTab("kader"); const h=$("lineupExtras").innerHTML; return /Elfmeter/.test(h)&&/Freistöße/.test(h) ? true : "fehlt"; });
+  check("Rollenauswahl im Kader-Tab", () => { w.showPage("profis"); const h=$("lineupExtras").innerHTML; return /Elfmeter/.test(h)&&/Freistöße/.test(h) ? true : "fehlt"; });
   check("Ältere Spielstände bekommen Eigenschaften", () => { const p=gs.squad[0]; delete p.traits; w.ensurePlayerTraits([p]); return Array.isArray(p.traits) ? true : "keine"; });
 }
 
-console.log("\n--- Philosophie und Derbys ---");
+console.log("\n--- Spielidee und Derbys ---");
 {
   const { w, gs, $ } = karriere("Borussia Dortmund", "ballbesitz");
-  check("Philosophie aus dem Startbildschirm, passt zum Großklub", () => gs.philosophy==="ballbesitz" && w.philosophyFitsClub(gs,gs.clubName) ? true : gs.philosophy);
+  check("Spielidee aus dem Startbildschirm, passt zum Großklub", () => gs.idea==="ballbesitz" && w.ideaFitsClub(gs,gs.clubName) ? true : gs.idea);
   check("Ballbesitz: stärker als Favorit, schwächer als Außenseiter", () => {
     const own={attack:80,defence:80}, schwach={attack:70,defence:70}, stark={attack:90,defence:90};
-    const a=w.applyPhilosophy(gs,own,schwach), b=w.applyPhilosophy(gs,own,stark);
+    const a=w.applyIdea(gs,own,schwach), b=w.applyIdea(gs,own,stark);
     return a.attack>80 && b.attack<80 ? true : JSON.stringify({a,b});
   });
   check("Derbys erkannt, enger gerechnet", () => {
@@ -164,10 +164,6 @@ console.log("\n--- Philosophie und Derbys ---");
     const m=w.getMorale(gs.squad[0]), p=gs.board.patience;
     w.applyDerbyResult(gs,{home:"Borussia Dortmund",away:"FC Schalke 04",homeGoals:2,awayGoals:0,result:"win"});
     return w.getMorale(gs.squad[0])>m && gs.board.patience>p ? true : "keine Wirkung";
-  });
-  check("Philosophie nur zwischen den Saisons änderbar", () => {
-    gs.matchday=5; w.handlePhilosophyChange("konter"); const blieb=gs.philosophy==="ballbesitz"; gs.matchday=0;
-    return blieb ? true : gs.philosophy;
   });
   check("Eine ganze Saison läuft mit allen Neuerungen", () => {
     let n=0; while(n++<200 && !gs.seasonEnded){ w.runNextEvent(); w.closeLiveMatch(); zu(w); }

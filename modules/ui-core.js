@@ -73,6 +73,11 @@ function renderPage(gameState){
   PAGES[openPages[activeTab]].draw().forEach(fn => fn(gameState));
 }
 
+function scrollToCard(id, block){
+  const el = document.getElementById(id);
+  if(el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: block || "center" });
+}
+
 function renderAll(gameState){
   renderHeader(gameState);
   renderTabBar();
@@ -193,6 +198,4 @@ document.querySelectorAll(".modalOverlay").forEach(el => {
   }).observe(el, { attributes: true, attributeFilter: ["class"] });
 });
 
-// Zahlformate fuer Texte: Dezimalkomma, Einzahl/Mehrzahl.
-function fmtDecimal(x){ return String(Math.round(x * 10) / 10).replace(".", ","); }
 function fmtTore(n){ return `${n} ${n === 1 ? "Tor" : "Tore"}`; }

@@ -8,7 +8,7 @@ function karriere(verein){
   const dom=new JSDOM(roh.replace(/<script src="modules\/[^>]*><\/script>\s*/g,""),{runScripts:"outside-only",pretendToBeVisual:true,url:"http://localhost/",virtualConsole:new VirtualConsole()});
   const w=dom.window; w.__errors=[]; w.addEventListener("error",e=>w.__errors.push(e.message)); w.eval(code);
   w.document.getElementById("clubSelect").value=verein; w.startCareer();
-  const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
+  const gs=w.gameState; gs.liveMatches=false;
   return { w, gs, K:w.K, $:id=>w.document.getElementById(id) };
 }
 let fails=0;
@@ -95,7 +95,7 @@ check("Beteiligung des alten Vereins geht beim Verkauf ab", () => {
 });
 check("Unsere Beteiligung zahlt sich beim Weiterverkauf aus", () => {
   const p=gs.squad.find(x=>!x.isOnLoan); w.transferOut(gs,p,{name:"SC Freiburg",tier:"div1"},{fee:2000000,rates:1,share:20}); if(gs.transferBook.rights.length!==1) return "kein Anteil"; const vor=gs.budget; w.payOutSellOnRight(gs,p,30000000,"Real Madrid");
-  return gs.budget-vor===6000000&&gs.transferBook.rights.length===0&&/Real Madrid/.test(gs.log[0].msg) ? true : `${gs.budget-vor}`;
+  return gs.budget-vor===6000000&&gs.transferBook.rights.length===0&&gs.phone.msgs.some(m=>m.from==="sportchef"&&/Real Madrid/.test(m.text)) ? true : `${gs.budget-vor}`;
 });
 check("Geht er ablösefrei weg oder kommt zurück, verfällt der Anteil", () => {
   const p=gs.squad.find(x=>!x.isOnLoan); w.transferOut(gs,p,{name:"SC Freiburg",tier:"div1"},{fee:2000000,rates:1,share:10}); p.clubName="Hamburger SV"; w.resolveSellOnRights(gs); return gs.transferBook.rights.length===0 ? true : "noch da";
@@ -109,7 +109,7 @@ check("Ausgehandeltes landet im Vertrag", () => {
   const p=gelistet()[0], { t }=einig(p); const f=w.getTermsAsk(t,p,"stamm",3), r=w.offerTerms(gs,p.id,{role:"stamm",years:3,factor:f}); w.handleSignPlayer(p.id,r.deal);
   return gs.squad.includes(p)&&p.contractYears===3&&p.salaryFactor===f&&p.promise.role==="stamm"&&w.getPlayerSalary(p)===w.getTermsSalary(p,f)&&p.purchaseFee===r.deal.fee ? true : JSON.stringify([p.contractYears,p.salaryFactor,p.promise]);
 });
-check("Der Gehaltsrahmen gilt auch am Tisch", () => { platz(); const p=gelistet()[0], { t }=einig(p); const f=gs.finance.salaryFrame; gs.finance.salaryFrame=w.getSquadSalaryTotal(gs.squad)+1000; const r=w.offerTerms(gs,p.id,{role:"stamm",years:3,factor:1.1}); gs.finance.salaryFrame=f; return !r.success&&/Gehaltsrahmen/.test(r.message)&&t.phase==="spieler" ? true : r.message||r.status; });
+check("Das Gehaltsbudget gilt auch am Tisch", () => { platz(); const p=gelistet()[0], { t }=einig(p); const f=gs.finance.salaryFrame; gs.finance.salaryFrame=w.getSquadSalaryTotal(gs.squad)+1000; const r=w.offerTerms(gs,p.id,{role:"stamm",years:3,factor:1.1}); gs.finance.salaryFrame=f; return !r.success&&/Gehalt/.test(r.message)&&t.phase==="spieler" ? true : r.message||r.status; });
 check("Alte Zusagen gelten bei einer Rückkehr nicht mehr", () => {
   platz(); const p=gelistet()[0]; p.sellOn={club:"X",pct:20}; p.promise={role:"stamm",broken:true}; const r=w.signPlayerFromPool(gs,p.id); return r.success&&!p.sellOn&&!p.promise ? true : r.message||JSON.stringify([p.sellOn,p.promise]);
 });
@@ -147,10 +147,10 @@ console.log("--- Verkauf ---");
     return n>0 ? true : "kein Kauf möglich";
   });
   check("Platzt ein großer Wechsel, ist der Spieler sauer", () => {
-    const p=mann(); x.setMorale(p,70); const o=x.createOffer(g,p,{name:"Real Madrid",strength:93,tier:"div4"},1.4,1.1); const r=x.haggleOffer(g,o.id,{fee:p.value*5,rates:1,share:0},true); return r.status==="aus"&&r.disappointed&&x.getMorale(p)===70-v.K.OFFER_REJECT_MORALE&&/sauer/.test(r.message) ? true : JSON.stringify(r);
+    const p=mann(); x.setMorale(p,70); const o=x.createOffer(g,p,{name:"Real Madrid",strength:93,tier:"div4"},1.4,1.1); const r=x.haggleOffer(g,o.id,{fee:p.value*5,rates:1,share:0},true); return r.status==="aus"&&r.disappointed&&x.getMorale(p)===70-v.K.OFFER_REJECT_MORALE&&g.phone.msgs.some(m=>m.from==="spieler"&&/Real Madrid/.test(m.text)) ? true : JSON.stringify(r);
   });
   check("Angebote aus alten Spielständen lassen sich verhandeln", () => { const p=mann(); g.incomingOffers=[{id:"alt1",playerId:p.id,playerName:p.name,pos:p.pos,club:"SC Freiburg",clubStrength:78,clubTier:"div1",fee:p.value,expires:5,countered:false}]; x.openSaleTable(p.id); const r=x.haggleOffer(g,"alt1",{fee:Math.round(p.value*1.3),rates:1,share:0}); return r.success ? true : r.message; });
-  check("Unter dem Mindestkader wird nichts verkauft", () => { const rest=g.squad.splice(18); const r=x.offerPlayerAround(g,g.squad[3].id); g.squad.push(...rest); return !r.success&&/Mindestkader/.test(r.message) ? true : r.message; });
+  check("Unter dem Mindestkader wird nichts verkauft", () => { const rest=g.squad.splice(18); const r=x.offerPlayerAround(g,g.squad[3].id); g.squad.push(...rest); return !r.success&&/Unter 18 Mann/.test(r.message) ? true : r.message; });
   check("Notverkauf nimmt keinen Leihspieler", () => { const p=[...g.squad].sort((a,b)=>b.value-a.value)[0]; p.isOnLoan=true; p.loan={club:"SC Freiburg",pct:100,option:null}; g.budget=-9000000; g.clubReserve=0; g.debtMatchdays=99; const n=g.squad.length; x.handleDebt(); const ok=g.squad.length===n-1&&g.squad.includes(p); delete p.isOnLoan; delete p.loan; return ok ? true : "falscher Spieler"; });
   check("Verkaufen: keine Laufzeitfehler", () => x.__errors.length ? x.__errors.join(" | ") : true);
 }
@@ -181,7 +181,7 @@ console.log("--- Leihen ---");
   check("Nach der Saison sind die anderen wieder bei ihren Vereinen", () => {
     const rest=x.getBorrowed(g).map(p=>[p,p.loan.club]); still(x,()=>{ let n=0; while(n++<200&&!g.seasonEnded) x.runNextEvent(); }); const falsch=rest.filter(([p,c])=>g.squad.includes(p)||p.isOnLoan||!g.pool.players.includes(p)); return g.seasonEnded&&falsch.length===0&&g.squad.includes(a) ? true : `${falsch.length} falsch, Saisonende ${g.seasonEnded}`;
   });
-  check("Leihe auf der Kaderseite und im Profil", () => { x.finishYouthIntake(); x.startNextSeason(); g.budget=30000000; x.getSalaryFrame(g); g.finance.salaryFrame=1e9; const p=leihbar()[0]; leihen(p,{option:true}); x.renderAll(g); x.showPlayerDetail(p.id); const t=v.$("playerModalContent").textContent; return v.$("loanPanel").textContent.includes(p.name)&&/Geliehen/.test(t)&&/Fest verpflichten/.test(t)&&!/Verkaufen/.test(t) ? true : t.slice(-200); });
+  check("Leihe auf der Kaderseite und im Profil", () => { x.finishYouthIntake(); x.startNextSeason(); g.budget=30000000; x.getSalaryFrame(g); g.finance.salaryFrame=1e9; const p=leihbar()[0]; leihen(p,{option:true}); x.showPage("profis"); x.showPlayerDetail(p.id); const t=v.$("playerModalContent").textContent; return v.$("loanPanel").textContent.includes(p.name)&&/Geliehen/.test(t)&&/Fest verpflichten/.test(t)&&!/Verkaufen/.test(t) ? true : t.slice(-200); });
   check("Beim Vereinswechsel bleiben Leihen, Raten und Beteiligungen zurück", () => {
     const p=x.getBorrowed(g)[0], von=p.loan.club; x.ensureTransferBook(g).payments.push({dir:-1,name:"X",club:"Y",amount:1000000,season:g.season}); g.transferBook.rights.push({playerId:"z",name:"Z",club:"Y",pct:10,season:g.season,value:1}); x.acceptJobOffer("VfB Stuttgart");
     return !g.squad.includes(p)&&!p.isOnLoan&&p.clubName===von&&x.getOpenInstalments(g)===0&&x.ensureTransferBook(g).rights.length===0 ? true : `${p.clubName} statt ${von}`;

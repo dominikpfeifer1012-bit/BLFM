@@ -40,7 +40,8 @@ function getDevelopmentRate(age, playLevel){
 // Alle vier Attribute wachsen mit derselben Rate. Weil die Positionsgewichte
 // zusammen 1 ergeben, waechst der Gesamtwert dadurch genauso schnell wie
 // vorher — die Entwicklungsbalance bleibt also erhalten.
-function applyAttributeChange(player, rate){
+// ohneIdee: Spieler anderer Vereine trainieren nicht nach unserer Spielidee.
+function applyAttributeChange(player, rate, ohneIdee){
   if(!player.attributes){
     const upperBound = player.maxStrength != null ? player.maxStrength : 99;
     player.strength = Math.max(30, Math.min(upperBound, player.strength + rate));
@@ -52,7 +53,7 @@ function applyAttributeChange(player, rate){
       ? player.maxAttributes[a] : ATTRIBUTE_MAX;
     // Der Trainingsfokus wirkt nur auf das Wachstum, nicht auf den Abbau —
     // sonst wuerde ein Schwerpunkt alte Spieler zusaetzlich bestrafen.
-    const fokusRate = rate > 0
+    const fokusRate = rate > 0 && !ohneIdee
       ? rate * getTrainingAttributeFactor(a)
       : rate;
     const next = player.attributes[a] + fokusRate;
@@ -107,9 +108,9 @@ function getRetrainMatchdays(player, pos){
 }
 
 function canRetrain(player, pos){
-  if(player.pos === "TW" || pos === "TW") return "Torhüter lassen sich nicht umschulen.";
-  if(pos === player.pos || (player.altPos || []).includes(pos)) return "Position bereits gelernt.";
-  if((player.altPos || []).length >= SECONDARY_POS_MAX) return `Höchstens ${SECONDARY_POS_MAX} Zweitpositionen.`;
+  if(player.pos === "TW" || pos === "TW") return "Ein Torwart bleibt Torwart.";
+  if(pos === player.pos || (player.altPos || []).includes(pos)) return "Das kann er schon.";
+  if((player.altPos || []).length >= SECONDARY_POS_MAX) return "Noch eine Position kriegt er nicht in den Kopf.";
   if(!POSITION_ORDER.includes(pos)) return "Unbekannte Position.";
   return null;
 }
@@ -118,7 +119,7 @@ function startRetraining(player, pos){
   const grund = canRetrain(player, pos);
   if(grund) return { success: false, message: grund };
   player.retrain = { pos, progress: 0 };
-  return { success: true, message: `${player.name} lernt ${pos} (etwa ${getRetrainMatchdays(player, pos)} Spieltage).` };
+  return { success: true, message: `${player.name} lernt ${POSITION_NAMES[pos]}. Dauert etwa ${getRetrainMatchdays(player, pos)} Spieltage.` };
 }
 
 function cancelRetraining(player){
@@ -180,6 +181,11 @@ function isContractExpiring(player){
   return getContractYears(player) <= 1;
 }
 
+// Jahr, in dem der Vertrag endet.
+function getContractEnd(player){
+  return gameState.season + Math.max(1, getContractYears(player));
+}
+
 // Am Saisonende laeuft jeder Vertrag ein Jahr ab. Wer bei null ankommt,
 // verlaesst den Verein ablosefrei.
 function processContracts(squad){
@@ -199,15 +205,15 @@ function processContracts(squad){
 function getRenewalTerms(gameState, player){
   if(player.isOnLoan) return { refused: true, reason: `Gehört ${player.loan.club}.` };
   if(player.age >= RETIREMENT_FORCED_AGE - 1){
-    return { refused: true, reason: `${player.name} beendet seine Karriere.` };
+    return { refused: true, reason: `${player.name} hört im Sommer auf.` };
   }
   const stimmung = getMorale(player);
   const treu = hasTrait(player, "treu");
   if(stimmung < MORALE_UNHAPPY_THRESHOLD - (treu ? 15 : 0)){
-    return { refused: true, reason: `${player.name} lehnt ab (unzufrieden).` };
+    return { refused: true, reason: `${player.name} will hier nur noch weg.` };
   }
   if(!treu && player.strength > getTransferInterestLimit(gameState)){
-    return { refused: true, reason: `${player.name} lehnt ab (will zu einem größeren Verein).` };
+    return { refused: true, reason: `${player.name} will zu einem größeren Verein.` };
   }
 
   const team = teamRating(gameState.squad, gameState.matchday + 1);
@@ -239,7 +245,7 @@ function renewContract(gameState, playerId, jahre){
 
   const deduction = deductFromBudget(gameState.budget, option.handgeld);
   if(!deduction.success){
-    return { success:false, message:`Handgeld von ${fmtMoney(option.handgeld)} nicht bezahlbar (verfügbar: ${fmtMoney(gameState.budget)}).` };
+    return { success:false, message:sayTooExpensive(option.handgeld) };
   }
 
   gameState.budget = deduction.newBudget;
@@ -248,7 +254,7 @@ function renewContract(gameState, playerId, jahre){
   const plus = Math.round((option.faktor - 1) * 100);
   return {
     success: true, fee: option.handgeld,
-    message: `📝 ${player.name} verlängert um ${option.jahre} Jahr${option.jahre === 1 ? "" : "e"}. Handgeld ${fmtMoney(option.handgeld)}${plus > 0 ? `, Gehalt +${plus} %` : ""}.`
+    message: `${player.name} verlängert bis ${getContractEnd(player)}. Handgeld: ${fmtMoney(option.handgeld)}${plus > 0 ? `, Gehalt +${plus} %` : ""}.`
   };
 }
 

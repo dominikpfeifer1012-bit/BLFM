@@ -173,11 +173,13 @@ function removeOffer(gameState, offerId){
   gameState.incomingOffers = ensureOffers(gameState).filter(o => o.id !== offerId);
 }
 
+function saySquadThin(){ return `Unter ${MIN_SQUAD_SIZE} Mann geht hier keiner mehr.`; }
+
 function getSellBlock(gameState, player){
   if(player.isOnLoan) return `${player.name} ist nur geliehen.`;
   const fenster = checkTransferWindow(gameState);
   if(!fenster.open) return fenster.message + ".";
-  if(gameState.squad.includes(player) && !canSellFromSquad(gameState.squad)) return `Unter ${MIN_SQUAD_SIZE} Mann geht nichts.`;
+  if(gameState.squad.includes(player) && !canSellFromSquad(gameState.squad)) return saySquadThin();
   return null;
 }
 
@@ -223,7 +225,7 @@ function acceptIncomingOffer(gameState, offerId){
   const spieler = findOfferPlayer(gameState, o.playerId);
   if(!spieler){ removeOffer(gameState, offerId); return { success: false, message: "Der ist nicht mehr da." }; }
   if(gameState.squad.includes(spieler) && !canSellFromSquad(gameState.squad)){
-    return { success: false, message: `Unter ${MIN_SQUAD_SIZE} Mann geht nichts.` };
+    return { success: false, message: saySquadThin() };
   }
   return transferOut(gameState, spieler, { name: o.club, tier: o.clubTier || "div1" }, { fee: o.fee, rates: o.rates || 1, share: o.share || 0 });
 }
@@ -258,9 +260,9 @@ function transferOut(gameState, spieler, club, paket){
   if(gameState.pool) gameState.pool.players.push(spieler);
   // Andere Angebote fuer denselben Spieler sind damit hinfaellig.
   gameState.incomingOffers = ensureOffers(gameState).filter(x => x.playerId !== spieler.id);
-  const zusatz = [paket.rates > 1 ? `${paket.rates} Raten` : "", paket.share > 0 ? `${paket.share} % Beteiligung` : ""].filter(Boolean).join(", ");
+  const zusatz = (paket.rates > 1 ? ` in ${paket.rates} Raten` : "") + (paket.share > 0 ? `, ${paket.share} % vom Weiterverkauf` : "");
   return { success: true, erloes: netto,
-    message: `${spieler.name} geht für ${fmtMoney(paket.fee)}${zusatz ? ` (${zusatz})` : ""} zu ${club ? club.name : "einem anderen Verein"}.${abzug}` };
+    message: `${spieler.name} geht zu ${club ? club.name : "einem anderen Verein"}. Ablöse: ${fmtMoney(paket.fee)}${zusatz}.${abzug}` };
 }
 
 function rejectIncomingOffer(gameState, offerId){
@@ -276,5 +278,5 @@ function rejectIncomingOffer(gameState, offerId){
     ring(gameState, "spieler", "moveDenied", { verein: o.club }, { w: 75, who: lastName(spieler.name) });
     return { success: true, disappointed: true, message: `${lastName(spieler.name)} wäre gern zu ${o.club} gewechselt.` };
   }
-  return { success: true, message: `Abgesagt: ${o.club} bekommt ${lastName(o.playerName)} nicht.` };
+  return { success: true, message: `${lastName(o.playerName)} bleibt.` };
 }

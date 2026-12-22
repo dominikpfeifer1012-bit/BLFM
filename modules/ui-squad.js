@@ -81,7 +81,7 @@ function renderSquad(gameState){
   let html = `<tr>
     <th class="sortable" onclick="handleSquadSort('pos')">Pos${sortArrow('pos')}</th>
     <th class="sortable" onclick="handleSquadSort('name')">Name${sortArrow('name')}</th>
-    <th class="sortable" onclick="handleSquadSort('strength')">Bew.${sortArrow('strength')}</th>
+    <th class="sortable" onclick="handleSquadSort('strength')">GES${sortArrow('strength')}</th>
     <th class="sortable" onclick="handleSquadSort('age')">Alter${sortArrow('age')}</th>
     <th class="sortable hideMobile" onclick="handleSquadSort('goals')">Tore${sortArrow('goals')}</th>
     <th class="sortable hideMobile" onclick="handleSquadSort('value')">Marktwert${sortArrow('value')}</th>
@@ -144,12 +144,12 @@ function renderSquad(gameState){
     else if(diff < -0.3) trend = ' <span style="color:#e63946;">▼</span>';
 
     const icon = POSITION_ICONS[p.pos] || "";
-    const youthTag = (p.isYouthProduct ? ' <span title="Eigengewächs aus der Jugend">🌱</span>' : "")
+    const youthTag = (p.isYouthProduct ? ' <span title="Eigengewächs">🌱</span>' : "")
       + (p.isOnLoan ? ` <span class="badge reserve" title="Von ${p.loan.club}">Leihe</span>` : "")
       + (p.id === kapitaenId ? ' <span class="badge" style="background:var(--gold); color:#10202C;" title="Kapitän">C</span>' : "");
     const flag = getFlag(p) ? `<span title="${getNationality(p).name}">${getFlag(p)}</span> ` : "";
-    const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Karriereende möglich"' : "";
-    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:var(--fs-xs);" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Umschulung auf ${p.retrain.pos}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractYears(p)} J.</td><td class="status">${statusBadge}</td></tr>`;
+    const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Denkt ans Aufhören"' : "";
+    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:var(--fs-xs);" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Lernt ${POSITION_NAMES[p.retrain.pos]}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractEnd(p)}</td><td class="status">${statusBadge}</td></tr>`;
   });
 
   document.getElementById("squadTable").innerHTML = html;
@@ -264,10 +264,10 @@ function renderRetrainBlock(player){
   if(player.retrain){
     const r = player.retrain, pct = Math.round((r.progress || 0) * 100);
     const rest = Math.max(1, Math.ceil(getRetrainMatchdays(player, r.pos) * (1 - (r.progress || 0))));
-    return `<div style="margin:0 0 14px;"><p class="eyebrow">Umschulung auf ${r.pos}</p>
+    return `<div style="margin:0 0 14px;"><p class="eyebrow">Lernt ${POSITION_NAMES[r.pos]}</p>
       <div style="display:flex; align-items:center; gap:10px;">
         <span class="bar" style="flex:1;"><i style="width:${pct}%;"></i></span>
-        <span class="num" style="font-size:var(--fs-s);">${pct} % · ca. ${rest} ST</span>
+        <span class="num" style="font-size:var(--fs-s);">noch etwa ${rest} Spieltage</span>
         <button class="ghost" onclick="handleCancelRetrain('${player.id}')">Abbrechen</button>
       </div></div>`;
   }
@@ -275,7 +275,7 @@ function renderRetrainBlock(player){
   if(!ziele.length) return "";
   return `<div style="margin:0 0 14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
     <span class="eyebrow" style="margin:0;">Umschulen auf</span>
-    <select id="retrainSelect">${ziele.map(pos => `<option value="${pos}">${pos} · ca. ${getRetrainMatchdays(player, pos)} Spieltage</option>`).join("")}</select>
+    <select id="retrainSelect">${ziele.map(pos => `<option value="${pos}">${pos} · etwa ${getRetrainMatchdays(player, pos)} Spieltage</option>`).join("")}</select>
     <button class="ghost" onclick="handleStartRetrain('${player.id}')">Starten</button></div>`;
 }
 
@@ -463,24 +463,21 @@ function showPlayerDetail(playerId){
   const sellBlock = ausJugend ? null : getSellBlock(gameState, player);
 
   const tags = [];
-  (player.traits || []).forEach(k => { const t = PLAYER_TRAITS[k]; if(t) tags.push(`<span class="profTag" title="${t.text}">${t.icon} ${t.label}</span>`); });
-  if(player.isYouthProduct) tags.push('<span class="profTag gold">🌱 Eigengewächs</span>');
-  if((gameState.legends || []).some(l => l.id === player.id && l.club === gameState.clubName)) tags.push('<span class="profTag gold">🏛️ Vereinslegende</span>');
+  (player.traits || []).forEach(k => { const t = PLAYER_TRAITS[k]; if(t) tags.push(`<span class="profTag" title="${t.text}">${t.label}</span>`); });
+  if(player.isYouthProduct) tags.push('<span class="profTag gold">Eigengewächs</span>');
+  if((gameState.legends || []).some(l => l.id === player.id && l.club === gameState.clubName)) tags.push('<span class="profTag gold">Vereinslegende</span>');
   if(player.clubApps) tags.push(`<span class="profTag">Für uns: ${player.clubApps} Spiele · ${getClubGoals(player)} Tore</span>`);
-  if(isTalentVisible(gameState, player)) tags.push('<span class="profTag gold">✨ Ausnahmetalent</span>');
-  if(player.wantsPerspective === gameState.season) tags.push('<span class="profTag warn">🗣️ Will einen Profivertrag</span>');
-  if(player.adaptSeason === gameState.season) tags.push('<span class="profTag warn">🌍 Eingewöhnung</span>');
-  if(player.scoutedFrom && SCOUT_REGIONS[player.scoutedFrom]) tags.push(`<span class="profTag">🔍 Gesichtet: ${SCOUT_REGIONS[player.scoutedFrom].label}</span>`);
-  if(player.isScoutingFind) tags.push('<span class="profTag gold">🔍 Scouting-Fund</span>');
-  if(player.isOnLoan) tags.push(`<span class="profTag">🔁 Geliehen von ${player.loan.club}</span>`);
+  if(isTalentVisible(gameState, player)) tags.push('<span class="profTag gold">Ausnahmetalent</span>');
+  if(player.wantsPerspective === gameState.season) tags.push('<span class="profTag warn">Will einen Profivertrag</span>');
+  if(player.adaptSeason === gameState.season) tags.push('<span class="profTag warn">Hat noch Heimweh</span>');
+  if(player.scoutedFrom && SCOUT_REGIONS[player.scoutedFrom]) tags.push(`<span class="profTag">Gefunden: ${SCOUT_REGIONS[player.scoutedFrom].label}</span>`);
+  if(player.isScoutingFind) tags.push('<span class="profTag gold">Geheimtipp</span>');
+  if(player.isOnLoan) tags.push(`<span class="profTag">Geliehen von ${player.loan.club}</span>`);
   if(player.sellOn) tags.push(`<span class="profTag">${player.sellOn.pct} % Weiterverkauf an ${player.sellOn.club}</span>`);
-  if(player.promise && !player.promise.broken) tags.push(`<span class="profTag">🤝 Zugesagt: ${DEAL_ROLES[player.promise.role].label}</span>`);
-  if(fatigue > 0) tags.push(`<span class="profTag warn">🥵 Müde -${fmtNum(fatigue)}</span>`);
-  if(player.age >= RETIREMENT_MIN_AGE) tags.push('<span class="profTag warn">Karriereende möglich</span>');
-  if(isContractExpiring(player)) tags.push('<span class="profTag warn">📝 Vertrag läuft aus</span>');
-  if(getMorale(player) < MORALE_UNHAPPY_THRESHOLD){
-    tags.push(`<span class="profTag warn">${getMoraleLabel(player).icon} ${getMoraleLabel(player).text}</span>`);
-  }
+  if(player.promise && !player.promise.broken) tags.push(`<span class="profTag">Versprochen: ${DEAL_ROLES[player.promise.role].label}</span>`);
+  if(fatigue > 0) tags.push(`<span class="profTag warn">Müde, −${fmtNum(fatigue)}</span>`);
+  if(player.age >= RETIREMENT_MIN_AGE) tags.push('<span class="profTag warn">Denkt ans Aufhören</span>');
+  if(isContractExpiring(player)) tags.push('<span class="profTag warn">Vertrag läuft aus</span>');
 
   const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
   const potE = getPotentialEstimate(gameState, player);
@@ -492,7 +489,7 @@ function showPlayerDetail(playerId){
         <h3>${player.name}</h3>
         <p class="muted" style="margin:0;">${POSITION_ICONS[player.pos] || ""} ${player.pos}${(player.altPos || []).length ? ` (auch ${player.altPos.join(", ")})` : ""} · ${player.age} Jahre${nat ? ` · ${nat.name}` : ""}</p>
       </div>
-      <div class="profRating"><div class="v">${Math.round(player.strength)}</div><div class="k">Bewertung</div></div>
+      <div class="profRating"><div class="v">${Math.round(player.strength)}</div><div class="k">GES</div></div>
     </div>
     ${renderRetrainBlock(player)}
 
@@ -523,37 +520,35 @@ function showPlayerDetail(playerId){
     <p class="muted" style="margin:0 0 16px;">
       Start <span class="num">${Math.round(player.baseStrength)}</span> ·
       jetzt <span class="num">${Math.round(player.strength)}</span> ·
-      Potenzial <span class="num">${potE.exact ? potE.lo : `${potE.lo}–${potE.hi}`}</span>${potE.exact ? "" : ' <span title="Einschätzung der Jugendtrainer; wird mit der Zeit genauer">(Schätzung)</span>'}
+      Potenzial <span class="num">${potE.exact ? potE.lo : `${potE.lo}–${potE.hi}`}</span>
     </p>
     ${renderMentorBlock(gameState, player)}
 
     <div class="statGrid">
       ${stat("Marktwert", fmtMoney(player.value))}
-      ${stat("Gehalt", fmtMoney(getPlayerSalary(player)), player.salaryFactor > 1.01 ? `pro Saison · ${Math.round((player.salaryFactor - 1) * 100)} % ausgehandelt` : "pro Saison")}
+      ${stat("Gehalt", fmtMoney(getPlayerSalary(player)), "pro Saison")}
       ${stat("Tore", player.goalsSeason || 0, "diese Saison")}
       ${stat("Notenschnitt", fmtGrade(getAverageGrade(player)), player.gradeCount ? `${player.gradeCount} Spiele${player.motmCount ? ` · ${player.motmCount}× bester Spieler` : ""}` : "")}
-      ${stat("Gelbe Karten", player.yellowCards || 0)}
-      ${stat("In Folge", player.consecutiveStarts || 0, "in der Startelf")}
-      ${stat("Vertrag", `${getContractYears(player)} J.`, isContractExpiring(player) ? "läuft aus" : "Restlaufzeit")}
-      ${stat("Stimmung", `${getMoraleLabel(player).icon} ${Math.round(getMorale(player))}`,
-        (() => { const e = getMoraleStrengthEffect(player);
-          return Math.abs(e) >= 0.1 ? `${e > 0 ? "+" : "−"}${Math.abs(e).toFixed(1).replace(".", ",")} Stärke` : ""; })())}
+      ${stat("Gelbe", player.yellowCards || 0)}
+      ${stat("Am Stück", player.consecutiveStarts || 0, "in der Startelf")}
+      ${stat("Vertrag", `bis ${getContractEnd(player)}`, isContractExpiring(player) ? "läuft aus" : "")}
+      ${stat("Stimmung", `${getMoraleLabel(player).icon} ${Math.round(getMorale(player))}`, getMoraleLabel(player).text)}
     </div>
 
     ${ausJugend ? `
       <div style="margin-top:12px;">
-        <button onclick="handlePromoteYouth('${player.id}')">⬆ In den Profikader</button>
+        <button onclick="handlePromoteYouth('${player.id}')">Hochziehen</button>
         ${isReadyForPromotion(gameState, player) ? "" : `<p class="muted" style="margin:8px 0 0; font-size:var(--fs-s);">Noch nicht auf Profiniveau.</p>`}
       </div>` : `
     <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-      ${player.id !== (getCaptain(gameState) || {}).id ? `<button class="ghost" onclick="handleSetCaptain('${player.id}')">©️ Zum Kapitän</button>` : `<span class="badge" style="background:var(--gold); color:#10202C; align-self:center;">Kapitän</span>`}
+      ${player.id !== (getCaptain(gameState) || {}).id ? `<button class="ghost" onclick="handleSetCaptain('${player.id}')">Zum Kapitän machen</button>` : `<span class="badge" style="background:var(--gold); color:#10202C; align-self:center;">Kapitän</span>`}
       ${player.isOnLoan
         ? player.loan.option ? `<button class="ghost" onclick="openLoanOption('${player.id}')"${player.loan.option > gameState.budget ? " disabled" : ""}>Fest verpflichten · ${fmtMoney(player.loan.option)}</button>` : ""
         : `<button class="ghost" onclick="openSaleTable('${player.id}')"${sellBlock ? " disabled" : ""}>Verkaufen</button>`}
       ${player.age <= YOUTH_SQUAD_MAX_AGE && !player.isOnLoan
-        ? `<button class="ghost" onclick="handleDemoteToYouth('${player.id}')">⬇ In die Jugend</button>` : ""}
+        ? `<button class="ghost" onclick="handleDemoteToYouth('${player.id}')">Zur U19</button>` : ""}
       ${player.age <= LOAN_MAX_AGE && !player.isOnLoan
-        ? `<button class="ghost" onclick="handleLoanOut('${player.id}')"${canLoanOut(gameState, player) ? ` disabled title="${canLoanOut(gameState, player)}"` : ""}>🔁 Verleihen</button>` : ""}
+        ? `<button class="ghost" onclick="handleLoanOut('${player.id}')"${canLoanOut(gameState, player) ? ` disabled title="${canLoanOut(gameState, player)}"` : ""}>Verleihen</button>` : ""}
     </div>
     ${sellBlock && !player.isOnLoan ? `<p class="muted" style="margin:8px 0 0;">${sellBlock}</p>` : ""}
     ${renderRenewalBlock(player)}`}
@@ -613,7 +608,7 @@ function renderYouthSquad(gameState){
   if(zahl) zahl.textContent = `${kader.length} von ${getYouthSquadCapacity(gameState)}`;
   const fuss = `<label class="muted" style="display:flex; gap:8px; align-items:center; margin:12px 0 0;">
     <input type="checkbox" onchange="gameState.youthAutoPromote = this.checked;"${gameState.youthAutoPromote ? " checked" : ""}>
-    Bei Personalnot selbst hochziehen</label>`;
+    Der Co-Trainer darf sie bei Personalnot hochziehen</label>`;
 
   if(kader.length === 0){
     el.innerHTML = `<p class="muted" style="margin:0;">Leer. Im Sommer kommt der neue Jahrgang.</p>${fuss}`;
@@ -621,7 +616,7 @@ function renderYouthSquad(gameState){
   }
 
   let html = `<div class="tableWrap"><table>
-    <tr><th>Pos</th><th>Name</th><th class="n">Bew.</th><th class="n">Pot.</th>
+    <tr><th>Pos</th><th>Name</th><th class="n">GES</th><th class="n">POT</th>
     <th class="n">Alter</th><th class="n">Tore</th><th></th></tr>`;
   const tore = (gameState.youth && gameState.youth.scorers) || {};
 
@@ -632,7 +627,7 @@ function renderYouthSquad(gameState){
     const mentor = getMentor(gameState, p);
     const zeichen = (isTalentVisible(gameState, p) ? " ✨" : "")
       + (p.wantsPerspective === gameState.season ? ' <span title="Will einen Profivertrag">🗣️</span>' : "")
-      + (p.adaptSeason === gameState.season ? ' <span title="Eingewöhnung">🌍</span>' : "")
+      + (p.adaptSeason === gameState.season ? ' <span title="Hat noch Heimweh">🌍</span>' : "")
       + (mentor ? ` <span title="Mentor: ${mentor.name}">🤝</span>` : "");
     html += `<tr class="rowLink" onclick="showPlayerDetail('${p.id}')">
       <td><b>${POSITION_ICONS[p.pos] || ""} ${p.pos}</b></td>
@@ -669,7 +664,7 @@ function renderYouthIntakeModal(){
         </span>
         <span style="text-align:right;">
           <span class="lineupValue">${Math.round(p.strength)}</span>
-          <br><span style="font-size:var(--fs-xs); color:${empf.stars >= 4 ? "var(--win)" : "var(--ink-faint)"};" title="Einschätzung der Jugendtrainer">Potenzial ${e.exact ? e.lo : `${e.lo}–${e.hi}`}</span>
+          <br><span style="font-size:var(--fs-xs); color:${empf.stars >= 4 ? "var(--win)" : "var(--ink-faint)"};">Potenzial ${e.exact ? e.lo : `${e.lo}–${e.hi}`}</span>
           <br>${starText(empf.stars)}
         </span>
         ${p.__gewaehlt ? '<span class="badge win" style="margin-left:8px;">bleibt</span>' : ""}
@@ -716,10 +711,10 @@ function renderRenewalBlock(player){
   if(terms.refused){
     return `<div class="renewBox"><p class="eyebrow">Vertrag</p><p class="muted" style="margin:4px 0 0;">${terms.reason}</p></div>`;
   }
-  return `<div class="renewBox"><p class="eyebrow">Vertragsverlängerung · Gehalt +${Math.round(terms.aufschlag * 100)} %</p>
+  return `<div class="renewBox"><p class="eyebrow">Verlängern</p>
     <div class="renewOptions">${terms.optionen.map(o => {
       const plus = Math.round((o.faktor - 1) * 100);
       return `<button class="ghost" onclick="handleRenewContract('${player.id}', ${o.jahre})"${o.handgeld > gameState.budget ? " disabled" : ""}>
-        +${o.jahre} J. · ${fmtMoney(o.handgeld)}<span class="renewSub">Gehalt ${plus > 0 ? "+" + plus + " %" : "gleich"}</span></button>`;
+        bis ${gameState.season + getContractYears(player) + o.jahre} · ${fmtMoney(o.handgeld)}<span class="renewSub">Gehalt ${plus > 0 ? "+" + plus + " %" : "gleich"}</span></button>`;
     }).join("")}</div></div>`;
 }

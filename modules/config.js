@@ -1029,6 +1029,12 @@ const POOL_DEV_DECLINE = 1.6;
 // Vereinsniveau und waechst dann darueber hinaus, steigt der Bestandsschnitt
 // von Saison zu Saison an.
 const POOL_INTAKE_BELOW_CLUB = 4;
+// Bis hierhin ist ein Teenager glaubhaft, darueber wird gestaucht: Wer einmal
+// 85 wird, steht mit 17 noch bei 76 und waechst bis 23 hinein. Ausgewachsene
+// Kader sind davon nicht betroffen, dort werden zu Starke einfach aelter.
+const TEEN_LEVEL = { 16: 67, 17: 71, 18: 75, 19: 79, 20: 82, 21: 85, 22: 88 };
+const TEEN_SQUEEZE = 0.4;
+const TEEN_OUTLIER = 4;
 
 // ============================================
 // Jugendmannschaft

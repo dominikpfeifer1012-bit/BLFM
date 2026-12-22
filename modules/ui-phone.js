@@ -97,10 +97,10 @@ function formatThreadDay(m){
 
 function openContracts(){
   showPage("profis");
-  document.getElementById("contractCard").scrollIntoView({ block: "center" });
+  scrollToCard("contractCard");
 }
 
 function openYouth(){
   showPage("jugend");
-  document.getElementById("prospectPanel").scrollIntoView({ block: "center" });
+  scrollToCard("prospectPanel");
 }
