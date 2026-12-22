@@ -13,7 +13,7 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector("meta[na
 // Versionskennung: steht auch an jedem Modul (?v=) und in config.js (GAME_BUILD).
 // Bei jeder Aenderung an den Modulen erhoehen, sonst mischt der Browser alte
 // und neue Dateien aus seinem Speicher (siehe tests/test_build.js).
-window.BLFM_BUILD = "19";
+window.BLFM_BUILD = "20";
 // Anzeigegroesse je Geraet (wie der Browser-Zoom), vor dem ersten Zeichnen.
 // Standard 80 %: kompakter, mehr auf einen Blick.
 (function(){
@@ -35,7 +35,7 @@ window.BLFM_BUILD = "19";
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230B1620'/%3E%3Ctext y='.85em' x='8' font-size='78'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <!-- Schriften liegen lokal in modules/fonts.css — kein Internet noetig. -->
-<link rel="stylesheet" href="modules/fonts.css?v=19">
+<link rel="stylesheet" href="modules/fonts.css?v=20">
 <style>
 :root{
   --bg:#0B1620; --bg-deep:#071019;
@@ -74,6 +74,9 @@ h1{ font-size:30px; } h2{ font-size:23px; } h3{ font-size:17px; } h4{ font-size:
   border:1px solid rgba(252,163,17,.45); background:rgba(252,163,17,.1); border-radius:var(--r-sm); font-size:var(--fs-m); }
 .warnBox button.ghost{ border-color:#FCA311; color:#FCA311; }
 .filterBar label select,.filterBar label input:not([type=checkbox]){ margin-left:6px; }
+.salaryFrame{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin:10px 0; font-size:var(--fs-m); color:var(--ink-dim); }
+.salaryFrame b{ color:var(--ink); }
+.salaryFrame .bar{ flex:1 1 120px; }
 .warnLine{ margin:10px 0 0; font-size:var(--fs-m); color:#FCA311; }
 .formMini{ margin-top:8px; display:flex; gap:3px; }
 .formMini .badge{ flex:1 1 0; max-width:26px; min-width:0; padding:2px 0; text-align:center; letter-spacing:0; }
@@ -626,6 +629,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
           <div class="card" style="--o:4;">
             <div class="cardHead"><h3>Team</h3></div>
             <div class="statGrid" id="squadStats"></div>
+            <div id="salaryFrameLine"></div>
             <span id="teamRatingLine" hidden></span>
             <span id="budgetLine" hidden></span>
             <span id="salaryLine" hidden></span>
@@ -907,56 +911,56 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<script src="modules/clubs-intl.js?v=19"></script>
-<script src="modules/config.js?v=19"></script>
-<script src="modules/names.js?v=19"></script>
-<script src="modules/players.js?v=19"></script>
-<script src="modules/squad.js?v=19"></script>
-<script src="modules/morale.js?v=19"></script>
-<script src="modules/development.js?v=19"></script>
-<script src="modules/budget.js?v=19"></script>
-<script src="modules/transfermarkt.js?v=19"></script>
-<script src="modules/pool.js?v=19"></script>
-<script src="modules/offers.js?v=19"></script>
-<script src="modules/youth.js?v=19"></script>
-<script src="modules/match.js?v=19"></script>
-<script src="modules/match-events.js?v=19"></script>
-<script src="modules/league.js?v=19"></script>
-<script src="modules/board.js?v=19"></script>
-<script src="modules/facilities.js?v=19"></script>
-<script src="modules/finance.js?v=19"></script>
-<script src="modules/press.js?v=19"></script>
-<script src="modules/records.js?v=19"></script>
-<script src="modules/league-life.js?v=19"></script>
-<script src="modules/custom-data.js?v=19"></script>
-<script src="modules/cup.js?v=19"></script>
-<script src="modules/uefa.js?v=19"></script>
-<script src="modules/jobs.js?v=19"></script>
-<script src="modules/career.js?v=19"></script>
-<script src="modules/identity.js?v=19"></script>
-<script src="modules/legends.js?v=19"></script>
-<script src="modules/traits.js?v=19"></script>
-<script src="modules/philosophy.js?v=19"></script>
-<script src="modules/academy.js?v=19"></script>
-<script src="modules/scouting.js?v=19"></script>
-<script src="modules/youth-comps.js?v=19"></script>
-<script src="modules/ui-core.js?v=19"></script>
-<script src="modules/ui-header.js?v=19"></script>
-<script src="modules/ui-squad.js?v=19"></script>
-<script src="modules/ui-market.js?v=19"></script>
-<script src="modules/ui-competitions.js?v=19"></script>
-<script src="modules/ui-uefa.js?v=19"></script>
-<script src="modules/ui-stats.js?v=19"></script>
-<script src="modules/ui-academy.js?v=19"></script>
-<script src="modules/ui-match.js?v=19"></script>
-<script src="modules/halftime.js?v=19"></script>
-<script src="modules/ui-save.js?v=19"></script>
-<script src="modules/save.js?v=19"></script>
-<script src="modules/game-state.js?v=19"></script>
-<script src="modules/game-loop.js?v=19"></script>
-<script src="modules/game-competitions.js?v=19"></script>
-<script src="modules/game-season.js?v=19"></script>
-<script src="modules/game-actions.js?v=19"></script>
+<script src="modules/clubs-intl.js?v=20"></script>
+<script src="modules/config.js?v=20"></script>
+<script src="modules/names.js?v=20"></script>
+<script src="modules/players.js?v=20"></script>
+<script src="modules/squad.js?v=20"></script>
+<script src="modules/morale.js?v=20"></script>
+<script src="modules/development.js?v=20"></script>
+<script src="modules/budget.js?v=20"></script>
+<script src="modules/transfermarkt.js?v=20"></script>
+<script src="modules/pool.js?v=20"></script>
+<script src="modules/offers.js?v=20"></script>
+<script src="modules/youth.js?v=20"></script>
+<script src="modules/match.js?v=20"></script>
+<script src="modules/match-events.js?v=20"></script>
+<script src="modules/league.js?v=20"></script>
+<script src="modules/board.js?v=20"></script>
+<script src="modules/facilities.js?v=20"></script>
+<script src="modules/finance.js?v=20"></script>
+<script src="modules/press.js?v=20"></script>
+<script src="modules/records.js?v=20"></script>
+<script src="modules/league-life.js?v=20"></script>
+<script src="modules/custom-data.js?v=20"></script>
+<script src="modules/cup.js?v=20"></script>
+<script src="modules/uefa.js?v=20"></script>
+<script src="modules/jobs.js?v=20"></script>
+<script src="modules/career.js?v=20"></script>
+<script src="modules/identity.js?v=20"></script>
+<script src="modules/legends.js?v=20"></script>
+<script src="modules/traits.js?v=20"></script>
+<script src="modules/philosophy.js?v=20"></script>
+<script src="modules/academy.js?v=20"></script>
+<script src="modules/scouting.js?v=20"></script>
+<script src="modules/youth-comps.js?v=20"></script>
+<script src="modules/ui-core.js?v=20"></script>
+<script src="modules/ui-header.js?v=20"></script>
+<script src="modules/ui-squad.js?v=20"></script>
+<script src="modules/ui-market.js?v=20"></script>
+<script src="modules/ui-competitions.js?v=20"></script>
+<script src="modules/ui-uefa.js?v=20"></script>
+<script src="modules/ui-stats.js?v=20"></script>
+<script src="modules/ui-academy.js?v=20"></script>
+<script src="modules/ui-match.js?v=20"></script>
+<script src="modules/halftime.js?v=20"></script>
+<script src="modules/ui-save.js?v=20"></script>
+<script src="modules/save.js?v=20"></script>
+<script src="modules/game-state.js?v=20"></script>
+<script src="modules/game-loop.js?v=20"></script>
+<script src="modules/game-competitions.js?v=20"></script>
+<script src="modules/game-season.js?v=20"></script>
+<script src="modules/game-actions.js?v=20"></script>
 
 </body>
 </html>

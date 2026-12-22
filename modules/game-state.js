@@ -54,6 +54,8 @@ function startCareer(){
     budget: calculateStartingBudget(clubBase.strength),
     lineup: {},
     clubStature: clubBase.strength,
+    clubAmbition: clubBase.strength,
+    clubReserve: 0,
     liveMatches: true,
     formation: DEFAULT_FORMATION,
     tactic: DEFAULT_TACTIC,

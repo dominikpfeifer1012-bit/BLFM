@@ -40,7 +40,7 @@ function renderAcademyPanel(gameState){
     return `<div style="padding:10px 0; border-bottom:1px solid var(--line);">
       <div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px;">
         <span><b>${p.icon} ${p.label}</b> <span class="muted" style="font-size:var(--fs-s);">Stufe ${stufe}/${ACADEMY_LEVELS}</span></span>
-        <button class="ghost" onclick="handleUpgradeAcademy('${key}')"${kosten === null || kosten > gameState.budget ? " disabled" : ""}>
+        <button class="ghost" onclick="handleUpgradeAcademy('${key}')"${kosten === null || !canAffordProject(gameState, kosten) ? " disabled" : ""}>
           ${kosten === null ? "Ausgebaut" : (key === "coaches" ? "Verpflichten · " : "Ausbauen · ") + fmtMoney(kosten)}</button>
       </div>
       <div style="display:flex; gap:3px; margin:7px 0 5px;">${balken}</div>

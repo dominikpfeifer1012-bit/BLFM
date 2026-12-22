@@ -10,7 +10,7 @@ function neueWelt(){
   const win=dom.window;
   const errors=[]; win.addEventListener("error",e=>errors.push(e.message));
   win.eval("try{localStorage.clear();}catch(e){}");
-  win.eval(code+"\nwindow.K={JOB_VACANCY_SHARE};");
+  win.eval(code+"\nwindow.K={JOB_MAX_APPLICATIONS,JOB_APPROACH_MARGIN};");
   win.__errors=errors;
   return win;
 }
@@ -23,6 +23,7 @@ function check(l,fn){ try{ const r=fn(); const ok=r===true||r===undefined;
 
 const w=neueWelt();
 const $=id=>w.document.getElementById(id);
+const K_MARGIN=()=>w.K.JOB_APPROACH_MARGIN;
 $("clubSelect").value="FC Bayern München"; w.startCareer();
 const gs=w.gameState; gs.liveMatches=false; gs.pressConferences=false;
 const schliessen=()=>{ w.closeLiveMatch(); w.document.querySelectorAll(".modalOverlay.show").forEach(e=>e.classList.remove("show")); };
@@ -33,14 +34,16 @@ check("Tab Jobs ist da und zeigt den Stellenmarkt", () => {
   const tab=[...w.document.querySelectorAll(".tabBtn")].some(b=>b.textContent.includes("Jobs"));
   return tab && $("jobMarket").innerHTML.includes("Trainer-Ruf") ? true : "Tab oder Inhalt fehlt";
 });
-check("Freie Stellen in allen Ländern, eigener Verein nicht dabei", () => {
+check("Zu Saisonbeginn höchstens eine freie Stelle je Liga, eigener Verein nicht dabei", () => {
   const l=w.getJobList(gs), offen=l.filter(c=>c.open);
   const laender=new Set(offen.map(c=>c.country));
   if(l.some(c=>c.name===gs.clubName)) return "eigener Verein gelistet";
-  return offen.length>20 && laender.size>=4 ? true : `${offen.length} offen, ${laender.size} Länder`;
+  const jeLiga={}; offen.forEach(c=>jeLiga[c.division]=(jeLiga[c.division]||0)+1);
+  return offen.length>=2 && offen.length<=gs.leaguePools.length && Object.values(jeLiga).every(n=>n===1) ? true : `${offen.length} offen, ${laender.size} Länder`;
 });
 check("Neu im Amt zählt nur der Ruf", () => {
   gs.board.patience=80;
+  const jm=w.ensureJobMarket(gs); if(!jm.vacancies.includes("Real Madrid")) jm.vacancies.push("Real Madrid");
   const real=w.getJobList(gs).find(c=>c.name==="Real Madrid");
   return real.chance===0 ? true : `Chance ${real.chance}`;
 });
@@ -67,6 +70,19 @@ check("Bewerbung: Zusage wird gespeichert, keine zweite Bewerbung", () => {
   if(!r.accepted) return r.message;
   return !w.applyForJob(gs,"Real Madrid").success ? true : "doppelt beworben";
 });
+check("Höchstens drei Bewerbungen je Saison", () => {
+  const jm=w.ensureJobMarket(gs), sicher=JSON.stringify(jm);
+  const klein=w.getJobList(gs).filter(c=>c.strength<70 && !c.status).slice(0,4); klein.forEach(c=>{ if(!jm.vacancies.includes(c.name)) jm.vacancies.push(c.name); });
+  const r=klein.map(c=>w.applyForJob(gs,c.name).success); gs.jobMarket=JSON.parse(sicher); gs.board.patience=90;
+  return r.join()==="true,true,false,false" ? true : r.join();
+});
+check("Mit viel Ruf geht eine Anfrage auch bei besetztem Posten", () => {
+  const rep=gs.reputation, ziel=w.getJobList(gs).filter(c=>!c.open && !c.status).sort((a,b)=>b.strength-a.strength)[0];
+  gs.reputation=ziel.requirement+K_MARGIN()-1; const knapp=w.getJobList(gs).find(c=>c.name===ziel.name).chance;
+  gs.reputation=Math.min(100,ziel.requirement+K_MARGIN()+5); const genug=w.getJobList(gs).find(c=>c.name===ziel.name).chance; w.renderJobMarket(gs); w.setJobFilter("onlyOpen",false);
+  const knopf=/Anfragen/.test($("jobMarket").innerHTML); w.setJobFilter("onlyOpen",true); gs.reputation=rep;
+  return knapp===0 && genug>0 && genug<=0.5 && knopf ? true : `${knapp} / ${genug} / ${knopf}`;
+});
 gs.seasonHistory=gs.seasonHistory.filter(h=>!h.test);
 check("Besetzte Stelle: keine Bewerbung möglich", () => {
   const besetzt=w.getJobList(gs).find(c=>!c.open);
@@ -77,6 +93,8 @@ console.log("\n--- Saisonende und Wechsel ---");
 gs.board.patience=95;
 let n=0;
 while(n++<200 && !gs.seasonEnded){ w.runNextEvent(); schliessen(); gs.board.patience=Math.max(gs.board.patience,60); }
+check("Im Lauf der Saison werden weitere Stellen frei, aber keine Flut", () => {
+  const offen=w.getJobList(gs).filter(c=>c.open).length; return offen>=8 && offen<=40 ? true : `${offen} offen`; });
 check("Zusage steht am Saisonende bei den Angeboten", () =>
   (gs.successOffers||[]).some(o=>o.name==="Real Madrid") ? true : JSON.stringify((gs.successOffers||[]).map(o=>o.name)));
 check("Wechsel zu Real Madrid in die LaLiga", () => {

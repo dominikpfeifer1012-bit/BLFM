@@ -120,7 +120,7 @@ function getAcademyUpgradeCost(gameState, part){
   const a = ensureAcademy(gameState);
   const stufe = a[part] || 0;
   if(stufe >= ACADEMY_LEVELS) return null;
-  return ACADEMY_PARTS[part].costs[stufe];
+  return scaleProjectCost(gameState, ACADEMY_PARTS[part].costs[stufe]);
 }
 
 function upgradeAcademy(gameState, part){
@@ -128,8 +128,7 @@ function upgradeAcademy(gameState, part){
   const a = ensureAcademy(gameState);
   const kosten = getAcademyUpgradeCost(gameState, part);
   if(kosten === null) return { success: false, message: `${ACADEMY_PARTS[part].label} ist voll ausgebaut.` };
-  if(kosten > gameState.budget) return { success: false, message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
-  gameState.budget -= kosten;
+  if(!payForProject(gameState, kosten).success) return { success: false, message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
   a[part] += 1;
   const text = `${ACADEMY_PARTS[part].icon} ${ACADEMY_PARTS[part].label} auf Stufe ${a[part]} — ${fmtMoney(kosten)}.`;
   addAcademyLog(gameState, text, ACADEMY_PARTS[part].icon);

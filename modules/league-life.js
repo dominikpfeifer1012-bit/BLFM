@@ -61,14 +61,16 @@ function checkCoachChanges(gameState){
       const ehemalig = pickFormerPlayerAsCoach(gameState, t.name);
       const neu = ehemalig || Object.assign(generateCoachName(getCountryConfig(land).nat), { since: gameState.season });
       gameState.coaches[t.name] = neu;
+      const offen = Math.random() < JOB_INTERIM_CHANCE && openVacancy(gameState, t.name);
       if(ehemalig){
         addNews(gameState, `${neu.name}, früher dein Spieler bei ${ehemalig.formerClub}, ist neuer Trainer von ${t.name}.`, "🎓");
         return;
       }
       // Nachrichten nur aus dem eigenen Land, sonst wird die Liste zur Flut.
-      if(land === getOwnCountry(gameState)) addNews(gameState, `${t.name} trennt sich nach Platz ${sortiert.indexOf(t) + 1} von ${alt ? alt.name : "seinem Trainer"}. Nachfolger: ${neu.name}.`, "🔄");
+      if(land === getOwnCountry(gameState)) addNews(gameState, `${t.name} trennt sich nach Platz ${sortiert.indexOf(t) + 1} von ${alt ? alt.name : "seinem Trainer"}. ${offen ? `${neu.name} übernimmt bis zum Sommer.` : `Nachfolger: ${neu.name}.`}`, "🔄");
     });
   });
+  if(gameState.matchday === getBoardCheckpoints(gameState)[1]) openLateVacancies(gameState);
 }
 
 // Andere Vereine handeln untereinander, wenn ein Transferfenster aufgeht.

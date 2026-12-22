@@ -49,7 +49,7 @@ modules/                        40 Module, klassische Skripte ohne Bundler
   ui-*.js                       Oberflaeche, nach Bereichen getrennt
   game-*.js                     Spielablauf, Zustand, Eingaben
   fonts.css                     Schriften lokal eingebettet
-tests/                          20 Testsuiten fuer Node
+tests/                          21 Testsuiten fuer Node
 ```
 
 Die Module werden als klassische Skripte geladen, nicht als ES-Module. Das ist

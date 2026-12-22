@@ -18,12 +18,48 @@ function getSeasonGoal(clubStrength, division){
   return list.find(g => clubStrength >= g.minStrength) || list[list.length - 1];
 }
 
-// Der Vorstand misst am Kader, nicht nur am Ruf: wer kraeftig aufruestet,
-// soll auch mehr liefern. Sonst blieb ein Verein mit Teamstaerke 89 beim
-// Ziel "Mittelfeld", weil die Vereinsstaerke nur langsam nachzieht.
+// Der Vorstand misst am Kader und am Anspruch des Vereins: Wer aufruestet,
+// soll mehr liefern, und wer den Kader verfallen laesst, wird trotzdem an der
+// Groesse des Vereins gemessen.
 function getBoardReferenceStrength(gameState){
   const kader = (gameState.squad || []).length ? teamRating(gameState.squad, 1) : 0;
-  return Math.max(getOwnClubStrength(gameState), kader);
+  return Math.max(getOwnClubStrength(gameState), kader, getClubAmbition(gameState));
+}
+
+// ---------- Anspruch des Vereins ----------
+
+function getClubAmbition(gameState){
+  if(gameState.clubAmbition != null) return gameState.clubAmbition;
+  return gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
+}
+
+// Beim Antritt: ein gefallener Grosser will zurueck (Fundament des Vereins).
+function getInitialAmbition(club){
+  return Math.round(Math.max(club.strength, club.baseStrength || 0) * 10) / 10;
+}
+
+// Aeltere Spielstaende: das beste Standing der letzten Jahre beim selben
+// Verein, je Jahr um den ueblichen Rueckgang vermindert.
+function ensureClubAmbition(gameState){
+  if(gameState.clubAmbition != null) return gameState.clubAmbition;
+  let anspruch = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
+  (gameState.seasonHistory || []).slice(-8).forEach(h => {
+    if(h.club === gameState.clubName && h.stature != null){
+      anspruch = Math.max(anspruch, h.stature - AMBITION_MAX_FALL * Math.max(0, gameState.season - h.season));
+    }
+  });
+  gameState.clubAmbition = Math.round(anspruch * 10) / 10;
+  return gameState.clubAmbition;
+}
+
+function updateClubAmbition(gameState){
+  const vorher = ensureClubAmbition(gameState);
+  const abstand = gameState.clubStature - vorher;
+  let neu = vorher;
+  if(abstand > 0) neu += Math.min(AMBITION_MAX_RISE, abstand * AMBITION_RISE_SHARE);
+  else if(gameState.budget < getUsualTransferBudget(gameState)) neu += Math.max(-AMBITION_MAX_FALL, abstand);
+  gameState.clubAmbition = Math.round(neu * 10) / 10;
+  return gameState.clubAmbition;
 }
 
 function createFreshBoard(clubStrength, division, carryPatience){
@@ -171,13 +207,7 @@ function generateJobOffers(gameState){
   const rueckfall = [...alle].sort((a, b) => a.strength - b.strength).slice(0, JOB_OFFER_COUNT * 2);
   const auswahl = shuffleArray(pool.length > 0 ? pool : rueckfall).slice(0, JOB_OFFER_COUNT);
 
-  return auswahl.map(c => ({
-    name: c.name,
-    strength: c.strength,
-    division: c.division,
-    goal: getSeasonGoal(c.strength, c.division),
-    budget: getClubStartBudget(gameState, c.name, c.strength)
-  }));
+  return auswahl.map(c => describeJobOffer(gameState, c));
 }
 
 // ---------- Trainer-Ruf und Angebote bei Erfolg ----------
@@ -199,15 +229,33 @@ function getReputationLabel(wert){
        : wert >= 40 ? "Solide" : wert >= 25 ? "Umstritten" : "Angeschlagen";
 }
 
-// Saisonbilanz in Ruf umrechnen: Abschneiden gegenueber dem Ziel, Titel, Auf- und Abstieg.
+// Welchen Ruf eine Platzierung wert ist: so viel, wie der Verein verlangt,
+// der seiner Staerke nach auf diesem Platz stuende.
+function getPerformanceLevel(gameState, position, division){
+  const staerken = (getLeaguePool(gameState, division) || []).map(c => c.strength).sort((a, b) => b - a);
+  if(!staerken.length) return getReputation(gameState);
+  return getJobRequirement(staerken[Math.max(0, Math.min(staerken.length, position) - 1)]);
+}
+
+// Saisonbilanz in Ruf umrechnen. teile: die Gruende fuer Protokoll und Anzeige.
+// Europapokal-Titel zaehlen schon beim Gewinn (uefa.js), hier nicht doppelt.
 function updateReputationForSeason(gameState, info){
-  let delta = (info.target - info.position) * REPUTATION_PER_RANK;
-  if(info.champion) delta += 8;
-  if(info.cupWinner) delta += 5;
-  // Europapokal-Titel zaehlen schon beim Gewinn (uefa.js), hier nicht doppelt.
-  if(info.promoted) delta += 5;
-  if(info.relegated) delta -= 7;
-  return { delta, neu: changeReputation(gameState, Math.max(-12, Math.min(18, delta))) };
+  const teile = [];
+  const plus = (text, wert) => { const w = Math.round(wert * 10) / 10; if(Math.abs(w) >= 0.5) teile.push({ text, wert: w }); };
+  // Wer sein Ziel erreicht, verliert nicht, nur weil die Liga klein ist.
+  if(info.level != null){
+    const zug = (info.level - getReputation(gameState)) * REPUTATION_LEVEL_SHARE;
+    plus("Niveau", info.position <= info.target ? Math.max(REPUTATION_LEVEL_FLOOR, zug) : zug);
+  }
+  plus(info.position <= info.target ? "über Ziel" : "unter Ziel",
+    Math.max(REPUTATION_RANK_MIN, Math.min(REPUTATION_RANK_MAX, (info.target - info.position) * REPUTATION_PER_RANK)));
+  if(info.champion) plus("Meister", REPUTATION_CHAMPION);
+  if(info.cupWinner) plus("Pokalsieg", REPUTATION_CUP);
+  if(info.promoted) plus("Aufstieg", REPUTATION_PROMOTION);
+  if(info.relegated) plus("Abstieg", -REPUTATION_RELEGATION);
+  if(info.growth > 0) plus("Verein entwickelt", Math.min(REPUTATION_GROWTH_MAX, info.growth));
+  const delta = Math.max(-14, Math.min(18, teile.reduce((s, t) => s + t.wert, 0)));
+  return { delta, teile, neu: changeReputation(gameState, delta) };
 }
 
 function generateSuccessOffers(gameState, position, target){
@@ -216,12 +264,12 @@ function generateSuccessOffers(gameState, position, target){
   const chance = Math.min(0.9, 0.2 + (target - position) * 0.12 + (ruf - 40) / 100);
   if(Math.random() > chance) return [];
   const eigene = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
-  const obergrenze = eigene + 4 + ruf / 6;
+  const land = getOwnCountry(gameState), star = ruf >= JOB_STAR_REPUTATION;
   ensureLeaguePools(gameState);
+  // Groessere Vereine, soweit der Ruf traegt. Um einen Startrainer werben auch
+  // gleich grosse Vereine aus dem Ausland.
   const alle = gameState.leaguePools.flatMap((pool, idx) => pool.map(c => ({ name: c.name, strength: c.strength, division: idx + 1 })))
-    .filter(c => c.name !== gameState.clubName && c.strength >= eigene + 3 && c.strength <= obergrenze);
-  return shuffleArray(alle).slice(0, randInt(1, 3)).map(c => ({
-    name: c.name, strength: c.strength, division: c.division,
-    goal: getSeasonGoal(c.strength, c.division), budget: getClubStartBudget(gameState, c.name, c.strength)
-  }));
+    .filter(c => c.name !== gameState.clubName && getJobRequirement(c.strength) <= ruf + JOB_SUCCESS_REP_MARGIN
+      && (c.strength >= eigene + 3 || (star && c.strength >= eigene - 3 && getDivisionCountry(c.division) !== land)));
+  return shuffleArray(alle).slice(0, randInt(1, 3)).map(c => describeJobOffer(gameState, c));
 }

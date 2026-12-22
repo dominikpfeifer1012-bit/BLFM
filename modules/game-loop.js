@@ -386,6 +386,8 @@ function announceTransferWindowChange(){
 // Schulden haben Folgen: der Vorstand verliert pro Spieltag im Minus Geduld,
 // und haelt das Minus an, verkauft er selbst den wertvollsten Spieler.
 function handleDebt(){
+  const ausKasse = coverDebtFromReserve(gameState);
+  if(ausKasse > 0) addLogEntry(gameState, `🏦 Die Vereinskasse gleicht ${fmtMoney(ausKasse)} Schulden aus.`);
   if(gameState.budget >= 0){ gameState.debtMatchdays = 0; return; }
   gameState.debtMatchdays = (gameState.debtMatchdays || 0) + 1;
   if(gameState.board && !gameState.board.dismissed){

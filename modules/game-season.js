@@ -90,6 +90,9 @@ function acceptJobOffer(clubName){
   gameState.clubName = clubName;
   gameState.division = division;
   gameState.clubStature = club.strength;
+  gameState.clubAmbition = getInitialAmbition(club);
+  gameState.clubReserve = 0;
+  gameState.finance = null;
   // Der neue Verein hat sein eigenes System und einen Kader mit Eigenheiten.
   ensureClubFormations(gameState);
   const plan = buildSquadPlan(getClubFormation(gameState, clubName));
@@ -102,7 +105,7 @@ function acceptJobOffer(clubName){
   gameState.formation = plan.formation;
   gameState.tactic = DEFAULT_TACTIC;
   gameState.training = DEFAULT_TRAINING;
-  gameState.board = createFreshBoard(club.strength, division);
+  gameState.board = createFreshBoard(getBoardReferenceStrength(gameState), division);
   const heimkehr = applyHomecoming(gameState, clubName);
   gameState.youth = createFreshYouthTeam();
   gameState.youthSquad = [];
@@ -393,6 +396,18 @@ function finishSeason(){
   const statureTarget = getStatureTarget(
     teamRating(gameState.squad, 1), finalPosition, totalTeams, playedDivision);
   gameState.clubStature = advanceClubStature(statureBefore, statureTarget);
+  // Niveau der Platzierung, bevor Auf- und Abstieg die Liga veraendern.
+  const leistungsNiveau = getPerformanceLevel(gameState, finalPosition, playedDivision);
+
+  // Ueberschuss an die Vereinskasse, dann den Anspruch fortschreiben.
+  const anspruchVorher = ensureClubAmbition(gameState);
+  updateClubAmbition(gameState);
+  // Geld da, aber der Kader verfaellt: das nimmt der Vorstand uebel.
+  const luecke = gameState.clubAmbition - teamRating(gameState.squad, 1);
+  const vernachlaessigt = luecke >= NEGLECT_MIN_GAP && gameState.budget >= getUsualTransferBudget(gameState)
+    && gameState.board && !gameState.board.dismissed;
+  if(vernachlaessigt) gameState.board.patience = Math.max(1, gameState.board.patience - NEGLECT_PATIENCE);
+  const inKasse = sweepToReserve(gameState);
 
   // Europapokal abschliessen, bevor sich Ligen und Vereine aendern.
   finishUefaSeason(gameState);
@@ -401,7 +416,7 @@ function finishSeason(){
   const promoRelResult = processPromotionRelegation(gameState);
 
   gameState.seasonEnded = true;
-  gameState.lastSeasonSummary = { finalPosition, totalTeams, bonus, season: gameState.season, sideGoals: nebenziele };
+  gameState.lastSeasonSummary = { finalPosition, totalTeams, bonus, season: gameState.season, sideGoals: nebenziele, reserve: inKasse };
   // Eigentuemerwechsel beim eigenen Verein (Investor steigt ein oder aus).
   const eigentum = rollOwnClubOwnership(gameState);
   if(eigentum){
@@ -474,6 +489,10 @@ function finishSeason(){
   addLogEntry(gameState, `🏁 Saison ${gameState.season}/${gameState.season+1} beendet · Platz ${finalPosition} von ${totalTeams} (${getDivisionLabel(playedDivision)}).`, null, true);
   addLogEntry(gameState, `💰 Platzierungs-Preisgeld: +${fmtMoney(bonus)}`);
 
+  if(inKasse > 0) addLogEntry(gameState, `🏦 Überschuss: ${fmtMoney(inKasse)} gehen in die Vereinskasse (Stand ${fmtMoney(gameState.clubReserve)}).`);
+  if(vernachlaessigt) addLogEntry(gameState, `👔 Geld ist da, der Kader liegt aber ${Math.round(luecke)} unter dem Anspruch: Geduld −${NEGLECT_PATIENCE}.`, "loss");
+  if(gameState.clubAmbition - anspruchVorher >= 1) addLogEntry(gameState, `👔 Der Anspruch des Vereins steigt auf ${Math.round(gameState.clubAmbition)}.`, "win");
+
   if(Math.abs(gameState.clubStature - statureBefore) >= 0.1){
     const rising = gameState.clubStature > statureBefore;
     addLogEntry(gameState,
@@ -512,14 +531,15 @@ function finishSeason(){
   // Trainer-Ruf und Anfragen groesserer Vereine
   const ziel = gameState.board ? gameState.board.targetPosition : finalPosition;
   const ruf = updateReputationForSeason(gameState, {
-    position: finalPosition, target: ziel,
+    position: finalPosition, target: ziel, level: leistungsNiveau,
+    growth: gameState.clubStature - statureBefore,
     champion: isTopDivision(playedDivision) && finalPosition === 1,
     cupWinner: cup.champion === gameState.clubName,
     europeWinner: !!(uefaErgebnis && uefaErgebnis.endsWith("Sieger")),
     promoted: promoRelResult.ownWasPromoted, relegated: promoRelResult.ownWasRelegated || promoRelResult.ownRelegatedToRegional
   });
   if(Math.abs(ruf.delta) >= 1){
-    addLogEntry(gameState, `🎓 Trainer-Ruf ${ruf.delta > 0 ? "steigt" : "sinkt"} auf ${Math.round(ruf.neu)} (${getReputationLabel(ruf.neu)}).`, ruf.delta > 0 ? "win" : "loss");
+    addLogEntry(gameState, `🎓 Trainer-Ruf ${ruf.delta > 0 ? "steigt" : "sinkt"} auf ${Math.round(ruf.neu)} (${getReputationLabel(ruf.neu)}): ${ruf.teile.map(t => `${t.text} ${t.wert > 0 ? "+" : "−"}${fmtNum(Math.abs(t.wert), 0)}`).join(", ")}.`, ruf.delta > 0 ? "win" : "loss");
   }
   // Zusagen vom Stellenmarkt stehen neben den Anfragen.
   const zusagen = getAcceptedJobOffers(gameState);

@@ -648,6 +648,8 @@ function renderSquadStats(gameState){
   const sides = getTeamAttackDefence(squad, gameState.matchday + 1);
   const negBudget = gameState.budget < 0;
 
+  const rahmenEl = document.getElementById("salaryFrameLine");
+  if(rahmenEl) rahmenEl.innerHTML = renderSalaryFrame(gameState);
   el.innerHTML =
     statBox("Teambewertung", breakdown.rating, null, true) +
     statBox("Angriff", Math.round(sides.attack)) +
