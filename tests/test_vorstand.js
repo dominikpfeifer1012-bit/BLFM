@@ -83,6 +83,7 @@ console.log("--- Trainer-Ruf ---");
   check("Platz 7 mit einem Großklub lässt hohen Ruf sinken", () => { const l=w.getPerformanceLevel(gs,7,1); const r=ruf(95,{position:7,target:1,level:l,growth:-3}); return r.delta<-8 ? true : r.delta; });
   check("Kleiner Verein auf Platz 8 über Ziel und gewachsen: Ruf steigt deutlich", () => { const r=ruf(40,{position:8,target:15,level:w.getPerformanceLevel(gs,8,1),growth:4}); return r.delta>=8 ? true : r.delta; });
   check("Meister der 3. Liga verliert keinen Ruf", () => { const r=ruf(40,{position:1,target:2,level:w.getPerformanceLevel(gs,1,3),promoted:true,growth:2}); return r.delta>0 ? true : r.delta; });
+  check("Platz 5 bei Ziel 9 führt auch in 15 Jahren nicht zur Weltklasse", () => { gs.reputation=40; for(let i=0;i<15;i++) w.updateReputationForSeason(gs,{position:5,target:9,level:56,growth:0}); return gs.reputation>=60 && gs.reputation<=75 ? true : gs.reputation; });
   check("Dauermeister erreicht die Weltklasse erst nach Jahren", () => { gs.reputation=40; let n=0; while(gs.reputation<85&&n<20){ w.updateReputationForSeason(gs,{position:1,target:1,level:80,champion:true,growth:0}); n++; } return n>=4 && n<=8 ? true : `${n} Saisons`; });
   check("Anfragen kommen nur von Vereinen, zu denen der Ruf passt", () => { gs.reputation=52; const rnd=w.Math.random; let zu=0; for(let i=0;i<40;i++) w.generateSuccessOffers(gs,3,15).forEach(o=>{ if(w.getJobRequirement(o.strength)>60) zu++; }); return zu===0 ? true : `${zu} zu große`; });
 }

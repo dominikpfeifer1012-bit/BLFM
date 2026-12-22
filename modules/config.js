@@ -795,7 +795,8 @@ const CAPTAIN_DEPOSED_MORALE = 8;
 // Dazu kommen Abweichung vom Ziel, Titel und die Entwicklung des Vereins.
 const REPUTATION_START = 40;
 const REPUTATION_LEVEL_SHARE = 0.2;      // Anteil des Abstands zum Niveau je Saison
-const REPUTATION_LEVEL_FLOOR = -1;       // Ziel erreicht: ein niedriges Niveau drueckt den Ruf hoechstens so weit
+const REPUTATION_MET_PULL = 0.5;         // Ziel erreicht: ein niedriges Niveau zieht nur halb so stark nach unten
+const REPUTATION_IMPRESS_GAP = 25;       // so weit ueber dem Niveau beeindruckt ein uebertroffenes Ziel nicht mehr
 const REPUTATION_PER_RANK = 1;           // je Platz ueber oder unter dem Ziel
 const REPUTATION_RANK_MIN = -6;
 const REPUTATION_RANK_MAX = 8;

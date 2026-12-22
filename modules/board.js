@@ -242,13 +242,16 @@ function getPerformanceLevel(gameState, position, division){
 function updateReputationForSeason(gameState, info){
   const teile = [];
   const plus = (text, wert) => { const w = Math.round(wert * 10) / 10; if(Math.abs(w) >= 0.5) teile.push({ text, wert: w }); };
-  // Wer sein Ziel erreicht, verliert nicht, nur weil die Liga klein ist.
+  const ruf = getReputation(gameState), erreicht = info.position <= info.target;
+  let eindruck = 1;
   if(info.level != null){
-    const zug = (info.level - getReputation(gameState)) * REPUTATION_LEVEL_SHARE;
-    plus("Niveau", info.position <= info.target ? Math.max(REPUTATION_LEVEL_FLOOR, zug) : zug);
+    const zug = (info.level - ruf) * REPUTATION_LEVEL_SHARE;
+    plus("Niveau", erreicht && zug < 0 ? zug * REPUTATION_MET_PULL : zug);
+    // Ein leichtes Ziel zu uebertreffen macht keinen Weltklassetrainer.
+    eindruck = Math.max(0, Math.min(1, (info.level + REPUTATION_IMPRESS_GAP - ruf) / REPUTATION_IMPRESS_GAP));
   }
-  plus(info.position <= info.target ? "über Ziel" : "unter Ziel",
-    Math.max(REPUTATION_RANK_MIN, Math.min(REPUTATION_RANK_MAX, (info.target - info.position) * REPUTATION_PER_RANK)));
+  const raenge = Math.max(REPUTATION_RANK_MIN, Math.min(REPUTATION_RANK_MAX, (info.target - info.position) * REPUTATION_PER_RANK));
+  plus(erreicht ? "über Ziel" : "unter Ziel", raenge > 0 ? raenge * eindruck : raenge);
   if(info.champion) plus("Meister", REPUTATION_CHAMPION);
   if(info.cupWinner) plus("Pokalsieg", REPUTATION_CUP);
   if(info.promoted) plus("Aufstieg", REPUTATION_PROMOTION);
