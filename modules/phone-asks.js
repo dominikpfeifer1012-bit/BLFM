@@ -114,8 +114,8 @@ function checkVows(gs, minuten){
     if(isUnavailable(p, gs.matchday)) return;
     const gespielt = (minuten[p.id] || 0) >= APPEARANCE_MIN_MINUTES;
     setMorale(p, getMorale(p) + (gespielt ? VOW_KEPT_MORALE : -VOW_BROKEN_MORALE));
-    if(gespielt) ring(gs, "kapitaen", "vowKept", { name: lastName(p.name) }, { w: 45 });
-    else ring(gs, "spieler", "vowBroken", null, { w: 75, who: lastName(p.name) });
+    if(gespielt) ring(gs, "kapitaen", "vowKept", { name: callName(p) }, { w: 45 });
+    else ring(gs, "spieler", "vowBroken", null, { w: 75, who: callName(p) });
   });
 }
 

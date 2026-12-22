@@ -126,7 +126,7 @@ function renderNextMatch(gameState){
 function renderVowHint(gameState){
   const elf = getStartingXIIds(gameState.squad, gameState.matchday + 1);
   return gameState.squad.filter(p => p.vow != null && !elf.has(p.id)).map(p =>
-    `<p class="warnLine">Du hast ${lastName(p.name)} einen Einsatz versprochen. <a class="textLink" onclick="showPage('profis')">Zur Aufstellung</a></p>`).join("");
+    `<p class="warnLine">Du hast ${callName(p)} einen Einsatz versprochen. <a class="textLink" onclick="showPage('profis')">Zur Aufstellung</a></p>`).join("");
 }
 
 function renderDuelRows(gameState, gegner){

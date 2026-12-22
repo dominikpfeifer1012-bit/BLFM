@@ -211,8 +211,14 @@ function chatList(teile){
   return teile.length < 2 ? teile.join("") : `${teile.slice(0, -1).join(", ")} und ${teile[teile.length - 1]}`;
 }
 
-// Nachnamen, bei Namensvettern mit Vornamen davor: "Hugo Costa, Rui Costa und Sommer".
+// So nennt ihn die Kabine: Nachname, bei Namensvettern im Verein der ganze Name.
+function callName(spieler){
+  const name = lastName(spieler.name);
+  const doppelt = (gameState.squad || []).concat(gameState.youthSquad || []).some(p => p.id !== spieler.id && lastName(p.name) === name);
+  return doppelt ? spieler.name : name;
+}
+
 function chatNames(spieler){
-  const namen = spieler.map(p => lastName(p.name));
-  return namen.map((n, i) => namen.filter(x => x === n).length > 1 ? spieler[i].name : n);
+  const namen = spieler.map(callName);
+  return namen.map((n, i) => namen.indexOf(n) !== namen.lastIndexOf(n) ? spieler[i].name : n);
 }

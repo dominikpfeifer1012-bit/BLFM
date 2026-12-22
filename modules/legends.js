@@ -31,7 +31,7 @@ function upsertLegend(gameState, player, extra){
     eintrag = { id: player.id, name: player.name, pos: player.pos, nat: player.nat, club: gameState.clubName,
       since: player.clubSince || gameState.season, active: true };
     gameState.legends.push(eintrag);
-    ring(gameState, "kurve", "legend", { name: lastName(player.name), spiele: apps, tore: goals }, { w: 65 });
+    ring(gameState, "kurve", "legend", { name: callName(player), spiele: apps, tore: goals }, { w: 65 });
   }
   Object.assign(eintrag, { apps, goals, seasons: Math.max(eintrag.seasons || 0, player.clubSeasons || 0), last: gameState.season }, extra || {});
   return eintrag;

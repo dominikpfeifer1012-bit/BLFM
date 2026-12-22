@@ -1246,6 +1246,7 @@ const SQUAD_REFILL_THRESHOLD = 20;
 // Vier Bereiche mit je fuenf Stufen, eine Baustelle je Sommer. Die Kosten
 // zahlt die Vereinskasse, soweit sie reicht.
 const FACILITY_LEVELS = 5;
+const BUILD_ASK_UNTIL = 5;                // so lange fragt der Praesident nach der Baustelle
 const FACILITY_COSTS = [2000000, 3500000, 5500000, 8000000, 11500000];
 
 const FACILITIES = {

@@ -37,7 +37,8 @@ check("Am Satzanfang groß, mitten im Satz klein", () => {
 check("Nie zweimal derselbe Satz hintereinander", () => {
   for(const [k,l] of Object.entries(K.PHONE_LINES)){ if(l.length<2) continue; let vor=null; for(let i=0;i<12;i++){ const s=w.phoneLine(gs,k,null); if(s===vor) return k; vor=s; } } return true;
 });
-check("Gleiche Nachnamen werden unterscheidbar", () => { const t=w.chatNames([{name:"Hugo Costa"},{name:"Rui Costa"},{name:"Max Lang"}]).join(", "); return t==="Hugo Costa, Rui Costa, Lang" ? true : t; });
+check("Gleiche Nachnamen werden unterscheidbar", () => { const t=w.chatNames([{name:"Hugo Costa"},{name:"Rui Costa"},{name:"Max Testmann"}]).join(", "); if(t!=="Hugo Costa, Rui Costa, Testmann") return t;
+  const [a,b]=gs.squad, alt=b.name; b.name="Zwilling "+w.lastName(a.name); const voll=w.callName(a); b.name=alt; return voll===a.name ? true : voll; });
 check("Beträge wie im Gespräch", () => { const t=[2500000,14000000,750000,1050000,100000000].map(w.chatMoney).join(" / "); return t==="2,5 Mio. / 14 Mio. / 750.000 / 1,05 Mio. / 100 Mio." ? true : t; });
 
 console.log("--- Zustellung ---");
@@ -76,7 +77,7 @@ check("Einsatz versprochen und gehalten: Laune rauf, Kapitän dankt", () => {
 });
 check("Versprochen und gebrochen: Laune im Keller, er schreibt selbst", () => {
   const p=klage(); antworten(frage("sauer"),"Er spielt"); const hoffnung=w.getMorale(p); gs.matchday++; w.checkVows(gs,{[p.id]:0}); gs.matchday--;
-  return w.getMorale(p)===hoffnung-K.VOW_BROKEN_MORALE&&gs.phone.msgs.some(m=>m.from==="spieler"&&m.who===w.lastName(p.name)) ? true : `${hoffnung} → ${w.getMorale(p)}`;
+  return w.getMorale(p)===hoffnung-K.VOW_BROKEN_MORALE&&gs.phone.msgs.some(m=>m.from==="spieler"&&m.who===w.callName(p)) ? true : `${hoffnung} → ${w.getMorale(p)}`;
 });
 check("Wer verletzt ausfällt, dem bricht man kein Wort", () => {
   const p=klage(); antworten(frage("sauer"),"Er spielt"); const vorher=w.getMorale(p); gs.matchday++; p.injuredUntilMatchday=gs.matchday; w.checkVows(gs,{}); p.injuredUntilMatchday=0; gs.matchday--; return w.getMorale(p)===vorher&&p.vow==null ? true : `${vorher} → ${w.getMorale(p)}`;
@@ -87,6 +88,12 @@ check("Zwei Tage frei: frischere Beine, dafür fehlt die Abstimmung", () => {
   return frisch&&malus<0&&danach===0 ? true : `${malus} / ${danach}`;
 });
 check("Talent hochziehen direkt vom Handy", () => { leer(); const p=w.genYouthPlayer(76,"ZM"); w.addToYouthSquad(gs,p); w.ring(gs,"jugend","youthReady",{name:"X",alter:17},{ask:["profi",{p:p.id},4]}); antworten(frage("profi"),"Hoch"); return gs.squad.includes(p) ? true : "noch in der Jugend"; });
+
+check("Der Präsident lobt nur, wer am Ziel ist", () => {
+  const art=(position,target,swing,reward)=>{ leer(); const echt=w.evaluateBoard, tag=w.isBoardCheckpoint; w.isBoardCheckpoint=()=>true; w.evaluateBoard=()=>({position,target,swing,reward:reward||0}); gs.board.patience=70; w.runBoardCheckpoint(); w.evaluateBoard=echt; w.isBoardCheckpoint=tag; return gs.phone.msgs[0].text; };
+  const passt=(t,k)=>K.PHONE_LINES[k].some(z=>new RegExp("^"+z.replace(/[.?!]/g,"\\$&").replace(/\{\w+\}/g,".+")+"$").test(t));
+  const a=art(3,5,4), b=art(11,9,1), c=art(16,9,-12), d=art(2,6,8,1500000); return passt(a,"checkGood")&&passt(b,"checkOkay")&&passt(c,"checkBad")&&passt(d,"checkReward") ? true : [a,b,c,d].join(" | ");
+});
 
 console.log("--- Ansagen ---");
 const ansage=(key,gegner)=>{ gs.claims=null; w.ensureClaims(gs); gs.claims.n=1; gs.claims.live=1; leer(); w.ring(gs,"boulevard",K.CLAIMS[key].ask,{gegner:gegner||"",platz:3,derby:"Derby",runde:"Finale",liga:"2. Bundesliga"},{ask:["ansage",{key,nr:1,gegner:gegner||null},gs.matchday]}); return frage("ansage"); };

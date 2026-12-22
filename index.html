@@ -77,7 +77,7 @@ h1{ font-size:30px; } h2{ font-size:23px; } h3{ font-size:17px; } h4{ font-size:
 .salaryFrame b{ color:var(--ink); }
 .salaryFrame .bar{ flex:1 1 120px; }
 .warnLine{ margin:10px 0 0; font-size:var(--fs-m); color:#FCA311; }
-.textBtn{ background:none; border:none; padding:0; min-height:0 !important; color:var(--gold); font-family:var(--body); font-size:var(--fs-m); font-weight:600;
+.textBtn{ background:none; border:none; padding:10px; margin:-10px; color:var(--gold); font-family:var(--body); font-size:var(--fs-m); font-weight:600;
   text-transform:none; letter-spacing:0; }
 .textBtn:hover{ background:none; text-decoration:underline; }
 details.more > summary{ cursor:pointer; font-weight:600; font-size:var(--fs-m); color:var(--ink-dim); }
@@ -439,7 +439,7 @@ tr.dim:hover td{ opacity:1; }
 .answers{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
 .answers button{ text-transform:none; letter-spacing:0; font-family:var(--body); font-size:var(--fs-m); padding:6px 13px; border-radius:99px;
   border-color:var(--gold-deep); color:var(--gold); }
-.answers button:hover{ background:var(--gold); color:#10202C; }
+@media (hover:hover){ .answers button:hover{ background:var(--gold); color:#10202C; } }
 .bubble{ width:fit-content; max-width:85%; margin:7px 0 0 !important; padding:7px 12px; border-radius:4px 14px 14px 14px; background:var(--panel-2); line-height:1.35; }
 .bubble.me{ margin-left:auto !important; border-radius:14px 14px 4px 14px; background:var(--win); color:#06231C; }
 .ava{ flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font-family:var(--display); font-weight:700; font-size:13px;
@@ -456,7 +456,7 @@ tr.dim:hover td{ opacity:1; }
 .chatTitle{ margin:2px 0 10px; }
 .chatRow{ display:flex; align-items:center; gap:12px; width:100%; padding:9px 4px; background:none; color:var(--ink); border-top:1px solid var(--line);
   border-radius:0; text-align:left; text-transform:none; letter-spacing:0; font-family:var(--body); font-weight:400; }
-.chatRow:hover{ background:var(--panel-2); }
+@media (hover:hover){ .chatRow:hover{ background:var(--panel-2); } }
 .chatText{ flex:1; min-width:0; }
 .chatText b,.chatText span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-m); }
 .chatText span{ color:var(--ink-dim); }
@@ -971,8 +971,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 <div id="saveOverlay" class="modalOverlay">
   <div class="modalBox wide">
     <button type="button" class="modalClose" onclick="closeSaveModal()" aria-label="Schließen">✕</button>
-    <p class="eyebrow">Spielstände</p>
-    <h3 style="margin:4px 0 14px;">Speicherplätze</h3>
+    <h3 style="margin:4px 0 14px;">Spielstände</h3>
     <div id="saveSlotList"></div>
     <p class="eyebrow" style="margin-top:18px;">Anzeigegröße</p>
     <div class="scaleRow" id="uiScaleRow"></div>

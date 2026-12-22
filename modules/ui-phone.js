@@ -19,7 +19,7 @@ function renderAvatar(m){
 
 function formatCallDay(gs, m){
   const heute = m.season === gs.season && m.day === gs.matchday;
-  return heute ? "jetzt" : m.season === gs.season ? `Spieltag ${m.day}` : `Saison ${String(m.season).slice(2)}/${String(m.season + 1).slice(2)}`;
+  return heute ? "jetzt" : m.season === gs.season ? (m.day ? `Spieltag ${m.day}` : "Sommer") : `Saison ${String(m.season).slice(2)}/${String(m.season + 1).slice(2)}`;
 }
 
 function renderAnswers(gs, m){

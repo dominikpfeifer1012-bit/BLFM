@@ -51,6 +51,11 @@ const PHONE_LINES = {
     "Platz {platz}. Weiter so, dann reden wir auch mal über deinen Vertrag.",
     "Platz {platz}. Der Stammtisch hat nichts zu meckern, das heißt was."
   ],
+  checkOkay: [
+    "Platz {platz}. Abgemacht war {soll}, aber noch bin ich ruhig.",
+    "Platz {platz}. {soll} wäre mir lieber. Das wird noch, oder?",
+    "Platz {platz}. Ich drücke ein Auge zu. Soll war {soll}."
+  ],
   checkBad: [
     "Platz {platz}. Abgemacht war {soll}. Erklär mir das.",
     "Platz {platz}? Dafür habe ich dich nicht geholt.",
@@ -445,7 +450,16 @@ const PHONE_LINES = {
   ],
   cupOut: [
     "Raus {imRunde}. Bleibt die Liga.",
-    "Pokal ist vorbei. {gegner} war dran, nicht wir."
+    "Pokal ist vorbei. {gegner} war besser. So, jetzt ist es raus.",
+    "Aus {imRunde}. Das Bier war schon bezahlt."
+  ],
+  cupFinalLost: [
+    "Finale verloren. {gegner} hat den Pott, wir haben den Kater.",
+    "Bis ins Finale, und dann das. {gegner} feiert, wir falten die Fahnen."
+  ],
+  euroFinalLost: [
+    "Finale verloren, gegen {gegner}. Ich war noch nie so stolz und so traurig.",
+    "Zweiter in Europa. Der Flug nach Hause war sehr still."
   ],
   euroOut: [
     "Aus gegen {gegner}. Europa, wir kommen wieder.",

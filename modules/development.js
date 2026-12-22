@@ -81,7 +81,7 @@ function developSquad(squad, currentMatchday1Based, youthAppearances, minuten){
     if(player.retrain){
       const pos = player.retrain.pos;
       if(advanceRetraining(player, anteil >= 0.5)){
-        ring(gameState, "co", "retrained", { name: lastName(player.name), pos: POSITION_NAMES[pos] }, { w: 35 });
+        ring(gameState, "co", "retrained", { name: callName(player), pos: POSITION_NAMES[pos] }, { w: 35 });
       }
     }
     const moral = getMoraleDevMultiplier(player);

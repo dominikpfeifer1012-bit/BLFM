@@ -51,7 +51,7 @@ function noteSigning(result){
     if(result.fee > (gameState.budget + result.fee) * 0.5) unlockAchievement("bigSigning");
     const rekord = gameState.records && gameState.records.mostExpensiveSigning;
     if(result.fee >= getUsualTransferBudget(gameState) * 0.4 && (!rekord || result.fee > rekord.fee)){
-      ring(gameState, "kurve", "bigSigning", { name: lastName(result.player.name) });
+      ring(gameState, "kurve", "bigSigning", { name: callName(result.player) });
     }
     updateTransferRecords(gameState, result.player, result.fee);
   }

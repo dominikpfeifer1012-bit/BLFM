@@ -198,7 +198,7 @@ function applyMatchLoad(spiel){
 
 function reportInjuries(verletzte){
   if(!verletzte.length) return;
-  const teile = verletzte.map(v => ({ name: lastName(v.player.name), was: randChoice(DIAGNOSES[Math.min(5, v.duration)]), dauer: chatWeeks(v.duration) }));
+  const teile = verletzte.map(v => ({ name: callName(v.player), was: randChoice(DIAGNOSES[Math.min(5, v.duration)]), dauer: chatWeeks(v.duration) }));
   const w = verletzte.some(v => v.wasStarter) ? 75 : 45;
   if(teile.length === 1) ring(gameState, "doc", "injury", teile[0], { w });
   else ring(gameState, "doc", "injuries", { liste: teile.map(x => `${x.name} (${x.was}, ${x.dauer})`).join(", ") }, { w });
@@ -207,7 +207,7 @@ function reportInjuries(verletzte){
 // Gelb-Rot und Rot im Pokal kosten ein Spiel, dort steht keine Sperre dabei.
 function reportCards(karten){
   karten.forEach(c => {
-    const werte = { name: lastName(c.player.name), spiele: chatGames(c.ban || 1) };
+    const werte = { name: callName(c.player), spiele: chatGames(c.ban || 1) };
     if(c.type === "red") ring(gameState, "co", "red", werte, { w: 60 });
     else if(c.type === "yellowRed") ring(gameState, "co", "yellowRed", werte, { w: 50 });
     else if(c.type === "banAccumulated") ring(gameState, "co", "fifthYellow", werte, { w: 40 });
@@ -218,7 +218,7 @@ function reportCards(karten){
 function reportRecovered(){
   const heute = gameState.matchday, elf = getStartingXIIds(gameState.squad, heute + 1);
   const p = gameState.squad.find(x => x.injuredUntilMatchday === heute && elf.has(x.id));
-  if(p) ring(gameState, "doc", "fit", { name: lastName(p.name) }, { w: 25 });
+  if(p) ring(gameState, "doc", "fit", { name: callName(p) }, { w: 25 });
 }
 
 function reportTiredPlayers(){
@@ -233,7 +233,7 @@ function reportTiredPlayers(){
 function reportUnhappyPlayers(){
   const tag = gameState.matchday, team = teamRating(gameState.squad, tag + 1);
   const moeglich = gameState.squad.filter(p => p.vow == null && !p.isOnLoan && !isUnavailable(p, tag + 1)).sort((a, b) => b.strength - a.strength);
-  const melden = (p, art) => ring(gameState, "kapitaen", art, { name: lastName(p.name) }, { ask: ["sauer", { p: p.id }, tag + 1] });
+  const melden = (p, art) => ring(gameState, "kapitaen", art, { name: callName(p) }, { ask: ["sauer", { p: p.id }, tag + 1] });
   const sauer = moeglich.find(p => getMorale(p) < MORALE_UNHAPPY_THRESHOLD && p.strength >= team - UNHAPPY_MAX_BELOW_TEAM);
   if(sauer && mayRingAgain(gameState, "unhappy", UNHAPPY_REPORT_GAP)){ melden(sauer, "unhappy"); return; }
   if(sauer || tag < BENCH_REPORT_GAP) return;
@@ -248,7 +248,7 @@ function reportYouthReady(){
     .sort((a, b) => b.strength - a.strength)[0];
   if(!p || !mayRingAgain(gameState, "youthReady", YOUTH_READY_GAP)) return;
   p.readyAsked = gameState.season;
-  ring(gameState, "jugend", "youthReady", { name: lastName(p.name), alter: p.age }, { ask: ["profi", { p: p.id }, gameState.matchday + 4] });
+  ring(gameState, "jugend", "youthReady", { name: callName(p), alter: p.age }, { ask: ["profi", { p: p.id }, gameState.matchday + 4] });
 }
 
 // Serien, Kantersiege und Klatschen. Zu einem normalen Ergebnis schreibt die
@@ -342,7 +342,7 @@ function runMatchdaySimulation(spiel){
   handleDebt();
   remindExpiringContracts();
   advanceTalks(gameState).forEach(w => ring(gameState, "sportchef", w.club ? "talkRival" : "talkLate",
-    { name: lastName(w.player.name), verein: w.club }, { w: 80 }));
+    { name: callName(w.player), verein: w.club }, { w: 80 }));
   const angebot = updateIncomingOffers(gameState);
   if(angebot) announceOffer(gameState, angebot);
 
@@ -392,7 +392,7 @@ function handleDebt(){
   const spieler = gameState.squad.filter(p => !p.isOnLoan).reduce((best, p) => p.value > best.value ? p : best);
   const verkauf = sellPlayerToPool(gameState, gameState.squad.indexOf(spieler), true);
   gameState.debtMatchdays = 0;
-  ring(gameState, "praesident", "forcedSale", { name: lastName(spieler.name), geld: chatMoney(verkauf.erloes),
+  ring(gameState, "praesident", "forcedSale", { name: callName(spieler), geld: chatMoney(verkauf.erloes),
     verein: spieler.clubName || "irgendwem im Ausland" }, { must: true });
 }
 
@@ -400,11 +400,11 @@ function handleDebt(){
 function remindExpiringContracts(){
   if(!getContractReminderMatchdays(gameState).includes(gameState.matchday)) return;
   getBorrowed(gameState).filter(p => p.loan.option).forEach(p => ring(gameState, "sportchef", "loanOption",
-    { name: lastName(p.name), geld: chatMoney(p.loan.option) }, { ask: ["kaufoption", { p: p.id }], id: "option:" + p.id }));
+    { name: callName(p), geld: chatMoney(p.loan.option) }, { ask: ["kaufoption", { p: p.id }], id: "option:" + p.id }));
   const liste = getExpiringPlayers(gameState);
   if(!liste.length) return;
   ring(gameState, "sportchef", liste.length === 1 ? "contractOne" : "contracts",
-    { n: chatNumber(liste.length), name: lastName(liste[0].name) }, { ask: ["vertrag"] });
+    { n: chatNumber(liste.length), name: callName(liste[0]) }, { ask: ["vertrag", {}, gameState.matchday + 3] });
 }
 
 // Auslaufende Vertraege, die man noch verlaengern kann, die Staerksten zuerst.

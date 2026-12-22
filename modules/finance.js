@@ -81,7 +81,8 @@ function openSeasonBudget(gameState, art, weg){
   const viel = (weg || 0) > gameState.budget * 0.1;
   ring(gameState, "praesident", viel ? "seasonSwept" : art, { club: gameState.clubName, geld: chatMoney(gameState.budget),
     gehalt: chatMoney(getSalaryFrame(gameState)), weg: chatMoney(weg || 0), ziel: gameState.board.goalLabel }, { must: true });
-  if(!getBuildBlock(gameState)) ring(gameState, "praesident", "build", null, { ask: ["bau"] });
+  // Nach ein paar Spieltagen fragt er nicht mehr, gebaut werden kann trotzdem.
+  if(!getBuildBlock(gameState)) ring(gameState, "praesident", "build", null, { ask: ["bau", {}, BUILD_ASK_UNTIL] });
   if(canBookCamp(gameState)) ring(gameState, "co", "camp", null, { ask: ["lager", {}, 0] });
 }
 

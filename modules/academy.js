@@ -383,7 +383,7 @@ function checkPerspectiveWarnings(gameState){
   const neu = getPerspectiveCandidates(gameState).filter(p => p.wantsPerspective !== gameState.season);
   neu.forEach(p => {
     p.wantsPerspective = gameState.season;
-    ring(gameState, "jugend", "youthWants", { name: lastName(p.name), alter: p.age }, { ask: ["profi", { p: p.id }], id: "profi:" + p.id });
+    ring(gameState, "jugend", "youthWants", { name: callName(p), alter: p.age }, { ask: ["profi", { p: p.id }], id: "profi:" + p.id });
     addAcademyLog(gameState, `${p.name} (${p.age}, ${p.pos}) will einen Profivertrag.`);
   });
   return neu;
@@ -438,11 +438,11 @@ function runAcademySeasonEnd(gameState){
   });
   // Aufs Handy kommt nur der wichtigste Fall.
   const gross = ereignisse.slice().sort((x, y) => y.player.maxStrength - x.player.maxStrength)[0];
-  if(gross) ring(gameState, "jugend", gross.type === "durchbruch" ? "youthBoom" : "youthStall", { name: lastName(gross.player.name) }, { w: 40 });
+  if(gross) ring(gameState, "jugend", gross.type === "durchbruch" ? "youthBoom" : "youthStall", { name: callName(gross.player) }, { w: 40 });
 
   const gegangen = resolvePerspectives(gameState);
   gegangen.forEach(g => {
-    ring(gameState, "jugend", "youthLeft", { name: lastName(g.player.name), verein: g.club, geld: chatMoney(g.fee) }, { w: 70 });
+    ring(gameState, "jugend", "youthLeft", { name: callName(g.player), verein: g.club, geld: chatMoney(g.fee) }, { w: 70 });
     addAcademyLog(gameState, `${g.player.name} geht zu ${g.club}, Entschädigung ${fmtMoney(g.fee)}.`);
   });
 

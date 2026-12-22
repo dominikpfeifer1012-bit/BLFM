@@ -163,7 +163,7 @@ function renderJobMarket(gameState){
   };
 
   el.innerHTML = `
-    <p style="margin:0 0 10px;">Dein Ruf: <b>${Math.round(ruf)}</b>, ${getReputationLabel(ruf)}
+    <p style="margin:0 0 10px;">Dein Ruf: <b>${Math.round(ruf)}</b> (${getReputationLabel(ruf)})
       ${zusagen.length ? ` · <span style="color:var(--win);">${zusagen.length} ${zusagen.length === 1 ? "Zusage" : "Zusagen"}</span>` : ""}
       · Bewerbungen <b>${bewerbungen}/${JOB_MAX_APPLICATIONS}</b></p>
     ${anfragbar && jobFilter.onlyOpen && !aufgebraucht ? `<p class="muted" style="margin:0 0 10px;">${anfragbar === 1 ? "Ein Verein mit Trainer würde" : `${anfragbar} Vereine mit Trainer würden`} dir zuhören. <a class="textLink" onclick="setJobFilter('onlyOpen', false)">Welche?</a></p>` : ""}

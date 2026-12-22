@@ -234,7 +234,7 @@ function acceptIncomingOffer(gameState, offerId){
 // fuer Verkaeufe aller Art.
 function transferOut(gameState, spieler, club, paket){
   const idx = gameState.squad.indexOf(spieler);
-  if((spieler.clubApps || 0) >= HERO_MIN_APPS) ring(gameState, "kurve", "heroSold", { name: lastName(spieler.name) }, { w: 70 });
+  if((spieler.clubApps || 0) >= HERO_MIN_APPS) ring(gameState, "kurve", "heroSold", { name: callName(spieler) }, { w: 70 });
   if(idx !== -1){
     noteDeparture(gameState, spieler, "verkauft");
     gameState.squad.splice(idx, 1);
@@ -275,7 +275,7 @@ function rejectIncomingOffer(gameState, offerId){
   const grosserVerein = o.clubStrength > getOwnClubStrength(gameState) + 3;
   if(spieler && grosserVerein && o.fee >= spieler.value * OFFER_DISAPPOINT_RATIO){
     setMorale(spieler, getMorale(spieler) - OFFER_REJECT_MORALE);
-    ring(gameState, "spieler", "moveDenied", { verein: o.club }, { w: 75, who: lastName(spieler.name) });
+    ring(gameState, "spieler", "moveDenied", { verein: o.club }, { w: 75, who: callName(spieler) });
     return { success: true, disappointed: true, message: `${lastName(spieler.name)} wäre gern zu ${o.club} gewechselt.` };
   }
   return { success: true, message: `${lastName(o.playerName)} bleibt.` };

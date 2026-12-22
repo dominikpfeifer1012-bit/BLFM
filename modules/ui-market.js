@@ -136,7 +136,7 @@ function renderMarketResults(gameState){
         <th class="hideMobile">Stärken</th>
         <th class="n sortable" onclick="poolSortBy('fee')">Ablöse${poolSortArrow('fee')}</th>
         <th class="n hideMobile">Gehalt</th>
-        <th></th>
+        <th class="hideMobile"></th>
       </tr>`;
 
   seite.forEach(p => {
@@ -146,10 +146,12 @@ function renderMarketResults(gameState){
     const vereinsText = p.clubName ? p.clubName + auslaufend : `<span style="color:var(--win);">ablösefrei</span>`;
     const pot = getPotentialView(gameState, p);
     const gehalt = getOfferedSalary(p), passt = gehalt <= gehaltFrei;
+    const laeuft = isTalkActive(getTalk(gameState, p.id));
+    const stand = !willig(p) ? "Will nicht" : isTalkBroken(gameState, p.id) ? "Geplatzt" : "";
 
     html += `<tr class="rowLink" onclick="showPoolPlayerDetail('${p.id}')">
         <td><b><span class="posIcon">${POSITION_ICONS[p.pos] || ""} </span>${p.pos}</b></td>
-        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}<span class="hideMobile">${renderTraitIcons(p)}</span>${isFollower(gameState, p) ? ' <span class="badge win" title="Für dich billiger">folgt dir</span>' : ""}<span class="onlyMobileBlock muted">${p.clubName ? `${p.clubName}${auslaufend ? " 📝" : ""}` : vereinsText}</span></td>
+        <td>${getFlag(p)} ${p.name}${pot.source === "bericht" ? ' <span title="Scoutbericht liegt vor">📋</span>' : ""}${p.homegrownAt ? ` <span title="Eigengewächs von ${p.homegrownAt}">🌱</span>` : ""}<span class="hideMobile">${renderTraitIcons(p)}</span>${isFollower(gameState, p) ? ' <span class="badge win" title="Für dich billiger">folgt dir</span>' : ""}<span class="onlyMobileBlock muted">${p.clubName ? `${p.clubName}${auslaufend ? " 📝" : ""}` : vereinsText}${stand || laeuft ? ` · ${stand || "läuft"}` : ""}</span></td>
         <td class="hideMobile" style="font-size:var(--fs-s);">${vereinsText}</td>
         <td class="n">${Math.round(p.strength)}</td>
         <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:var(--fs-s);"}" title="${pot.exact ? "beobachtet" : pot.source === "bericht" ? "Scoutbericht" : "geschätzt"}">${pot.text}</td>
@@ -157,9 +159,8 @@ function renderMarketResults(gameState){
         <td class="hideMobile">${topAttributeTags(p)}</td>
         <td class="n"${bezahlbar ? "" : ' style="color:var(--loss);"'}>${fmtMoney(fee)}</td>
         <td class="n hideMobile"${passt ? "" : ' style="color:var(--loss);" title="Sprengt das Gehaltsbudget"'}>${fmtMoney(gehalt)}</td>
-        <td>${!willig(p) ? '<span class="muted">Will nicht</span>'
-          : isTalkBroken(gameState, p.id) ? '<span class="muted">Geplatzt</span>'
-          : `<button${isTalkActive(getTalk(gameState, p.id)) ? ' class="ghost"' : ""} onclick="event.stopPropagation(); openDeal('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${isTalkActive(getTalk(gameState, p.id)) ? "Weiter" : "Anfragen"}</button>`}</td>
+        <td class="hideMobile">${stand ? `<span class="muted">${stand}</span>`
+          : `<button${laeuft ? ' class="ghost"' : ""} onclick="event.stopPropagation(); openDeal('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${laeuft ? "Weiter" : "Anfragen"}</button>`}</td>
       </tr>`;
   });
   html += `</table></div>`;

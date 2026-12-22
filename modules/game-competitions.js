@@ -13,7 +13,8 @@ function processCupResult(cupResult){
       addBoardCredit(gameState, BOARD_CUP_ROUND_CREDIT);
       if(m.upset) ring(gameState, "kurve", "giantKilled", { gegner }, { w: 60 });
       announceCupDraw();
-    } else if(m.upset) ring(gameState, "kurve", "cupShame", { gegner }, { w: 80 });
+    } else if(m.upset && cupResult.round < CUP_ROUND_LABELS.length) ring(gameState, "kurve", "cupShame", { gegner }, { w: 80 });
+    else if(cupResult.round === CUP_ROUND_LABELS.length) ring(gameState, "kurve", "cupFinalLost", { gegner }, { w: 80 });
     else ring(gameState, "kurve", "cupOut", { gegner, imRunde: inRound(runde) }, { w: 55 });
   }
 

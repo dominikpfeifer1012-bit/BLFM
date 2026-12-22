@@ -277,7 +277,7 @@ function finishTrial(gameState, prospect){
   if(r){ r.trial = true; r.miss = 0; }
   prospect.impression = describeTrial(gameState, prospect);
   const e = getPotentialEstimate(gameState, prospect.player);
-  ring(gameState, "jugend", "trial", { name: lastName(prospect.player.name), eindruck: prospect.impression, lo: e.lo, hi: e.hi },
+  ring(gameState, "jugend", "trial", { name: callName(prospect.player), eindruck: prospect.impression, lo: e.lo, hi: e.hi },
     { w: 45, ask: ["talent", { id: prospect.id }, gameState.matchday + 1], id: "trial:" + prospect.id });
   addAcademyLog(gameState, `Probetraining ${prospect.player.name}: ${prospect.impression}, Potenzial ${e.lo}–${e.hi}.`);
 }

@@ -409,7 +409,7 @@ function trackPromise(gs, player, minuten){
   if(z.games < PROMISE_MIN_GAMES || z.load / z.games >= rolle.share * PROMISE_TOLERANCE) return;
   z.broken = true;
   setMorale(player, getMorale(player) - PROMISE_BROKEN_MORALE);
-  ring(gs, "spieler", z.role === "stamm" ? "promiseStamm" : "promiseOther", null, { w: 78, who: lastName(player.name) });
+  ring(gs, "spieler", z.role === "stamm" ? "promiseStamm" : "promiseOther", null, { w: 78, who: callName(player) });
 }
 
 function getPromiseMoraleDelta(player, delta){
@@ -469,7 +469,7 @@ function payOutSellOnRight(gs, player, fee, neuerVerein){
   gs.budget = addToBudget(gs.budget, anteil);
   gs.seasonTransferIn = (gs.seasonTransferIn || 0) + anteil;
   dropSellOnRight(gs, player.id);
-  ring(gs, "sportchef", "sellOn", { name: lastName(player.name), verein: neuerVerein, geld: chatMoney(fee), anteil: chatMoney(anteil) }, { w: 72 });
+  ring(gs, "sportchef", "sellOn", { name: callName(player), verein: neuerVerein, geld: chatMoney(fee), anteil: chatMoney(anteil) }, { w: 72 });
   return anteil;
 }
 

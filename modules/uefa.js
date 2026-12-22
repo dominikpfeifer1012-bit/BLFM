@@ -562,7 +562,7 @@ function resolveUefaStage(gameState, comp){
     } else {
       comp.ownOut = true;
       comp.ownExit = stufe === 4 ? "Finale" : UEFA_KO_STAGES[stufe];
-      ring(gameState, "kurve", "euroOut", { gegner: eigene.winner }, { w: 70 });
+      ring(gameState, "kurve", stufe === 4 ? "euroFinalLost" : "euroOut", { gegner: eigene.winner }, { w: stufe === 4 ? 80 : 70 });
       evaluateOwnUefaCampaign(gameState);
     }
   }

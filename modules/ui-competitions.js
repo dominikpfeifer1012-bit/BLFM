@@ -196,7 +196,7 @@ function renderCupStatus(gameState){
   } else if(cup.champion){
     statusLine = `Sieger: <b>${cup.champion}</b>`;
   } else if(cup.eliminated){
-    statusLine = `<span class="badge loss">Ausgeschieden</span>`;
+    statusLine = `<span class="badge loss">Raus</span> ${inRound(describeCupExit(cup))}`;
   } else if(cup.active){
     const nextTrigger = getCupTriggerMatchdays(gameState)[cup.round];
     const roundLabel = CUP_ROUND_LABELS[cup.round] || `Runde ${cup.round + 1}`;
@@ -206,12 +206,9 @@ function renderCupStatus(gameState){
   }
 
   let historyHtml = "";
-  if(cup.history.length > 0){
-    const lastRound = cup.history[cup.history.length - 1];
-    const ownMatch = lastRound.matches.find(m => m.home === gameState.clubName || m.away === gameState.clubName);
-    if(ownMatch){
-      historyHtml = `<p class="breakdownLine">Letztes Spiel: ${ownMatch.home} ${ownMatch.homeGoals}:${ownMatch.awayGoals} ${ownMatch.away}${ownMatch.wasDraw ? ` (${knockoutSuffix(ownMatch)})` : ""}</p>`;
-    }
+  const ownMatch = cup.history.flatMap(r => r.matches).filter(m => m.home === gameState.clubName || m.away === gameState.clubName).pop();
+  if(ownMatch){
+    historyHtml = `<p class="breakdownLine">${ownMatch.home} ${ownMatch.homeGoals}:${ownMatch.awayGoals} ${ownMatch.away}${ownMatch.wasDraw ? ` (${knockoutSuffix(ownMatch)})` : ""}</p>`;
   }
 
   container.innerHTML = `<p>${statusLine}</p>${historyHtml}`;
@@ -353,8 +350,10 @@ function renderFacilities(gameState){
   el.innerHTML = Object.entries(FACILITIES).map(([key, f]) => {
     const stufe = getFacilityLevel(gameState, key), geht = canBuild(gameState, key);
     const balken = Array.from({ length: FACILITY_LEVELS }, (_, i) => `<i class="${i < stufe ? "on" : ""}"></i>`).join("");
+    // Mit Knopf steht da, was die naechste Stufe bringt, sonst was schon wirkt.
+    const wirkung = geht && !sperre ? f.text(stufe + 1) : stufe ? f.text(stufe) : "Noch nichts gebaut.";
     return `<div class="buildRow"><div><b>${f.label}</b><span class="pips">${balken}</span>
-        <p class="muted">${f.text(Math.max(1, stufe))}</p></div>
+        <p class="muted">${wirkung}</p></div>
       ${!geht ? '<span class="muted">fertig</span>' : sperre ? "" : `<button class="ghost" onclick="handleBuild('${key}')">Bauen</button>`}</div>`;
   }).join("");
 }

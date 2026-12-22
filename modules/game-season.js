@@ -13,7 +13,7 @@ function runBoardCheckpoint(){
     queueModal(() => showDismissalModal(e));
     return;
   }
-  const art = e.reward > 0 ? "checkReward" : e.swing >= 0 ? "checkGood" : gameState.board.patience < BOARD_WARN_THRESHOLD ? "checkWarn" : "checkBad";
+  const art = e.reward > 0 ? "checkReward" : e.position <= e.target ? "checkGood" : e.swing >= 0 ? "checkOkay" : gameState.board.patience < BOARD_WARN_THRESHOLD ? "checkWarn" : "checkBad";
   ring(gameState, "praesident", art, { platz: e.position, soll: e.target, geld: chatMoney(e.reward) }, { must: true });
 }
 
@@ -163,7 +163,7 @@ function processSquadTurnover(){
   });
   if(retired.length > 0) pruneLineup(gameState);
   retired.slice().sort((a, b) => (b.clubApps || 0) - (a.clubApps || 0)).slice(0, 1).forEach(p => ring(gameState, "kurve",
-    p.clubApps >= HERO_MIN_APPS ? "heroRetires" : "retires", { name: lastName(p.name), alter: p.age, spiele: p.clubApps || 0 }, { w: p.clubApps >= HERO_MIN_APPS ? 70 : 35 }));
+    p.clubApps >= HERO_MIN_APPS ? "heroRetires" : "retires", { name: callName(p), alter: p.age, spiele: p.clubApps || 0 }, { w: p.clubApps >= HERO_MIN_APPS ? 70 : 35 }));
 
   // Der Nachwuchs kommt nicht mehr automatisch in den Profikader, sondern
   // wird am Saisonende ausgewaehlt und landet im eigenen Jugendkader.
