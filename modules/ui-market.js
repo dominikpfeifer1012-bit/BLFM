@@ -113,6 +113,8 @@ function renderMarketResults(gameState){
   let html = tw.open
     ? `<p class="muted" style="margin:0 0 8px;">Transferfenster bis Spieltag ${getCurrentWindowEnd(gameState.matchday + 1)} · ${stats.gelistet} Spieler verfügbar, ${stats.frei} ablösefrei · erreichbar bis Stärke ${grenze}</p>`
     : `<p style="margin:0 0 8px; color:#FCA311;">🔒 ${tw.message}</p>`;
+  html += renderSalaryFrame(gameState);
+  const gehaltFrei = getSalaryRoom(gameState);
 
   if(sortiert.length === 0){
     el.innerHTML = html + `<p class="muted" style="text-align:center; padding:18px 0;">Keine Treffer.</p>`;
@@ -140,6 +142,7 @@ function renderMarketResults(gameState){
     const auslaufend = p.clubName && isContractExpiring(p) ? ' <span class="tagIcon" title="Vertrag läuft aus">📝</span>' : "";
     const vereinsText = p.clubName ? p.clubName + auslaufend : `<span style="color:var(--win);">ablösefrei</span>`;
     const pot = getPotentialView(gameState, p);
+    const gehalt = getOfferedSalary(p), passt = gehalt <= gehaltFrei;
 
     html += `<tr class="rowLink" onclick="showPoolPlayerDetail('${p.id}')">
         <td><b><span class="posIcon">${POSITION_ICONS[p.pos] || ""} </span>${p.pos}</b></td>
@@ -150,9 +153,9 @@ function renderMarketResults(gameState){
         <td class="n">${p.age}</td>
         <td class="hideMobile">${topAttributeTags(p)}</td>
         <td class="n"${bezahlbar ? "" : ' style="color:var(--loss);"'}>${fmtMoney(fee)}</td>
-        <td class="n hideMobile">${fmtMoney(calculatePlayerSalary(p.strength, p.age))}</td>
+        <td class="n hideMobile"${passt ? "" : ' style="color:var(--loss);" title="Passt nicht in den Gehaltsrahmen"'}>${fmtMoney(gehalt)}</td>
         <td>${willig(p)
-          ? `<button onclick="event.stopPropagation(); handleSignPlayer('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>Holen</button>`
+          ? `<button${passt ? "" : ' class="ghost" title="Passt nicht in den Gehaltsrahmen"'} onclick="event.stopPropagation(); handleSignPlayer('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${passt ? "Holen" : "Gehalt"}</button>`
           : `<span class="muted" title="Erreichbar bis Stärke ${grenze}">Kein Interesse</span>`}</td>
       </tr>`;
   });
@@ -186,6 +189,7 @@ function showPoolPlayerDetail(playerId){
   const tw = checkTransferWindow(gameState);
   const bezahlbar = fee <= gameState.budget;
   const interesse = isWillingToJoin(gameState, player);
+  const imRahmen = getOfferedSalary(player) <= getSalaryRoom(gameState);
 
   const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
 
@@ -218,7 +222,7 @@ function showPoolPlayerDetail(playerId){
 
     <div class="statGrid">
       ${stat("Ablöse", fmtMoney(fee), player.clubName ? "inkl. Aufschlag" : "Handgeld")}
-      ${stat("Gehalt", fmtMoney(calculatePlayerSalary(player.strength, player.age)), "pro Saison")}
+      ${stat("Gehalt", fmtMoney(getOfferedSalary(player)), "pro Saison")}
       ${(() => { const pv = getPotentialView(gameState, player);
         return stat("Potenzial", pv.text, pv.exact ? `bis ${Math.round(player.maxStrength)}` : "Schätzung"); })()}
       ${stat("Vertrag", `${getContractYears(player)} J.`, isContractExpiring(player) ? "läuft aus" : "")}
@@ -230,12 +234,13 @@ function showPoolPlayerDetail(playerId){
 </div>`}
 
     <div style="margin-top:14px;">
-      <button onclick="handleSignPlayer('${player.id}')"${tw.open && bezahlbar && interesse ? "" : " disabled"}>
+      <button onclick="handleSignPlayer('${player.id}')"${tw.open && bezahlbar && interesse && imRahmen ? "" : " disabled"}>
         Verpflichten · ${fmtMoney(fee)}
       </button>
       ${!tw.open ? '<p class="muted" style="margin:8px 0 0;">Transferfenster geschlossen.</p>' : ""}
       ${tw.open && !interesse ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Kein Wechselinteresse.</p>` : ""}
       ${tw.open && interesse && !bezahlbar ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Budget reicht nicht (${fmtMoney(gameState.budget)} verfügbar).</p>` : ""}
+      ${tw.open && interesse && !imRahmen ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Passt nicht in den Gehaltsrahmen (${fmtMoney(Math.max(0, getSalaryRoom(gameState)))} frei).</p>` : ""}
     </div>
   `;
   document.getElementById("playerModalOverlay").classList.add("show");

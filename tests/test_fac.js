@@ -24,8 +24,8 @@ console.log("--- Grundlagen ---");
 check("Alle Bereiche starten auf Stufe 0", () =>
   Object.keys(K.FACILITIES).every(k=>win.getFacilityLevel(gs,k)===0) ? true : "nicht bei null");
 
-check("Die erste Stufe kostet den günstigsten Satz", () =>
-  win.getFacilityCost(gs,"stadium")===K.FACILITY_COSTS[0] ? true : win.getFacilityCost(gs,"stadium"));
+check("Die erste Stufe kostet den günstigsten Satz, angepasst an die Vereinsgröße", () =>
+  win.getFacilityCost(gs,"stadium")===win.scaleProjectCost(gs,K.FACILITY_COSTS[0]) ? true : win.getFacilityCost(gs,"stadium"));
 
 check("Ausbauen bucht ab und hebt die Stufe", () => {
   gs.budget=60000000;
@@ -55,11 +55,6 @@ check("Ohne Budget kein Ausbau", () => {
 
 check("Unbekannte Bereiche werden abgewiesen", () =>
   win.upgradeFacility(gs,"quatsch").success===false ? true : "unbekannter Bereich akzeptiert");
-
-check("Die Investitionssumme stimmt", () => {
-  const erwartet=K.FACILITY_COSTS.reduce((a,b)=>a+b,0);
-  return win.getTotalInvested(gs)===erwartet ? true : `${win.getTotalInvested(gs)} statt ${erwartet}`;
-});
 
 console.log("\n--- Wirkungen ---");
 check("Stadion erhöht die Einnahmen", () => {

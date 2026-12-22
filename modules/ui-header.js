@@ -226,8 +226,7 @@ function renderOverviewLog(gameState){
   const el = document.getElementById("overviewLog");
   if(!el) return;
   el.innerHTML = gameState.log.slice(0, 6).map(entry => {
-    const badge = entry.result ? `<span class="badge ${entry.result}">${LOG_BADGE_LABELS[entry.result]}</span> ` : "";
-    return `<div style="padding:4px 0;">${badge}${entry.msg}</div>`;
+    return `<div style="padding:4px 0;">${renderLogBadge(entry)}${entry.msg}</div>`;
   }).join("") || `<p class="muted">Noch keine Ereignisse.</p>`;
 }
 

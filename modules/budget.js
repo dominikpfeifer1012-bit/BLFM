@@ -101,6 +101,7 @@ function fmtNum(wert, stellen){
 // Kacheln und Tabellen auf eine Zeile passen (6,55 / 40,2 / 204 Mio. €).
 function fmtMoney(value){
   const betrag = Math.abs(value), minus = value < 0 ? "−" : "";
+  if(betrag < 500) return "0 €";
   if(betrag >= 999500){
     const mio = betrag / 1000000;
     const stellen = mio >= 99.95 ? 0 : mio >= 9.995 ? 1 : 2;

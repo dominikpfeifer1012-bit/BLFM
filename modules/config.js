@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "19";
+const GAME_BUILD = "20";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -595,6 +595,16 @@ const DEBT_PATIENCE_PER_MATCHDAY = 1;
 const DEBT_FORCED_SALE_AFTER = 6;
 const BOARD_GOAL_MET_BONUS = 2;          // Ziel genau erreicht: kleines Plus statt Stillstand
 
+// Anspruch des Vereins: waechst mit dem Erfolg, sinkt aber nur langsam - und
+// gar nicht, solange genug Geld da ist. Sonst gab sich der Vorstand mit jedem
+// Abstieg des Kaders zufrieden (Bayern auf Platz 15 ohne Folgen).
+const AMBITION_RISE_SHARE = 0.5;
+const AMBITION_MAX_RISE = 2.5;
+const AMBITION_MAX_FALL = 1;
+// Geld da, Kader deutlich unter dem Anspruch: das kostet am Saisonende Geduld.
+const NEGLECT_MIN_GAP = 4;
+const NEGLECT_PATIENCE = 8;
+
 // Saisonziele haengen am Staerke-Rang innerhalb der eigenen Liga (maxRank:
 // hoechstens so viele Vereine sind staerker, plus eins). Feste Staerkewerte
 // passten nur zur Bundesliga: in Liga 2 und 3 sollten sonst 13 von 18
@@ -780,11 +790,37 @@ const CAPTAIN_APPOINTED_MORALE = 6;
 const CAPTAIN_DEPOSED_MORALE = 8;
 
 // Trainer-Ruf (0-100)
+// Der Ruf naehert sich dem Niveau, auf dem die Mannschaft spielt: Platz 7 der
+// Bundesliga ist so viel wert, wie ein ueblicher Siebter an Ruf verlangt.
+// Dazu kommen Abweichung vom Ziel, Titel und die Entwicklung des Vereins.
 const REPUTATION_START = 40;
-const REPUTATION_PER_RANK = 1.5;
+const REPUTATION_LEVEL_SHARE = 0.2;      // Anteil des Abstands zum Niveau je Saison
+const REPUTATION_MET_PULL = 0.5;         // Ziel erreicht: ein niedriges Niveau zieht nur halb so stark nach unten
+const REPUTATION_IMPRESS_GAP = 25;       // so weit ueber dem Niveau beeindruckt ein uebertroffenes Ziel nicht mehr
+const REPUTATION_PER_RANK = 1;           // je Platz ueber oder unter dem Ziel
+const REPUTATION_RANK_MIN = -6;
+const REPUTATION_RANK_MAX = 8;
+const REPUTATION_CHAMPION = 6;
+const REPUTATION_CUP = 4;
+const REPUTATION_PROMOTION = 4;
+const REPUTATION_RELEGATION = 6;
+const REPUTATION_GROWTH_MAX = 4;         // Verein groesser gemacht: ein Punkt je Standing-Punkt
 
 // Finanzen: Sponsoren, Trainingslager, Unterhalt
 const SPONSOR_BASE = 1800000;               // pro Saison, mal (0,2 + Einnahmefaktor)
+// Vereinskasse: Was am Saisonende ueber dem ueblichen Transferbudget liegt,
+// geht zur Haelfte an den Verein. Die Kasse zahlt Ausbau und Schulden.
+const RESERVE_SWEEP_SHARE = 0.5;
+// Sonderbudget: Ein zufriedener Vorstand gibt einmal je Saison etwas frei.
+const SPECIAL_BUDGET_SHARE = 0.4;        // Anteil der Kasse
+const SPECIAL_BUDGET_MAX_SHARE = 0.5;    // hoechstens dieser Anteil des ueblichen Transferbudgets
+const SPECIAL_BUDGET_MIN = 500000;
+const SPECIAL_BUDGET_PATIENCE = 75;      // noetige Geduld
+const SPECIAL_BUDGET_COST = 15;          // so viel Geduld kostet die Bitte
+// Gehaltsrahmen: so viele Spieler, die etwas staerker sind als Standing oder Kader.
+const SALARY_FRAME_PLAYERS = 22;
+const SALARY_FRAME_MARGIN = 2.5;
+const SALARY_FRAME_MIN_ROOM = 1.05;      // mindestens etwas Luft ueber den laufenden Gehaeltern
 const FACILITY_UPKEEP_PER_LEVEL = 8000;     // pro Ausbaustufe und Spieltag (skaliert)
 const CAMP_TIERS = [
   { key: "basis",   label: "Heimtrainingslager", icon: "🏠", costBase: 250000,  morale: 5,  boost: 0,   matchdays: 0 },
@@ -934,9 +970,18 @@ const OWN_INVESTOR_CASH = 0.5;          // Anteil des Startbudgets als Einstiegs
 // Altstaende: Ex-Vereine bekommen die Staerke ihres Kaders zurueck, wenn
 // sie um mehr als diesen Wert darunter lagen.
 const EX_CLUB_REPAIR_MIN_GAP = 3;
-// Stellenmarkt: Anteil freier Trainerposten je Saison und noetiger Ruf
-// (Staerke 92 -> 80, 75 -> 46, 60 -> 16).
-const JOB_VACANCY_SHARE = 0.2;
+// Stellenmarkt: Zu Saisonbeginn sind wenige Posten frei, weitere kommen durch
+// Entlassungen und im Fruehjahr durch auslaufende Trainervertraege dazu.
+const JOB_VACANCY_PER_DIVISION = 0.75;   // Chance auf eine freie Stelle je Liga zum Start
+const JOB_LATE_VACANCY_SHARE = 0.03;     // Anteil der Vereine, die im Fruehjahr suchen
+const JOB_INTERIM_CHANCE = 0.35;         // Entlassener Trainer: Posten bleibt bis zum Sommer offen
+const JOB_MAX_APPLICATIONS = 3;          // Bewerbungen je Saison
+// Wer deutlich mehr Ruf hat als noetig, darf auch bei besetzten Posten anfragen.
+const JOB_APPROACH_MARGIN = 10;
+const JOB_APPROACH_MAX_CHANCE = 0.5;
+const JOB_SUCCESS_REP_MARGIN = 8;        // Anfragen nach guten Saisons: so weit darf der noetige Ruf darueber liegen
+const JOB_STAR_REPUTATION = 75;          // ab hier fragen auch gleich grosse Vereine aus dem Ausland an
+// Noetiger Ruf: Staerke 92 -> 80, 75 -> 46, 60 -> 16.
 const JOB_REP_BASE_STRENGTH = 52;
 const JOB_REP_PER_POINT = 2;
 // Erfolgreiche Trainer kommen auch ohne passenden Ruf bei Vereinen bis

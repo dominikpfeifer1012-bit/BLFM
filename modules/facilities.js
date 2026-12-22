@@ -27,7 +27,12 @@ function getFacilityLevel(gameState, key){
 function getFacilityCost(gameState, key){
   const stufe = getFacilityLevel(gameState, key);
   if(stufe >= FACILITY_LEVELS) return null;
-  return FACILITY_COSTS[stufe];
+  return scaleProjectCost(gameState, FACILITY_COSTS[stufe]);
+}
+
+// Ein Grossklub baut groesser: Kosten nach Finanzkraft (Wurzel).
+function scaleProjectCost(gameState, betrag){
+  return Math.round(betrag * Math.sqrt(getFinanceScale(gameState)) / 50000) * 50000;
 }
 
 function upgradeFacility(gameState, key){
@@ -40,27 +45,18 @@ function upgradeFacility(gameState, key){
   }
 
   const kosten = getFacilityCost(gameState, key);
-  const abbuchung = deductFromBudget(gameState.budget, kosten);
-  if(!abbuchung.success){
+  const zahlung = payForProject(gameState, kosten);
+  if(!zahlung.success){
     return { success: false,
       message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
   }
 
-  gameState.budget = abbuchung.newBudget;
   gameState.facilities[key] = stufe + 1;
 
   return {
     success: true, kosten: kosten, stufe: stufe + 1,
     message: `${FACILITIES[key].icon} ${FACILITIES[key].label} auf Stufe ${stufe + 1} ausgebaut — ${fmtMoney(kosten)}.`
   };
-}
-
-function getTotalInvested(gameState){
-  let summe = 0;
-  Object.keys(FACILITIES).forEach(k => {
-    for(let i = 0; i < getFacilityLevel(gameState, k); i++) summe += FACILITY_COSTS[i];
-  });
-  return summe;
 }
 
 // ---------- Wirkungen ----------

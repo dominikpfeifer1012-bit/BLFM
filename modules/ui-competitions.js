@@ -322,6 +322,17 @@ function renderFixtureList(gameState){
 // Vorstand
 // ============================================
 
+// Anspruch neben dem Kader und das Sonderbudget.
+function renderAmbitionLine(gameState){
+  const anspruch = Math.round(getClubAmbition(gameState));
+  const kader = teamRating(gameState.squad, gameState.matchday + 1), luecke = anspruch - kader;
+  const s = getSpecialBudget(gameState);
+  return `<p class="muted" style="margin:6px 0 0;" title="Wächst mit dem Erfolg, sinkt höchstens um 1 je Saison und bei vollen Kassen gar nicht">
+      Anspruch <b>${anspruch}</b> · Kader ${kader}${luecke >= 3 ? ` <span style="color:#FCA311;">· ${luecke} darunter</span>` : ""}</p>
+    ${s.amount >= SPECIAL_BUDGET_MIN ? `<button class="ghost" style="margin-top:8px;" onclick="handleSpecialBudget()"${s.blocked ? ` disabled title="${s.blocked}"` : ""}>
+      Sonderbudget · ${fmtMoney(s.amount)} · Geduld −${SPECIAL_BUDGET_COST}</button>` : ""}`;
+}
+
 function renderBoardPanel(gameState){
   const el = document.getElementById("boardPanel");
   if(!el) return;
@@ -356,6 +367,7 @@ function renderBoardPanel(gameState){
     <p class="muted" style="margin:0;">
       Platz ${position} · <span style="color:${aufKurs ? "var(--win)" : "var(--loss)"};">${aufKurs ? "im Soll" : "unter Soll"}</span>${next ? ` · Bewertung Spieltag ${next}` : ""}
     </p>
+    ${renderAmbitionLine(gameState)}
     ${renderIdentityBlock(gameState)}
     ${renderPhilosophyBlock(gameState)}
     <p class="muted" style="margin:10px 0 0;">🎓 Trainer-Ruf: <b>${Math.round(getReputation(gameState))}</b> (${getReputationLabel(getReputation(gameState))})</p>
@@ -473,14 +485,16 @@ function renderFacilities(gameState){
   if(!el) return;
   ensureFacilities(gameState);
 
-  const investiert = getTotalInvested(gameState);
-  let html = `<p class="muted" style="margin:0 0 8px;">Investiert ${fmtMoney(investiert)}</p>`;
+  // Nach dem Saisonende ist schon abgerechnet.
+  const abfluss = gameState.seasonEnded ? 0 : getReserveSweep(gameState);
+  let html = `<p style="margin:0 0 4px;">🏦 Vereinskasse <b class="num">${fmtMoney(gameState.clubReserve || 0)}</b> <span class="muted">· zahlt Ausbau und Schulden</span></p>
+    ${abfluss > 0 ? `<p class="muted" style="margin:0 0 4px; font-size:var(--fs-s);">Budget über ${fmtMoney(getUsualTransferBudget(gameState))}: ${fmtMoney(abfluss)} gehen am Saisonende in die Kasse.</p>` : ""}`;
 
   Object.entries(FACILITIES).forEach(([key, f]) => {
     const stufe = getFacilityLevel(gameState, key);
     const kosten = getFacilityCost(gameState, key);
     const voll = kosten === null;
-    const bezahlbar = !voll && kosten <= gameState.budget;
+    const bezahlbar = !voll && canAffordProject(gameState, kosten);
 
     const balken = Array.from({ length: FACILITY_LEVELS }, (_, i) =>
       `<span style="flex:1; height:6px; border-radius:2px; background:${

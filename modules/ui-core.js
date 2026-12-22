@@ -113,6 +113,14 @@ function getOwnTeamRow(gameState){
   return { row: sorted[idx], position: idx + 1, sorted };
 }
 
+// "Sieg" und "Niederlage" nur bei Spielen; andere gute und schlechte
+// Nachrichten bekommen ein neutrales Zeichen.
+function renderLogBadge(entry){
+  if(!entry.result) return "";
+  const spiel = /\d+:\d+/.test(entry.msg);
+  return `<span class="badge ${entry.result}">${spiel ? LOG_BADGE_LABELS[entry.result] : entry.result === "win" ? "+" : entry.result === "loss" ? "−" : "·"}</span> `;
+}
+
 let logPage = 0;
 
 function renderLog(gameState){
@@ -126,9 +134,7 @@ function renderLog(gameState){
 
   const seite = eintraege.slice(logPage * LOG_PAGE_SIZE, (logPage + 1) * LOG_PAGE_SIZE);
   const zeilen = seite.map(entry => {
-    const badge = entry.result
-      ? `<span class="badge ${entry.result}">${LOG_BADGE_LABELS[entry.result]}</span> `
-      : "";
+    const badge = renderLogBadge(entry);
     const cls = entry.isNewDay ? ' class="logDivider"' : "";
     return `<div${cls}>${badge}${entry.msg}</div>`;
   }).join("");
@@ -236,6 +242,7 @@ function renderSeasonSummary(gameState){
       <div class="statGrid" style="margin-bottom:14px;">
         <div class="stat"><div class="k">Endplatzierung</div><div class="v gold">${summary.finalPosition}</div><div class="sub">von ${summary.totalTeams}</div></div>
         <div class="stat"><div class="k">Saisonbonus</div><div class="v">${fmtMoney(summary.bonus)}</div></div>
+        ${summary.reserve ? `<div class="stat"><div class="k">Vereinskasse</div><div class="v">+${fmtMoney(summary.reserve)}</div><div class="sub">Überschuss</div></div>` : ""}
       </div>
       ${(summary.sideGoals || []).length ? `<p class="eyebrow">Nebenziele</p>
         ${summary.sideGoals.map(z => `<p style="margin:2px 0;">${z.met ? "✅" : "❌"} ${z.label} <span class="muted">· ${z.stand}${z.reward ? ` · +${fmtMoney(z.reward)}` : ""}</span></p>`).join("")}

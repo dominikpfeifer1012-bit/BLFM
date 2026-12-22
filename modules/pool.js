@@ -215,6 +215,12 @@ function signPlayerFromPool(gameState, playerId){
       message: `${player.name} hat kein Interesse an einem Wechsel.` };
   }
 
+  const gehalt = getOfferedSalary(player);
+  if(gehalt > getSalaryRoom(gameState)){
+    return { success: false,
+      message: `Gehaltsrahmen reicht nicht: ${player.name} verdient ${fmtMoney(gehalt)}, frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}.` };
+  }
+
   const fee = getTransferFee(player);
   const abbuchung = deductFromBudget(gameState.budget, fee);
   if(!abbuchung.success){

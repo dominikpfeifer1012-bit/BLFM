@@ -1,30 +1,58 @@
 // ============================================
 // JOBS.JS - Stellenmarkt fuer Trainer
 // ============================================
-// Jede Saison sind bei einem Teil der Vereine aller Ligen Trainerposten
-// frei. Man kann sich bewerben; ob ein Verein zusagt, haengt am Trainer-Ruf
-// und am Erfolg beim aktuellen Verein. Gewechselt wird zum Saisonende.
+// Zu Saisonbeginn sind wenige Trainerposten frei, im Lauf der Saison kommen
+// weitere dazu. Ob ein Verein zusagt, haengt am Trainer-Ruf und am Erfolg beim
+// aktuellen Verein. Wer genug Ruf hat, kann auch bei besetzten Posten
+// anfragen. Gewechselt wird zum Saisonende.
 
 // Noetiger Ruf fuer einen Verein dieser Staerke.
 function getJobRequirement(strength){
   return Math.max(0, Math.min(95, Math.round((strength - JOB_REP_BASE_STRENGTH) * JOB_REP_PER_POINT)));
 }
 
-// Freie Stellen werden je Saison einmal festgelegt.
+// Freie Stellen zu Saisonbeginn: hoechstens eine je Liga.
 function ensureJobMarket(gameState){
   const jm = gameState.jobMarket;
   if(jm && jm.season === gameState.season) return jm;
-  const alle = getAllLeagueClubs(gameState).filter(c => c.name !== gameState.clubName);
-  const frei = alle.filter(() => Math.random() < JOB_VACANCY_SHARE).map(c => c.name);
+  ensureLeaguePools(gameState);
+  const frei = gameState.leaguePools.filter(pool => pool.length && Math.random() < JOB_VACANCY_PER_DIVISION)
+    .map(pool => randChoice(pool.filter(c => c.name !== gameState.clubName)).name);
   gameState.jobMarket = { season: gameState.season, vacancies: frei, applications: {} };
   return gameState.jobMarket;
 }
 
-// Zusagechance: entweder reicht der Ruf, oder man ist beim jetzigen,
-// mindestens gleich grossen Verein erfolgreich (ab der ersten vollen Saison).
-function getJobChance(gameState, club){
+// Posten wird waehrend der Saison frei (Entlassung, auslaufender Vertrag).
+function openVacancy(gameState, clubName){
+  const jm = ensureJobMarket(gameState);
+  if(clubName === gameState.clubName || jm.vacancies.includes(clubName)) return false;
+  jm.vacancies.push(clubName);
+  return true;
+}
+
+// Im Fruehjahr suchen Vereine einen Trainer fuer den Sommer.
+function openLateVacancies(gameState){
+  getAllLeagueClubs(gameState).filter(() => Math.random() < JOB_LATE_VACANCY_SHARE).forEach(c => {
+    if(openVacancy(gameState, c.name) && c.strength >= 82){
+      addNews(gameState, `${c.name} sucht zum Sommer einen neuen Trainer.`, "💼");
+    }
+  });
+}
+
+function countApplications(gameState){
+  return Object.keys(ensureJobMarket(gameState).applications).length;
+}
+
+// Zusagechance bei freien Stellen: entweder reicht der Ruf, oder man ist beim
+// jetzigen, mindestens gleich grossen Verein erfolgreich (ab der ersten vollen
+// Saison). Besetzte Posten raeumt ein Verein nur fuer einen Namen.
+function getJobChance(gameState, club, besetzt){
   const ruf = getReputation(gameState);
   const vonRuf = ruf - getJobRequirement(club.strength);
+  if(besetzt){
+    if(vonRuf < JOB_APPROACH_MARGIN) return 0;
+    return Math.min(JOB_APPROACH_MAX_CHANCE, 0.15 + (vonRuf - JOB_APPROACH_MARGIN) / 60);
+  }
   const eigene = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
   const geduld = gameState.board && !gameState.board.dismissed ? gameState.board.patience : 0;
   const saisons = (gameState.seasonHistory || []).filter(h => h.club === gameState.clubName).length;
@@ -32,7 +60,7 @@ function getJobChance(gameState, club){
   const vorsprung = Math.max(vonRuf, vonVerein);
   if(vorsprung < -JOB_HOPELESS_GAP) return 0;
   const passt = philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
-  return Math.max(0.1, Math.min(0.9, 0.45 + vorsprung / 40 + passt));
+  return Math.max(0.05, Math.min(0.85, 0.4 + vorsprung / 50 + passt));
 }
 
 function getJobList(gameState){
@@ -43,7 +71,7 @@ function getJobList(gameState){
   }))).filter(c => c.name !== gameState.clubName).map(c => Object.assign(c, {
     open: frei.has(c.name),
     requirement: getJobRequirement(c.strength),
-    chance: getJobChance(gameState, c),
+    chance: getJobChance(gameState, c, !frei.has(c.name)),
     status: jm.applications[c.name] || null
   }));
 }
@@ -52,8 +80,11 @@ function applyForJob(gameState, clubName){
   const jm = ensureJobMarket(gameState);
   const club = getJobList(gameState).find(c => c.name === clubName);
   if(!club) return { success: false, message: "Verein nicht gefunden." };
-  if(!club.open) return { success: false, message: `${clubName} sucht keinen Trainer.` };
   if(club.status) return { success: false, message: `Bewerbung bei ${clubName} läuft bereits.` };
+  if(!club.open && club.chance <= 0) return { success: false, message: `${clubName} sucht keinen Trainer.` };
+  if(countApplications(gameState) >= JOB_MAX_APPLICATIONS){
+    return { success: false, message: `Höchstens ${JOB_MAX_APPLICATIONS} Bewerbungen je Saison.` };
+  }
   if(club.chance <= 0) return { success: false, message: `${clubName} lehnt ab: Trainer-Ruf zu gering.` };
 
   const zusage = Math.random() < club.chance;
@@ -78,10 +109,16 @@ function applyForJob(gameState, clubName){
 function getAcceptedJobOffers(gameState){
   const jm = gameState.jobMarket;
   if(!jm || jm.season !== gameState.season) return [];
-  return getJobList(gameState).filter(c => c.status === "zusage").map(c => ({
+  return getJobList(gameState).filter(c => c.status === "zusage").map(c => describeJobOffer(gameState, c));
+}
+
+// Angebot mit dem Ziel, das der Vorstand dort wirklich setzt.
+function describeJobOffer(gameState, c){
+  const verein = getAllLeagueClubs(gameState).find(x => x.name === c.name) || c;
+  return {
     name: c.name, strength: c.strength, division: c.division,
-    goal: getSeasonGoal(c.strength, c.division), budget: getClubStartBudget(gameState, c.name, c.strength)
-  }));
+    goal: getSeasonGoal(getInitialAmbition(verein), c.division), budget: getClubStartBudget(gameState, c.name, c.strength)
+  };
 }
 
 // ---------- Oberflaeche ----------
@@ -111,6 +148,10 @@ function renderJobMarket(gameState){
     .sort((a, b) => b.strength - a.strength);
   const zusagen = getJobList(gameState).filter(c => c.status === "zusage");
 
+  const bewerbungen = countApplications(gameState), aufgebraucht = bewerbungen >= JOB_MAX_APPLICATIONS;
+  // Nur Vereine nennen, die ein Schritt nach vorn oder auf Augenhoehe waeren.
+  const eigene = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
+  const anfragbar = getJobList(gameState).filter(c => !c.open && !c.status && c.chance > 0 && c.strength >= eigene - 3).length;
   const chanceText = c => c.chance <= 0 ? "chancenlos" : c.chance >= 0.7 ? "gut" : c.chance >= 0.4 ? "offen" : "gering";
   const aktion = c => {
     if(c.status === "zusage"){
@@ -119,15 +160,17 @@ function renderJobMarket(gameState){
         : `<span class="badge win">Zusage</span>`;
     }
     if(c.status === "absage") return `<span class="badge loss">Absage</span>`;
-    if(!c.open) return `<span class="muted">besetzt</span>`;
-    if(c.chance <= 0) return `<span class="muted">Ruf zu gering</span>`;
-    return `<button class="ghost" onclick="handleApplyForJob('${c.name.replace(/'/g, "\\'")}')">Bewerben</button>`;
+    if(c.chance <= 0) return `<span class="muted">${c.open ? "Ruf zu gering" : "besetzt"}</span>`;
+    if(aufgebraucht) return `<span class="muted">–</span>`;
+    return `<button class="ghost" onclick="handleApplyForJob('${c.name.replace(/'/g, "\\'")}')">${c.open ? "Bewerben" : "Anfragen"}</button>`;
   };
 
   el.innerHTML = `
     <p style="margin:0 0 10px;">Trainer-Ruf <b>${Math.round(ruf)}</b> (${getReputationLabel(ruf)})
       ${zusagen.length ? ` · <span style="color:var(--win);">${zusagen.length} ${zusagen.length === 1 ? "Zusage" : "Zusagen"}</span>` : ""}
-      ${zusagen.length && !gameState.seasonEnded ? `<span class="muted"> · Wechsel zum Saisonende</span>` : ""}</p>
+      ${zusagen.length && !gameState.seasonEnded ? `<span class="muted"> · Wechsel zum Saisonende</span>` : ""}
+      · Bewerbungen <b>${bewerbungen}/${JOB_MAX_APPLICATIONS}</b></p>
+    ${anfragbar && jobFilter.onlyOpen && !aufgebraucht ? `<p class="muted" style="margin:0 0 10px;">Dein Ruf erlaubt Anfragen bei ${anfragbar} besetzten ${anfragbar === 1 ? "Verein" : "Vereinen"} deiner Größe und darüber. <a class="textLink" onclick="setJobFilter('onlyOpen', false)">Anzeigen</a></p>` : ""}
     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
       <select onchange="setJobFilter('country', this.value)">
         <option value="alle"${jobFilter.country === "alle" ? " selected" : ""}>Alle Länder</option>
@@ -148,7 +191,7 @@ function renderJobMarket(gameState){
         <td><b>${c.name}</b><br><span class="muted" style="font-size:var(--fs-xs);">${getDivisionTag(c.division)} · ${getProfileBadge(gameState, c.name, true)}</span></td>
         <td class="n">${Math.round(c.strength)}</td>
         <td class="n" style="color:${ruf >= c.requirement ? "var(--win)" : "var(--ink-dim)"};">${c.requirement}</td>
-        <td class="muted hideMobile">${c.open && !c.status ? chanceText(c) : ""}</td>
+        <td class="muted hideMobile">${!c.status && (c.open || c.chance > 0) ? chanceText(c) : ""}</td>
         <td>${aktion(c)}</td></tr>`).join("")}
     </table></div>`}`;
 }

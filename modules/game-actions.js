@@ -237,6 +237,8 @@ function applyLoadedState(state){
     ensureSquadMorale(gameState.youthSquad);
     registerExistingNames(gameState.youthSquad);
     if(gameState.clubStature == null) gameState.clubStature = getOwnClubStrength(gameState);
+    ensureClubAmbition(gameState);
+    if(gameState.clubReserve == null) gameState.clubReserve = 0;
     if(gameState.liveMatches == null) gameState.liveMatches = true;
     ensureRecords(gameState);
     ensureLeaguePools(gameState);
