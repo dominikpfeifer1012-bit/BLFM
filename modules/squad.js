@@ -204,6 +204,7 @@ function resetSeasonalPlayerState(squad){
     player.yellowCards = 0;
     player.suspendedUntilMatchday = 0;
     player.consecutiveStarts = 0;
+    delete player.promise;
   });
 }
 

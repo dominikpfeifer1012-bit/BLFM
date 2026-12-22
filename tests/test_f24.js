@@ -188,7 +188,7 @@ check("Die Transferbilanz wird geführt", () => {
 
 check("Verkäufe zählen ebenfalls", () => {
   const vorher=gs.seasonTransferIn||0;
-  win.handleSellPlayer(gs.squad.length-1);
+  win.sellPlayerToPool(gs, gs.squad.length-1);
   return (gs.seasonTransferIn||0)>vorher ? true : "Erlös nicht gezählt";
 });
 

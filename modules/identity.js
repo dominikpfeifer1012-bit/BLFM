@@ -245,10 +245,10 @@ const SIDE_GOALS = {
   },
   marktwert: {
     label: () => "Kaderwert um 10 % steigern",
-    baseline: gs => gs.squad.reduce((s, p) => s + p.value, 0),
+    baseline: gs => getSquadValue(gs.squad),
     available: () => true,
     check: (gs, z) => {
-      const jetzt = gs.squad.reduce((s, p) => s + p.value, 0);
+      const jetzt = getSquadValue(gs.squad);
       const pct = z.baseline ? Math.round((jetzt / z.baseline - 1) * 100) : 0;
       return { met: pct >= 10, stand: `${pct >= 0 ? "+" : ""}${pct} %` };
     }

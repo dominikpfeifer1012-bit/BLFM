@@ -60,38 +60,25 @@ function openTransferMarket(pos){
   renderMarket(gameState);
 }
 
-function handleSignPlayer(playerId){
-  const budgetBefore = gameState.budget;
-  const result = signPlayerFromPool(gameState, playerId);
-  if(!result.success){
-    showToast(result.message, "error");
-    return;
-  }
-
-  addLogEntry(gameState, result.message, "win", true);
-  showToast(result.message, "success");
-
-  if(budgetBefore > 0 && result.fee > budgetBefore * 0.5) unlockAchievement("bigSigning");
-  updateTransferRecords(gameState, result.player, result.fee);
-  gameState.seasonTransferOut = (gameState.seasonTransferOut || 0) + result.fee;
-
-  closePlayerModal();
-  renderMarket(gameState);
-  refreshSquadViews();
+// deal: ausgehandelter Vertrag, siehe signPlayerFromPool.
+function handleSignPlayer(playerId, deal){
+  const result = signPlayerFromPool(gameState, playerId, deal);
+  if(result.success) noteSigning(result);
+  else showToast(result.message, "error");
+  return result;
 }
 
-function handleSellPlayer(squadIndex){
-  const result = sellPlayerToPool(gameState, squadIndex);
-  if(!result.success){
-    showToast(result.message, "error");
-    return false;
-  }
-  gameState.seasonTransferIn = (gameState.seasonTransferIn || 0) + (result.erloes || 0);
-  addLogEntry(gameState, result.message);
+// Nach jedem Zugang (Kauf, Leihe, Kaufoption): Protokoll, Rekorde, Bilanz.
+function noteSigning(result){
+  addLogEntry(gameState, result.message, "win", true);
   showToast(result.message, "success");
+  if(!result.player.isOnLoan){
+    if(result.fee > (gameState.budget + result.fee) * 0.5) unlockAchievement("bigSigning");
+    updateTransferRecords(gameState, result.player, result.fee);
+  }
+  gameState.seasonTransferOut = (gameState.seasonTransferOut || 0) + result.fee;
   renderMarket(gameState);
   refreshSquadViews();
-  return true;
 }
 
 function autoSave(){

@@ -4,8 +4,9 @@
 // Teil der aufgeteilten Oberflaeche. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
 
-let poolFilters = { pos:"ALL", nat:"ALL", minAge:16, maxAge:38, minStrength:0,
-  maxFeeMio:200, search:"", freeOnly:false, expiringOnly:false, willingOnly:true };
+const POOL_FILTER_START = { pos:"ALL", nat:"ALL", minAge:16, maxAge:38, minStrength:0,
+  maxFeeMio:200, search:"", freeOnly:false, expiringOnly:false, willingOnly:true, all:false };
+let poolFilters = Object.assign({}, POOL_FILTER_START);
 
 let poolSort = { key:"strength", dir:"desc" };
 
@@ -26,7 +27,8 @@ function readPoolFilters(){
     search: v("poolSearch") || "",
     freeOnly: c("poolFreeOnly"),
     expiringOnly: c("poolExpiringOnly"),
-    willingOnly: c("poolWillingOnly")
+    willingOnly: c("poolWillingOnly"),
+    all: c("poolAll")
   };
   poolPage = 0;
   renderMarket(gameState);
@@ -82,6 +84,7 @@ function buildMarketFilters(){
       <label><input type="checkbox" id="poolFreeOnly"${poolFilters.freeOnly ? " checked" : ""} onchange="readPoolFilters()"> nur ablösefrei</label>
       <label><input type="checkbox" id="poolExpiringOnly"${poolFilters.expiringOnly ? " checked" : ""} onchange="readPoolFilters()"> Vertrag läuft aus</label>
       <label><input type="checkbox" id="poolWillingOnly"${poolFilters.willingOnly ? " checked" : ""} onchange="readPoolFilters()"> nur Wechselwillige</label>
+      <label><input type="checkbox" id="poolAll"${poolFilters.all ? " checked" : ""} onchange="readPoolFilters()"> auch Unverkäufliche</label>
       <button class="ghost" onclick="resetPoolFilters()">Filter zurücksetzen</button>
     </span>
   </div>`;
@@ -101,7 +104,7 @@ function renderMarketResults(gameState){
     minStrength: poolFilters.minStrength,
     maxFee: Math.round(poolFilters.maxFeeMio * 1000000),
     search: poolFilters.search,
-    freeOnly: poolFilters.freeOnly, expiringOnly: poolFilters.expiringOnly
+    freeOnly: poolFilters.freeOnly, expiringOnly: poolFilters.expiringOnly, all: poolFilters.all
   }).filter(p => !poolFilters.willingOnly || willig(p));
   const sortiert = sortPoolResults(treffer, poolSort.key, poolSort.dir);
 
@@ -138,7 +141,7 @@ function renderMarketResults(gameState){
 
   seite.forEach(p => {
     const fee = getTransferFee(p);
-    const bezahlbar = fee <= gameState.budget;
+    const bezahlbar = splitFee(fee, 3)[0] <= gameState.budget;
     const auslaufend = p.clubName && isContractExpiring(p) ? ' <span class="tagIcon" title="Vertrag läuft aus">📝</span>' : "";
     const vereinsText = p.clubName ? p.clubName + auslaufend : `<span style="color:var(--win);">ablösefrei</span>`;
     const pot = getPotentialView(gameState, p);
@@ -154,9 +157,9 @@ function renderMarketResults(gameState){
         <td class="hideMobile">${topAttributeTags(p)}</td>
         <td class="n"${bezahlbar ? "" : ' style="color:var(--loss);"'}>${fmtMoney(fee)}</td>
         <td class="n hideMobile"${passt ? "" : ' style="color:var(--loss);" title="Passt nicht in den Gehaltsrahmen"'}>${fmtMoney(gehalt)}</td>
-        <td>${willig(p)
-          ? `<button${passt ? "" : ' class="ghost" title="Passt nicht in den Gehaltsrahmen"'} onclick="event.stopPropagation(); handleSignPlayer('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${passt ? "Holen" : "Gehalt"}</button>`
-          : `<span class="muted" title="Erreichbar bis Stärke ${grenze}">Kein Interesse</span>`}</td>
+        <td>${!willig(p) ? `<span class="muted" title="Erreichbar bis Stärke ${grenze}">Kein Interesse</span>`
+          : isTalkBroken(gameState, p.id) ? '<span class="muted">Geplatzt</span>'
+          : `<button${isTalkActive(getTalk(gameState, p.id)) ? ' class="ghost"' : ""} onclick="event.stopPropagation(); openDeal('${p.id}')"${tw.open && bezahlbar ? "" : " disabled"}>${isTalkActive(getTalk(gameState, p.id)) ? "Weiter" : "Anfragen"}</button>`}</td>
       </tr>`;
   });
   html += `</table></div>`;
@@ -171,8 +174,7 @@ function renderMarketResults(gameState){
 }
 
 function resetPoolFilters(){
-  poolFilters = { pos:"ALL", nat:"ALL", minAge:16, maxAge:38, minStrength:0,
-    maxFeeMio:200, search:"", freeOnly:false, expiringOnly:false, willingOnly:true };
+  poolFilters = Object.assign({}, POOL_FILTER_START);
   poolPage = 0;
   // Leiste mit den Standardwerten neu aufbauen.
   document.getElementById("marketList").innerHTML = "";
@@ -186,10 +188,8 @@ function showPoolPlayerDetail(playerId){
   if(!player) return;
   const nat = getNationality(player);
   const fee = getTransferFee(player);
-  const tw = checkTransferWindow(gameState);
-  const bezahlbar = fee <= gameState.budget;
-  const interesse = isWillingToJoin(gameState, player);
-  const imRahmen = getOfferedSalary(player) <= getSalaryRoom(gameState);
+  const sperre = getTalkBlock(gameState, player);
+  const leihbar = player.clubName && !sperre && !getBorrowBlock(gameState, player);
 
   const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
 
@@ -221,7 +221,7 @@ function showPoolPlayerDetail(playerId){
     </div>
 
     <div class="statGrid">
-      ${stat("Ablöse", fmtMoney(fee), player.clubName ? "inkl. Aufschlag" : "Handgeld")}
+      ${stat("Ablöse", fmtMoney(fee), !player.clubName ? "Handgeld" : player.transferListed ? "Forderung" : "unverkäuflich")}
       ${stat("Gehalt", fmtMoney(getOfferedSalary(player)), "pro Saison")}
       ${(() => { const pv = getPotentialView(gameState, player);
         return stat("Potenzial", pv.text, pv.exact ? `bis ${Math.round(player.maxStrength)}` : "Schätzung"); })()}
@@ -233,15 +233,11 @@ function showPoolPlayerDetail(playerId){
       <button class="ghost" onclick="handleScoutPlayer('${player.id}')"${getScoutingCost(gameState, player) > gameState.budget ? " disabled" : ""}>🔍 Beobachten lassen · ${fmtMoney(getScoutingCost(gameState, player))}</button>
 </div>`}
 
-    <div style="margin-top:14px;">
-      <button onclick="handleSignPlayer('${player.id}')"${tw.open && bezahlbar && interesse && imRahmen ? "" : " disabled"}>
-        Verpflichten · ${fmtMoney(fee)}
-      </button>
-      ${!tw.open ? '<p class="muted" style="margin:8px 0 0;">Transferfenster geschlossen.</p>' : ""}
-      ${tw.open && !interesse ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Kein Wechselinteresse.</p>` : ""}
-      ${tw.open && interesse && !bezahlbar ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Budget reicht nicht (${fmtMoney(gameState.budget)} verfügbar).</p>` : ""}
-      ${tw.open && interesse && !imRahmen ? `<p class="muted" style="margin:8px 0 0; color:var(--loss);">Passt nicht in den Gehaltsrahmen (${fmtMoney(Math.max(0, getSalaryRoom(gameState)))} frei).</p>` : ""}
+    <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button onclick="openDeal('${player.id}')"${sperre ? " disabled" : ""}>Verhandeln</button>
+      ${leihbar ? `<button class="ghost" onclick="openDeal('${player.id}', 'leihe')">Ausleihen</button>` : ""}
     </div>
+    ${sperre ? `<p class="muted" style="margin:8px 0 0;">${sperre}</p>` : ""}
   `;
   document.getElementById("playerModalOverlay").classList.add("show");
 }

@@ -23,9 +23,9 @@ check("Kopf zeigt das Gehalt samt Jugend", () => {
   w.renderHeader(gs); const soll=w.fmtMoney(w.getMatchdaySalaryCost(gs.squad,gs.youthSquad));
   return $("headerChips").textContent.includes(soll) ? true : `${soll} fehlt`;
 });
-check("Verkauf im Profil zählt in die Transferbilanz", () => {
+check("Verkauf am Verhandlungstisch zählt in die Transferbilanz", () => {
   const p=gs.squad[gs.squad.length-1], vorher=gs.seasonTransferIn||0;
-  w.showPlayerDetail(p.id); w.handleProfileSell(p.id); w.handleProfileSell(p.id);
+  w.showPlayerDetail(p.id); w.openSaleTable(p.id); w.handleOfferAround(); w.dealSubmit(false, true);
   return !gs.squad.includes(p) && gs.seasonTransferIn>vorher ? true : "nicht gezählt";
 });
 

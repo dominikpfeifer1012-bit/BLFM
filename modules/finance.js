@@ -187,10 +187,9 @@ function getSalaryRoom(gameState){
   return getSalaryFrame(gameState) - getSquadSalaryTotal(gameState.squad);
 }
 
-// Gehalt, das ein Spieler vom Markt bei uns bekaeme.
+// Gehalt, das ein Spieler vom Markt bei uns verlangt.
 function getOfferedSalary(player){
-  const faktor = player.clubName ? (player.salaryFactor || 1) : Math.max(player.salaryFactor || 1, FREE_AGENT_SALARY_FACTOR);
-  return Math.round(calculatePlayerSalary(player.strength, player.age) * faktor);
+  return getTermsSalary(player, getTermsStance(gameState, player).ask);
 }
 
 // Balken fuer Kader und Transfermarkt.

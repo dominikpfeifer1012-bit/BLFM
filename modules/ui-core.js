@@ -65,7 +65,7 @@ function switchTab(id){
   // Den geoeffneten Bereich neu zeichnen. Ohne das war der Transfermarkt
   // leer, wenn man den Tab direkt anklickt statt ueber einen Knopf zu gehen.
   if(!gameState || !gameState.squad) return;
-  if(id === "transfers"){ renderMarket(gameState); renderOfferPanel(gameState); }
+  if(id === "transfers"){ renderMarket(gameState); renderOfferPanel(gameState); renderDealsPanel(gameState); }
   if(id === "kader") renderSquad(gameState);
   if(id === "wettbewerbe") renderFixtureList(gameState);
   if(id === "jobs") renderJobMarket(gameState);
@@ -211,6 +211,7 @@ function renderAll(gameState){
   renderSquadStats(gameState);
   renderMarket(gameState);
   renderOfferPanel(gameState);
+  renderDealsPanel(gameState);
   renderJobMarket(gameState);
   renderPreseasonPanel(gameState);
   renderNewsPanel(gameState);

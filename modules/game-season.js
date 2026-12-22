@@ -70,8 +70,10 @@ function acceptJobOffer(clubName){
   const alterVerein = gameState.clubName;
   const alteLiga = getClubDivision(gameState, alterVerein);
   // Der alte Verein behaelt die Staerke des Kaders, den der Trainer hinterlaesst.
+  returnBorrowedPlayers(gameState);
   syncOwnClubStrength(gameState);
   changeCareerClub(gameState, clubName);
+  resetTransferBook(gameState);
   (gameState.loans || []).forEach(l => gameState.squad.push(l.player));
   // Bilanz der Spieler beim alten Verein festhalten; die engsten Vertrauten
   // wollen dem Trainer folgen.
@@ -375,6 +377,7 @@ function finishSeason(){
   // Leihspieler kehren vor dem Altern und den Vertragslaeufen zurueck.
   returnLoans(gameState).forEach(r => addLogEntry(gameState,
     `🔁 ${r.name} kehrt von ${r.club} zurück: Bewertung ${r.vorher} → ${r.nachher}.`, r.nachher > r.vorher ? "win" : null));
+  returnBorrowedPlayers(gameState).forEach(p => addLogEntry(gameState, `🔁 Leihe beendet: ${p.name} geht zurück zu ${p.clubName}.`));
 
   updateLegendsAtSeasonEnd(gameState);
   // Akademie: Jugendtitel, Durchbruch/Stagnation, Perspektive, Ruf, Scouting.
@@ -390,6 +393,9 @@ function finishSeason(){
     gameState.budget = addToBudget(gameState.budget, sponsorBonus);
     addLogEntry(gameState, `🎯 Sponsorbonus Saisonziel: +${fmtMoney(sponsorBonus)}`, "win", true);
   }
+  // Raten sind faellig, bevor der Ueberschuss in die Vereinskasse geht.
+  settleInstalments(gameState).forEach(z => addLogEntry(gameState, z.dir < 0
+    ? `💸 Rate für ${z.name}: ${fmtMoney(z.amount)} an ${z.club}.` : `💰 Rate für ${z.name}: ${fmtMoney(z.amount)} von ${z.club}.`));
 
   // Standing fortschreiben, bevor Auf-/Abstieg die Liga wechselt.
   const statureBefore = gameState.clubStature != null ? gameState.clubStature : getOwnClubStrength(gameState);
@@ -474,7 +480,7 @@ function finishSeason(){
     stature: gameState.clubStature != null ? Math.round(gameState.clubStature * 10) / 10 : null,
     teamRating: teamRating(gameState.squad, getSeasonMatchdays(gameState)),
     squadSize: gameState.squad.length,
-    squadValue: gameState.squad.reduce((sum, p) => sum + p.value, 0),
+    squadValue: getSquadValue(gameState.squad),
     salaryTotal: getSquadSalaryTotal(gameState.squad),
     budget: gameState.budget,
     youthProducts: gameState.squad.filter(p => p.isYouthProduct).length,

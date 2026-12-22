@@ -280,9 +280,14 @@ function runMatchdaySimulation(spiel){
   }
   handleDebt();
   remindExpiringContracts();
+  advanceTalks(gameState).forEach(w => {
+    const text = w.club ? `📵 ${w.player.name} hat sich für ${w.club} entschieden.` : `📠 Frist verpasst: Das Fax mit dem Vertrag von ${w.player.name} kam zu spät.`;
+    addLogEntry(gameState, text, "loss");
+    showToast(text, "error");
+  });
   const neuesAngebot = updateIncomingOffers(gameState);
   if(neuesAngebot){
-    const text = `📨 ${neuesAngebot.club} bietet ${fmtMoney(neuesAngebot.fee)} für ${neuesAngebot.playerName} `;
+    const text = `📨 ${neuesAngebot.club} bietet ${describeOffer(neuesAngebot)} für ${neuesAngebot.playerName}.`;
     addLogEntry(gameState, text);
     showToast(text, "info");
   }
@@ -384,22 +389,10 @@ function handleDebt(){
   }
   if(gameState.debtMatchdays < DEBT_FORCED_SALE_AFTER || !canSellFromSquad(gameState.squad)) return;
 
-  const idx = gameState.squad.reduce((best, p, i, arr) => p.value > arr[best].value ? i : best, 0);
-  const spieler = gameState.squad[idx];
-  const erloes = getSellPrice(spieler);
-  noteDeparture(gameState, spieler, "verkauft");
-  gameState.squad.splice(idx, 1);
-  pruneLineup(gameState);
-  const club = findNewClubFor(gameState, spieler);
-  spieler.clubName = club ? club.name : null;
-  spieler.clubTier = club ? club.tier : "frei";
-  spieler.transferListed = false;
-  spieler.consecutiveStarts = 0;
-  if(gameState.pool) gameState.pool.players.push(spieler);
-  gameState.budget += erloes;
-  gameState.seasonTransferIn = (gameState.seasonTransferIn || 0) + erloes;
+  const spieler = gameState.squad.filter(p => !p.isOnLoan).reduce((best, p) => p.value > best.value ? p : best);
+  const verkauf = sellPlayerToPool(gameState, gameState.squad.indexOf(spieler), true);
   gameState.debtMatchdays = 0;
-  const text = `🏦 Zwangsverkauf: Der Vorstand gibt ${spieler.name} (${Math.round(spieler.strength)}) für ${fmtMoney(erloes)} an ${club ? club.name : "einen anderen Verein"} ab, um die Schulden zu decken.`;
+  const text = `🏦 Zwangsverkauf: Der Vorstand gibt ${spieler.name} (${Math.round(spieler.strength)}) für ${fmtMoney(verkauf.erloes)} an ${spieler.clubName || "einen anderen Verein"} ab, um die Schulden zu decken.`;
   addLogEntry(gameState, text, "loss", false);
   showToast(text, "error");
 }
@@ -407,7 +400,12 @@ function handleDebt(){
 // Rechtzeitig vor dem Sommer an auslaufende Vertraege erinnern.
 function remindExpiringContracts(){
   if(!getContractReminderMatchdays(gameState).includes(gameState.matchday)) return;
-  const n = (gameState.squad || []).filter(p => isContractExpiring(p) && p.age < RETIREMENT_FORCED_AGE - 1).length;
+  getBorrowed(gameState).filter(p => p.loan.option).forEach(p => {
+    const text = `🔁 Kaufoption für ${p.name}: ${fmtMoney(p.loan.option)}, nur noch bis Saisonende.`;
+    addLogEntry(gameState, text);
+    showToast(text, "info");
+  });
+  const n = (gameState.squad || []).filter(p => !p.isOnLoan && isContractExpiring(p) && p.age < RETIREMENT_FORCED_AGE - 1).length;
   if(n === 0) return;
   const text = `📝 ${n} Vertrag${n === 1 ? " läuft" : "e laufen"} zum Saisonende aus — Übersicht im Kader-Tab.`;
   addLogEntry(gameState, text, null, false);

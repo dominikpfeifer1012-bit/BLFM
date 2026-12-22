@@ -153,7 +153,7 @@ check("Verpflichtung entnimmt dem Bestand", () => {
 check("Verkauf gibt zurück in den Bestand", () => {
   const bestand = gs.pool.players.length;
   const kader = gs.squad.length;
-  win.handleSellPlayer(gs.squad.length - 1);
+  win.sellPlayerToPool(gs, gs.squad.length - 1);
   return gs.pool.players.length === bestand + 1 && gs.squad.length === kader - 1
     ? true : "Rückgabe fehlgeschlagen";
 });
@@ -240,7 +240,7 @@ check("Transfermarkt ist nach einem Tabwechsel gefüllt", () => {
   win.switchTab("transfers");
   const inhalt = $("marketList").innerHTML;
   if(inhalt.length === 0) return "Markt blieb leer";
-  return /Holen|Kein Spieler passt/.test(inhalt) ? true : "keine Angebotsliste";
+  return /Anfragen|Keine Treffer/.test(inhalt) ? true : "keine Angebotsliste";
 });
 
 check("Auch renderAll zeichnet den Markt", () => {

@@ -133,14 +133,17 @@ function getPoolPlayer(pool, playerId){
   return pool && pool.players ? pool.players.find(p => p.id === playerId) : null;
 }
 
-// Abloese: Marktwert plus Aufschlag. Ein auslaufender Vertrag ist guenstig,
-// ein vereinsloser Spieler kostet nur Handgeld.
+// Was der Verein gerade verlangt (negotiation.js). Ein vereinsloser Spieler
+// kostet nur Handgeld.
 function getTransferFee(player){
-  if(!player.clubName) return Math.round(player.value * FREE_AGENT_SIGNING_FEE / 10000) * 10000;
-  const premium = isContractExpiring(player) ? TRANSFER_FEE_EXPIRING_PREMIUM : TRANSFER_FEE_PREMIUM;
-  // Wer seinem alten Trainer folgen will, draengt auf den Wechsel.
-  const folgt = isFollower(gameState, player);
-  return Math.round(player.value * (1 + premium) * (folgt ? 1 - FOLLOW_FEE_DISCOUNT : 1) / 10000) * 10000;
+  if(!player.clubName) return getSigningBonus(player);
+  const t = getTalk(gameState, player.id);
+  if(t && t.phase === "spieler") return t.deal.fee;
+  return t && t.phase === "verein" ? roundFee(t.ask, 1) : getClubStance(gameState, player).ask;
+}
+
+function getSigningBonus(player){
+  return Math.round(player.value * FREE_AGENT_SIGNING_FEE / 10000) * 10000;
 }
 
 // ---------- Suche ----------
@@ -150,7 +153,7 @@ function filterPool(pool, filters){
   const suche = (filters.search || "").trim().toLowerCase();
 
   return pool.players.filter(p => {
-    if(!p.transferListed) return false;
+    if(!p.transferListed && !filters.all) return false;
     if(filters.pos && filters.pos !== "ALL" && p.pos !== filters.pos) return false;
     if(filters.minAge != null && p.age < filters.minAge) return false;
     if(filters.maxAge != null && p.age > filters.maxAge) return false;
@@ -170,12 +173,13 @@ function filterPool(pool, filters){
 
 function sortPoolResults(list, key, dir){
   const mult = dir === "asc" ? 1 : -1;
+  const wert = key === "fee" ? new Map(list.map(p => [p, getTransferFee(p)])) : null;
   return [...list].sort((a, b) => {
     let cmp;
     if(key === "name") cmp = a.name.localeCompare(b.name);
     else if(key === "pos") cmp = POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos);
     else if(key === "age") cmp = a.age - b.age;
-    else if(key === "fee") cmp = getTransferFee(a) - getTransferFee(b);
+    else if(key === "fee") cmp = wert.get(a) - wert.get(b);
     else if(key === "potential") cmp = getPotentialView(gameState, a).mid - getPotentialView(gameState, b).mid;
     else cmp = a.strength - b.strength;
     return cmp * mult;
@@ -199,14 +203,16 @@ function isWillingToJoin(gameState, player){
   return player.strength <= getTransferInterestLimit(gameState);
 }
 
-function signPlayerFromPool(gameState, playerId){
+// deal: Ergebnis der Verhandlung { fee, rates, share, factor, years, role }.
+// Ohne deal zahlt man Forderung und Gehaltswunsch.
+function signPlayerFromPool(gameState, playerId, deal){
   const fenster = checkTransferWindow(gameState);
   if(!fenster.open) return { success: false, message: fenster.message };
 
   const pool = gameState.pool;
   const player = getPoolPlayer(pool, playerId);
   if(!player) return { success: false, message: "Dieser Spieler ist nicht mehr verfügbar." };
-  if(!player.transferListed) return { success: false, message: `${player.name} steht diese Saison nicht zur Verfügung.` };
+  if(isTalkBroken(gameState, playerId)) return { success: false, message: "Die Gespräche sind geplatzt." };
   if(gameState.squad.length >= MAX_SQUAD_SIZE){
     return { success: false, message: `Kader voll (${MAX_SQUAD_SIZE} Spieler).` };
   }
@@ -215,27 +221,32 @@ function signPlayerFromPool(gameState, playerId){
       message: `${player.name} hat kein Interesse an einem Wechsel.` };
   }
 
-  const gehalt = getOfferedSalary(player);
+  const vertrag = Object.assign({ fee: getTransferFee(player), rates: 1, share: 0,
+    factor: getTermsStance(gameState, player).ask, years: getWishYears(player), role: null }, deal);
+  const gehalt = getTermsSalary(player, vertrag.factor);
   if(gehalt > getSalaryRoom(gameState)){
     return { success: false,
       message: `Gehaltsrahmen reicht nicht: ${player.name} verdient ${fmtMoney(gehalt)}, frei sind ${fmtMoney(Math.max(0, getSalaryRoom(gameState)))}.` };
   }
 
-  const fee = getTransferFee(player);
-  const abbuchung = deductFromBudget(gameState.budget, fee);
-  if(!abbuchung.success){
-    return { success: false,
-      message: `Budget reicht nicht (${fmtMoney(fee)}).` };
-  }
+  const fee = vertrag.fee;
+  const sperre = getPaymentBlock(gameState, vertrag);
+  if(sperre) return { success: false, message: sperre };
 
-  gameState.budget = abbuchung.newBudget;
+  bookFee(gameState, -1, player, player.clubName || "", fee, vertrag.rates);
+  dropSellOnRight(gameState, player.id);
   pool.players = pool.players.filter(p => p.id !== playerId);
 
   const herkunft = player.clubName;
   delete player.clubName;
   delete player.clubTier;
   delete player.transferListed;
-  player.contractYears = randInt(CONTRACT_MIN_YEARS, CONTRACT_MAX_YEARS);
+  player.contractYears = vertrag.years;
+  player.salaryFactor = vertrag.factor;
+  // Zusagen aus einer frueheren Zeit bei uns gelten nicht mehr.
+  delete player.promise; delete player.sellOn;
+  if(vertrag.role) player.promise = { role: vertrag.role };
+  if(vertrag.share > 0) player.sellOn = { club: herkunft, pct: vertrag.share };
   player.joinedSeason = gameState.season;
   player.purchaseFee = fee;
   // Was Scouts ueber ihn wissen, bleibt beim Wechsel erhalten.
@@ -245,14 +256,15 @@ function signPlayerFromPool(gameState, playerId){
   // Bilanz beim neuen Verein beginnt bei null.
   Object.assign(player, { clubApps: 0, clubGoals: 0, clubSeasons: 0, clubSince: gameState.season });
   delete player.followCoach; delete player.followSeason;
-  if(!herkunft) player.salaryFactor = Math.max(player.salaryFactor || 1, FREE_AGENT_SALARY_FACTOR);
   player.seasonStartStrength = player.strength;
   gameState.squad.push(player);
 
+  const zusatz = [vertrag.rates > 1 ? `${vertrag.rates} Raten` : "", vertrag.share > 0 ? `${vertrag.share} % Beteiligung` : ""].filter(Boolean).join(", ");
+  delete ensureTalks(gameState)["kauf:" + playerId];
   return {
     success: true, player: player, fee: fee,
     message: herkunft
-      ? `✅ ${player.name} (${player.pos}, ${Math.round(player.strength)}) kommt von ${herkunft} für ${fmtMoney(fee)}.`
+      ? `✅ ${player.name} (${player.pos}, ${Math.round(player.strength)}) kommt von ${herkunft} für ${fmtMoney(fee)}${zusatz ? ` (${zusatz})` : ""}.`
       : `✅ ${player.name} (${player.pos}, ${Math.round(player.strength)}) ablösefrei verpflichtet, Handgeld ${fmtMoney(fee)}.`
   };
 }
@@ -341,33 +353,14 @@ function findNewClubFor(gameState, player, clubs){
   return kandidaten.length > 0 ? randChoice(kandidaten).club : null;
 }
 
-function sellPlayerToPool(gameState, squadIndex){
-  const fenster = checkTransferWindow(gameState);
-  if(!fenster.open) return { success: false, message: fenster.message };
-
+// Verkauf zum Festpreis ohne Verhandlung. zwang: Notverkauf durch den
+// Vorstand, auch bei geschlossenem Fenster.
+function sellPlayerToPool(gameState, squadIndex, zwang){
   const player = gameState.squad[squadIndex];
   if(!player) return { success: false, message: "Spieler nicht gefunden." };
-  if(!canSellFromSquad(gameState.squad)){
-    return { success: false, message: `Mindestkader: ${MIN_SQUAD_SIZE} Spieler.` };
-  }
-
-  const erloes = getSellPrice(player);
-  noteDeparture(gameState, player, "verkauft");
-  gameState.budget = addToBudget(gameState.budget, erloes);
-  gameState.squad.splice(squadIndex, 1);
-  pruneLineup(gameState);
-
-  const club = findNewClubFor(gameState, player);
-  player.clubName = club ? club.name : null;
-  player.clubTier = club ? club.tier : "frei";
-  player.transferListed = false;
-  player.consecutiveStarts = 0;
-  gameState.pool.players.push(player);
-
-  return {
-    success: true, erloes: erloes,
-    message: `💰 ${player.name} wechselt zu ${club ? club.name : "keinem Verein"} — Erlös ${fmtMoney(erloes)}.`
-  };
+  const sperre = zwang ? null : getSellBlock(gameState, player);
+  if(sperre) return { success: false, message: sperre };
+  return transferOut(gameState, player, findNewClubFor(gameState, player), { fee: getSellPrice(player), rates: 1, share: 0 });
 }
 
 // ---------- Jahreswechsel ----------

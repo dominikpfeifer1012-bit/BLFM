@@ -3,7 +3,7 @@
 // ============================================
 
 // Muss zu window.BLFM_BUILD in index.html passen (Versionskennung der Dateien).
-const GAME_BUILD = "21";
+const GAME_BUILD = "22";
 
 // Bundesliga 2026/27. Staerken nach Abschlusstabelle 2025/26, Kaderwert und Groesse.
 const CLUBS = [
@@ -801,12 +801,7 @@ const TRANSFER_LIST_MIN = 60;
 const TRANSFER_LIST_YOUNG_SHARE = 0.28;
 const TRANSFER_LIST_YOUNG_MAX_AGE = 22;
 
-// Aufschlag auf den Marktwert: ein Verein gibt seinen Spieler nicht zum
-// Buchwert her. Vertragsende senkt den Aufschlag deutlich.
-const TRANSFER_FEE_PREMIUM = 0.35;
-const TRANSFER_FEE_EXPIRING_PREMIUM = 0.05;
 const FREE_AGENT_SIGNING_FEE = 0.25;     // Handgeld statt Abloese
-const FREE_AGENT_SALARY_FACTOR = 1.2;    // Vereinslose verlangen mehr Gehalt
 // Obergrenze fuer den Profikader (ohne Jugend und Leihen).
 const MAX_SQUAD_SIZE = 32;
 // Wechselbereitschaft: Ein Spieler kommt nur, wenn er den Verein nicht um
@@ -822,10 +817,25 @@ const AUTO_LINEUP_NATURAL_BONUS = 1.5;
 const SCOUT_RANGE_BASE = 12;
 const SCOUT_COST_BASE = 60000;          // gezielte Beobachtung, skaliert mit dem Verein
 
-// Leihen
+// Eigene Spieler verleihen
 const LOAN_MAX_AGE = 23;
 const LOAN_GAIN_MIN = 3;
 const LOAN_GAIN_MAX = 7;
+
+// Spieler ausleihen (loans.js)
+const BORROW_MAX = 3;                    // gleichzeitig
+const BORROW_YOUNG_AGE = 21;             // bis dahin geben Vereine gern Spielpraxis
+const BORROW_MAX_AGE = 30;
+const BORROW_BELOW_CLUB = 1;             // Aeltere nur, wenn sie so viel unter dem Vereinsniveau liegen
+const BORROW_INTEREST_GAP = 3;           // auf Leihbasis kommen nicht die Besten, die fest kaemen
+const BORROW_FEE_YOUNG = 0.06;           // Leihgebuehr als Anteil vom Marktwert
+const BORROW_FEE = 0.16;
+const BORROW_FEE_SPREAD = 0.02;
+const BORROW_LIMIT = [0.68, 0.8];        // Schmerzgrenze als Anteil der Forderung
+const BORROW_SALARY = [50, 75, 100];     // Gehaltsanteil in Prozent
+const BORROW_OPTION_COST = 0.03;         // Aufpreis fuer eine Kaufoption, Anteil vom Marktwert
+const BORROW_OPTION_PRICE = [1.3, 1.45]; // Kaufoption, Anteil vom Marktwert
+const BORROW_OPTION_TALENT = 0.02;       // teurer je Punkt Luft nach oben
 
 // Schwierigkeitsgrade
 const DIFFICULTIES = {
@@ -894,9 +904,84 @@ const OFFER_MAX_ACTIVE = 3;
 const OFFER_FEE_MIN = 0.85;          // Anteil des Marktwerts
 const OFFER_FEE_MAX = 1.45;
 const OFFER_BUYER_MAX_BELOW = 6;     // Kaeufer hoechstens so viel schwaecher als der Spieler
-const OFFER_COUNTER_RAISE = 0.20;    // Nachforderung beim Nachverhandeln
+const OFFER_LIMIT_MIN = 1.04;        // Schmerzgrenze des Kaeufers ueber seinem ersten Gebot
+const OFFER_LIMIT_MAX = 1.24;
+const OFFER_RATES_CHANCE = 0.3;      // Kaeufer will in Raten zahlen
 const OFFER_DISAPPOINT_RATIO = 1.2;  // ab diesem Angebot ist eine Absage enttaeuschend
 const OFFER_REJECT_MORALE = 14;
+// Selbst angebotene Spieler: Die anderen wissen, dass er gehen darf.
+const OFFER_ASKED_MIN = 0.74;
+const OFFER_ASKED_MAX = 0.96;
+const OFFER_ASKED_LIMIT = [1.05, 1.2];
+const OFFER_ASKED_MORALE = 6;
+const OFFER_EXPIRING_FACTOR = 0.78;  // auslaufender Vertrag
+const OFFER_UNHAPPY_FACTOR = 0.94;   // jeder weiss, dass er weg will
+
+// ---------- Transferverhandlungen (negotiation.js) ----------
+// Schmerzgrenze des abgebenden Vereins als Anteil vom Marktwert, die
+// Forderung liegt darueber. Fest je Spieler und Transferfenster.
+const DEAL_LIMIT_BASE = 1.24;
+const DEAL_LIMIT_SPREAD = 0.1;
+const DEAL_MARKUP = [0.08, 0.18];
+const DEAL_UNLISTED = 0.4;               // steht nicht auf der Transferliste
+const DEAL_STAR_WEIGHT = 0.012;          // je Punkt ueber oder unter dem Vereinsniveau
+const DEAL_STAR_MAX = 6;
+const DEAL_SAME_LEAGUE = 0.04;
+const DEAL_DERBY = 0.14;
+const DEAL_CONTRACT_FACTOR = [0.8, 0.8, 0.96, 1, 1.03, 1.05];   // nach Restlaufzeit
+const DEAL_WINTER_EXPIRING = 0.85;       // Winter vor dem Vertragsende
+// limit: Aufschlag, cash: wie dringend Bargeld gebraucht wird, share: Lust auf
+// Beteiligungen, patience: Geduld am Verhandlungstisch.
+const DEAL_PROFILES = {
+  gross:      { limit: 0.04,  cash: 0.6, share: 0.8, patience: -1 },
+  investor:   { limit: 0.05,  cash: 0.5, share: 0.8, patience: 0 },
+  ausbildung: { limit: 0,     cash: 1,   share: 1.3, patience: 1 },
+  tradition:  { limit: 0.01,  cash: 1.2, share: 1,   patience: 0 },
+  kult:       { limit: -0.03, cash: 1.6, share: 1.1, patience: 0 },
+  solide:     { limit: 0,     cash: 1,   share: 1,   patience: 0 }
+};
+const DEAL_PATIENCE = 4;
+const DEAL_ACCEPT = [0.45, 0.2, 0];      // Zusage je Runde: 0 = Schmerzgrenze, 1 = Forderung
+const DEAL_NEAR = 0.08;                  // so viel fehlt noch: ernst gemeint
+const DEAL_FAR = 0.2;                    // darueber bewegt sich niemand
+const DEAL_INSULT = 0.3;                 // kostet doppelt Geduld
+const DEAL_STEPS = [0.55, 0.45, 0.25];   // Entgegenkommen: ueber der Grenze, nah dran, weit weg
+// Raten: Anteil sofort, zum Saisonende, zum naechsten Saisonende
+const DEAL_RATE_PLANS = { 1: [1], 2: [0.5, 0.5], 3: [0.4, 0.3, 0.3] };
+const DEAL_RATE_DISCOUNT = { 1: 0, 2: 0.03, 3: 0.07 };
+const DEAL_DEBT_SHARE = 0.75;            // offene Raten hoechstens dieser Anteil des ueblichen Transferbudgets
+// Beteiligung am Weiterverkauf in Prozent, Gewicht nach Alter
+const DEAL_SHARES = [0, 10, 20];
+const DEAL_SHARE_WEIGHTS = [{ maxAge: 20, w: 0.75 }, { maxAge: 23, w: 0.6 }, { maxAge: 26, w: 0.4 }, { maxAge: 29, w: 0.2 }, { maxAge: 99, w: 0.05 }];
+// Mitbieter
+const DEAL_RIVAL_CHANCE = 0.22;          // je Gespraech, ab der zweiten Runde
+const DEAL_RIVAL_RAISE = [1.04, 1.12];
+const DEAL_RIVAL_SIGNS = 0.6;            // je Spieltag, wenn wir ihn haengen lassen
+// Weiterverkauf durch den neuen Verein, je Transferfenster
+const RESALE_CHANCE = [0.12, 0.05];      // Sommer, Winter
+const RESALE_GROWTH_FACTOR = 2;          // wenn sich der Wert um die Haelfte erhoeht hat
+
+// Gespraech mit dem Spieler: Gehalt als Anteil vom ueblichen Gehalt
+const TERMS_BASE = 1.08;
+const TERMS_FREE = 1.25;
+const TERMS_STEP_WEIGHT = 0.01;          // je Punkt, um den sein Verein staerker oder schwaecher ist
+const TERMS_STEP_LIMITS = [-0.05, 0.12];
+const TERMS_UNLISTED = 0.04;
+const TERMS_SPREAD = 0.04;
+const TERMS_MARGIN = [0.04, 0.1];        // Verhandlungsspielraum
+const TERMS_PATIENCE = 3;
+// Zugesagte Rolle. share: versprochene Einsatzzeit, morale: Aerger auf der Bank
+const DEAL_ROLES = {
+  stamm:    { label: "Stammspieler", rank: 2, share: 0.6,  morale: 1.4 },
+  rotation: { label: "Rotation",     rank: 1, share: 0.25, morale: 1 },
+  talent:   { label: "Perspektive",  rank: 0, share: 0,    morale: 0.5 }
+};
+const ROLE_BONUS = 0.05;                 // mehr versprochen als erwartet
+const ROLE_MALUS = 0.09;
+const ROLE_TALENT_AGE = 22;
+const PROMISE_MIN_GAMES = 8;             // so viele Spiele wartet er ab
+const PROMISE_TOLERANCE = 0.75;
+const PROMISE_BROKEN_MORALE = 18;
 
 // Notverpflichtungen bei zu kleinem Kader: hoechstens so stark wie der Verein.
 const REFILL_MAX_ABOVE_CLUB = 0;

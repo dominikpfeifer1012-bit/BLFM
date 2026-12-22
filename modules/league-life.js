@@ -76,6 +76,7 @@ function checkCoachChanges(gameState){
 // Andere Vereine handeln untereinander, wenn ein Transferfenster aufgeht.
 function simulateAiTransfers(gameState){
   if(!gameState.pool || !getTransferWindows(gameState).some(([start]) => start === gameState.matchday + 1)) return;
+  resolveSellOnRights(gameState);
   const vereine = buildPoolClubList(gameState);
   const staerke = Object.fromEntries(vereine.map(c => [c.name, c]));
   const kandidaten = shuffleArray(gameState.pool.players.filter(p =>
@@ -85,10 +86,7 @@ function simulateAiTransfers(gameState){
     if(n >= AI_TRANSFERS_PER_WINDOW) break;
     const ziele = vereine.filter(c => c.name !== p.clubName && c.strength >= p.strength - 4 && c.strength <= p.strength + 8);
     if(ziele.length === 0) continue;
-    const ziel = randChoice(ziele);
-    const fee = Math.round(p.value * randFloat(1.0, 1.5) / 50000) * 50000;
-    addNews(gameState, `${p.name} (${p.pos}, ${Math.round(p.strength)}) wechselt für ${fmtMoney(fee)} von ${p.clubName} zu ${ziel.name}.`, "💼");
-    p.clubName = ziel.name; p.clubTier = ziel.tier; p.transferListed = false;
+    moveBetweenClubs(gameState, p, randChoice(ziele));
     n++;
   }
 }
