@@ -225,7 +225,7 @@ check("Stimmung bleibt in sinnvollem Bereich", () => {
 // ---------------- Anzeige ----------------
 console.log("\n--- Anzeige ---");
 check("Alle sechs Tabs füllen sich", () => {
-  for(const t of ["uebersicht","kader","transfers","wettbewerbe","statistik","verlauf"]){
+  for(const t of ["uebersicht","kader","transfers","wettbewerbe","statistik","jobs"]){
     win.switchTab(t);
     if($("tab-" + t).textContent.trim().length < 30) return t + " leer";
   }

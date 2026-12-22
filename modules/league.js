@@ -16,7 +16,7 @@ function getRoundsForTeams(teamCount){
 
 // Spieltage der eigenen Liga in dieser Saison.
 function getSeasonMatchdays(gameState){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   const n = gs && gs.teams && gs.teams.length ? gs.teams.length : 18;
   return getRoundsForTeams(n);
 }
@@ -79,7 +79,6 @@ function resolvePlayoff(teamA, teamB){
   return goalsA > goalsB ? teamA : teamB;
 }
 
-
 // Vereinsentwicklung zum Saisonende. Jeder Verein hat ein Fundament
 // (baseStrength), das der tatsaechlichen Staerke langsam folgt, und ein
 // Momentum (trend), das gute oder schlechte Phasen ueber mehrere Jahre
@@ -139,13 +138,12 @@ function applyClubStrengthDrift(clubs, standingsMap, movementMap, opts){
     } else if(wurf < CLUB_DEV_EVENT_CHANCE){
       schub = randFloat(CLUB_DEV_EVENT_MIN, CLUB_DEV_EVENT_MAX);
       // Ein Investor macht den Verein zum Investorenklub (Grossklubs bleiben, was sie sind).
-      const wandel = club.profile && club.profile !== "gross" && typeof setClubProfile === "function" && setClubProfile(club, "investor");
+      const wandel = club.profile && club.profile !== "gross" && setClubProfile(club, "investor");
       events.push({ name: club.name, type: "investor", division: entry ? entry.division : null, profile: wandel });
     } else if(wurf < 2 * CLUB_DEV_EVENT_CHANCE){
       schub = -randFloat(CLUB_DEV_EVENT_MIN, CLUB_DEV_EVENT_MAX);
       // Beim Sparkurs zieht sich ein spaeter eingestiegener Investor zurueck.
-      const wandel = club.profile === "investor" && club.profileOrigin && club.profileOrigin !== "investor"
-        && typeof setClubProfile === "function" && setClubProfile(club, club.profileOrigin);
+      const wandel = club.profile === "investor" && club.profileOrigin && club.profileOrigin !== "investor" && setClubProfile(club, club.profileOrigin);
       events.push({ name: club.name, type: "krise", division: entry ? entry.division : null, profile: wandel });
     }
     club.trend = Math.round((club.trend * CLUB_DEV_TREND_DECAY + perf * CLUB_DEV_TREND_FROM_PERF + schub) * 100) / 100;
@@ -224,7 +222,7 @@ function captureDivisionProfiles(gameState){
 
 // Staerken einer Liga zum Start, absteigend sortiert (ohne den eigenen Verein).
 function getDivisionStrengthProfile(nr, ohne){
-  const gs = typeof gameState !== "undefined" ? gameState : null;
+  const gs = gameState;
   const gespeichert = gs && gs.divisionProfiles && gs.divisionProfiles[nr];
   const liste = gespeichert || (getDivisionConfig(nr).clubs || []);
   const profil = liste.filter(c => c.name !== ohne).map(c => c.strength).sort((a, b) => b - a);
@@ -280,10 +278,6 @@ function normalizeDivisionStrengths(clubs, divisionOf, eigener){
 // minus eins. Fruehere Spielstaende kannten nur leagueOnePool/leagueTwoPool
 // und werden beim Laden umgestellt.
 
-function getDivisionCount(){
-  return DIVISIONS.length;
-}
-
 function getDivisionConfig(nr){
   return DIVISIONS.find(d => d.nr === nr) || DIVISIONS[0];
 }
@@ -312,7 +306,7 @@ function isTopDivision(nr){
 }
 
 function getOwnCountry(gameState){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   return getDivisionCountry(gs && gs.division ? gs.division : 1);
 }
 
@@ -323,7 +317,7 @@ function getCupName(gameState){
 // Flagge, wo der Browser sie zeichnen kann, sonst das Laenderkuerzel.
 function getCountryBadge(country){
   const c = getCountryConfig(country);
-  const flaggen = typeof browserSupportsFlags === "function" ? browserSupportsFlags() : true;
+  const flaggen = browserSupportsFlags();
   return flaggen ? c.flag : c.code;
 }
 
@@ -545,7 +539,7 @@ function processPromotionRelegation(gameState){
     getAllLeagueClubs(gameState), standingsMap, movementMap,
     { ownClub: gameState.clubName, newDivisionOf: neueZuordnung, divisionMedians });
   syncOwnClubStrength(gameState);
-  if(typeof ensureClubProfiles === "function"){ ensureClubProfiles(gameState); ensureClubFormations(gameState); }
+  ensureClubProfiles(gameState); ensureClubFormations(gameState);
 
   // Die Nahtstelle der eigenen Liga fuer die Meldungen heraussuchen.
   const eigene = bewegungen.find(b => b.oben === playedDivision || b.unten === playedDivision)
@@ -573,7 +567,6 @@ function processPromotionRelegation(gameState){
   };
 }
 
-
 // ---------- Reservekreise (Regionalliga, League One, ...) ----------
 
 function ensureReservePool(gameState, country){
@@ -591,10 +584,6 @@ function ensureReservePool(gameState, country){
   return gameState.reservePools[country];
 }
 
-function ensureRegionalClubs(gameState){
-  return ensureReservePool(gameState, "de");
-}
-
 // Aufsteiger aus dem Reservekreis: nach Staerke gewichtet, ohne Zuruecklegen.
 function pickReservePromotions(gameState, country, anzahl){
   const kreis = ensureReservePool(gameState, country);
@@ -609,10 +598,6 @@ function pickReservePromotions(gameState, country, anzahl){
     gewaehlt.push(club);
   }
   return gewaehlt;
-}
-
-function pickRegionalPromotions(gameState, anzahl){
-  return pickReservePromotions(gameState, "de", anzahl);
 }
 
 // ============================================
@@ -687,19 +672,10 @@ function playShadowRound(gameState, shadow){
 
     // Auch hier bekommen die Tore Schuetzen, damit ein spaeterer Wechsel in
     // diese Liga keine leeren Statistiken hinterlaesst.
-    if(typeof assignPoolScorers === "function"){
-      assignPoolScorers(gameState, f.home, goalsA);
-      assignPoolScorers(gameState, f.away, goalsB);
-    }
+    assignPoolScorers(gameState, f.home, goalsA);
+    assignPoolScorers(gameState, f.away, goalsB);
   });
   shadow.matchday++;
   return runde.length;
 }
-
-// Welche Ligen laufen neben der eigenen? Nach Nummer sortiert.
-function getShadowDivisionNumbers(gameState){
-  if(!gameState.shadowLeagues) return [];
-  return Object.keys(gameState.shadowLeagues).map(Number).sort((a, b) => a - b);
-}
-
 

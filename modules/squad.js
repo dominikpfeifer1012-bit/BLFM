@@ -23,9 +23,9 @@ function getFatiguePenalty(player){
   const starts = player.consecutiveStarts || 0;
   if(starts <= FATIGUE_THRESHOLD_MATCHES) return 0;
   const over = starts - FATIGUE_THRESHOLD_MATCHES;
-  const training = typeof getActiveTraining === "function" ? getActiveTraining().fatigue : 1;
-  const robust = typeof getTraitFatigueFactor === "function" ? getTraitFatigueFactor(player) : 1;
-  const stil = typeof getPhilosophy === "function" ? getPhilosophy().fatigue : 1;
+  const training = getActiveTraining().fatigue;
+  const robust = getTraitFatigueFactor(player);
+  const stil = getPhilosophy().fatigue;
   return Math.min(FATIGUE_MAX_PENALTY, over * FATIGUE_PENALTY_PER_EXTRA_MATCH * training * robust * stil);
 }
 
@@ -42,7 +42,7 @@ function withFormation(name, fn){
 
 function getActiveFormationName(){
   if(formationOverride) return formationOverride;
-  if(typeof gameState === "undefined" || !gameState) return DEFAULT_FORMATION;
+  if(!gameState) return DEFAULT_FORMATION;
   return FORMATIONS[gameState.formation] ? gameState.formation : DEFAULT_FORMATION;
 }
 
@@ -68,7 +68,7 @@ function getLineupSlotDefs(){
 
 // Leeres Objekt = alles automatisch. Ein Eintrag pro manuell gesetztem Platz.
 function getActiveLineup(){
-  if(typeof gameState === "undefined" || !gameState) return {};
+  if(!gameState) return {};
   return gameState.lineup || {};
 }
 
@@ -141,7 +141,7 @@ function getPlayerSlotPenalty(player, slotPos){
 // abzueglich Ermuedung, zuzueglich Moralwirkung. Bei neutraler Moral ist der
 // letzte Anteil exakt null.
 function getStrengthOnSlot(player, slotPos){
-  const moral = typeof getMoraleStrengthEffect === "function" ? getMoraleStrengthEffect(player) : 0;
+  const moral = getMoraleStrengthEffect(player);
   return Math.max(30, getSlotRating(player, slotPos) - getFatiguePenalty(player) + moral);
 }
 
@@ -173,7 +173,7 @@ function countManualSlots(gameState){
 }
 
 function getEffectiveStrength(player){
-  const moral = typeof getMoraleStrengthEffect === "function" ? getMoraleStrengthEffect(player) : 0;
+  const moral = getMoraleStrengthEffect(player);
   return Math.max(30, player.strength - getFatiguePenalty(player) + moral);
 }
 
@@ -267,7 +267,7 @@ function getStartingXIInfo(squad, currentMatchday1Based){
   // Rotation: muede Stammspieler (viele Einsaetze in Folge) bekommen einen
   // Abschlag und machen Platz, wenn ein Ersatz kaum schwaecher ist — auch
   // auf manuell gesetzten Positionen.
-  const rotation = typeof gameState !== "undefined" && gameState && gameState.autoRotate;
+  const rotation = gameState && gameState.autoRotate;
   const muede = p => rotation && (p.consecutiveStarts || 0) >= ROTATION_START_LIMIT;
 
   // Phase 1: manuelle Vorgaben. Wer nicht spielen kann, faellt hier raus
@@ -377,10 +377,6 @@ function classifySquad(squad, currentMatchday1Based, info){
   return { roles, xi: info.xi, bench, reserve, info };
 }
 
-function getSquadRole(roles, player){
-  return roles.get(player.id) || "reserve";
-}
-
 function getTeamRatingBreakdown(squad, currentMatchday1Based){
   const { slots, xi, emergencyPenalties } = getStartingXIInfo(squad, currentMatchday1Based);
 
@@ -391,13 +387,12 @@ function getTeamRatingBreakdown(squad, currentMatchday1Based){
   const xiSum = xi.reduce((acc, p) => {
     const emInfo = emergencyPenalties.get(p.id);
     const emPenalty = emInfo ? emInfo.penalty : 0;
-    const moral = typeof getMoraleStrengthEffect === "function" ? getMoraleStrengthEffect(p) : 0;
+    const moral = getMoraleStrengthEffect(p);
     const effective = Math.max(30, p.strength - emPenalty - getFatiguePenalty(p) + moral);
     return acc + effective;
   }, 0);
   const xiAvg = xiSum / xi.length;
 
-  const xiIds = new Set(xi.map(p => p.id));
   // Nur die tatsaechliche Ersatzbank zaehlt, Reservisten bleiben aussen vor.
   const benchPlayers = classifySquad(squad, currentMatchday1Based,
     { slots, xi, emergencyPenalties }).bench;
@@ -421,23 +416,8 @@ function teamRating(squad, currentMatchday1Based){
   return getTeamRatingBreakdown(squad, currentMatchday1Based).rating;
 }
 
-function sortSquadByPosition(squad){
-  return [...squad].sort((a, b) => {
-    const posDiff = POSITION_ORDER.indexOf(a.pos) - POSITION_ORDER.indexOf(b.pos);
-    if(posDiff !== 0) return posDiff;
-    return b.strength - a.strength;
-  });
-}
-
 function canSellFromSquad(squad){
   return squad.length > MIN_SQUAD_SIZE;
-}
-
-function countByPosition(squad){
-  const counts = {};
-  POSITION_ORDER.forEach(pos => counts[pos] = 0);
-  squad.forEach(p => { counts[p.pos] = (counts[p.pos] || 0) + 1; });
-  return counts;
 }
 
 // ============================================
@@ -454,7 +434,7 @@ function getTeamAttackDefence(squad, currentMatchday1Based){
     return { attack: rating, defence: rating, rating: rating };
   }
 
-  let attack = 0, defence = 0, weightSum = 0;
+  let attack = 0, defence = 0;
   info.slots.forEach(slot => {
     const p = slot.player;
     const a = p.attributes;
@@ -468,7 +448,6 @@ function getTeamAttackDefence(squad, currentMatchday1Based){
 
     attack += offValue * attWeight;
     defence += defValue * defWeight;
-    weightSum += 1;
   });
 
   const attWeights = info.slots.reduce((s, sl) => s + (0.25 + ((POSITION_LAYOUT[sl.slotPos] || { line: 3 }).line / 5) * 0.75), 0);

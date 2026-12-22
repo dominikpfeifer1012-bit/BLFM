@@ -201,8 +201,7 @@ function genPlayer(baseStrength, pos, ageRange, allowScouting){
   // ueber den Potenzialaufschlag nur teilweise mit — das ist der Gewinn.
   let scoutingBonus = 0;
   const scoutingChance = SCOUTING_CHANCE *
-    (typeof getScoutingChanceBonus === "function" && typeof gameState !== "undefined"
-      ? getScoutingChanceBonus(gameState) : 1);
+    getScoutingChanceBonus(gameState);
   if(allowScouting && age < DEV_PEAK_AGE_START && Math.random() < scoutingChance){
     scoutingBonus = randInt(SCOUTING_POTENTIAL_BONUS_MIN, SCOUTING_POTENTIAL_BONUS_MAX);
     maxStrength = Math.min(SCOUTING_POTENTIAL_CAP, maxStrength + scoutingBonus);
@@ -240,14 +239,14 @@ function genPlayer(baseStrength, pos, ageRange, allowScouting){
     suspendedUntilMatchday: 0,
     consecutiveStarts: 0,
     altPos: rollNaturalSecondaryPositions(pos),
-    traits: typeof rollTraits === "function" ? rollTraits(pos) : []
+    traits: rollTraits(pos)
   });
 }
 
 // Manche Spieler koennen von Natur aus eine Nachbarposition (IV auch DM,
 // ZM auch OM, LV auch RV ...).
 function rollNaturalSecondaryPositions(pos){
-  if(typeof getNeighbourPositions !== "function" || Math.random() >= SECONDARY_POS_CHANCE) return [];
+  if(Math.random() >= SECONDARY_POS_CHANCE) return [];
   const nachbarn = getNeighbourPositions(pos);
   return nachbarn.length ? [randChoice(nachbarn)] : [];
 }
@@ -316,7 +315,7 @@ function generateSquad(baseStrength, plan){
     }
     return bester;
   };
-  return plan && typeof withFormation === "function" ? withFormation(plan.formation, erzeugen) : erzeugen();
+  return plan ? withFormation(plan.formation, erzeugen) : erzeugen();
 }
 
 // Kurzbeschreibung eines Startkaders fuer das Protokoll.
@@ -327,63 +326,6 @@ function describeSquadPlan(plan){
   if(plan.thin.length) teile.push(`dünn besetzt: ${plan.thin.join(", ")}`);
   if(plan.extra.length) teile.push(`viele: ${plan.extra.join(", ")}`);
   return teile.join(" · ");
-}
-
-function priceToApproxStrength(price, age){
-  if(price <= 0) return 0;
-  const longevity = getLongevityFactor(age);
-  const ratio = price / (PRICE_CONFIG.baseValue * longevity);
-  if(ratio <= 0) return 0;
-  const strength = PRICE_CONFIG.refStrength * Math.pow(ratio, 1 / PRICE_CONFIG.exponent);
-  return strength;
-}
-
-function generateMarketOffer(baseStrength, filters){
-  filters = filters || {};
-  const minAge = filters.minAge != null ? filters.minAge : 17;
-  const maxAge = filters.maxAge != null ? filters.maxAge : 36;
-  const minPrice = filters.minPrice != null ? filters.minPrice : 0;
-  const maxPrice = filters.maxPrice != null && filters.maxPrice > 0 ? filters.maxPrice : Infinity;
-
-  const refAge = Math.round((minAge + maxAge) / 2);
-
-  let minStrengthFromPrice = minPrice > 0 ? priceToApproxStrength(minPrice, refAge) : 40;
-  let maxStrengthFromPrice = maxPrice < Infinity ? priceToApproxStrength(maxPrice, refAge) : 99;
-
-  minStrengthFromPrice = Math.max(40, Math.min(99, minStrengthFromPrice));
-  maxStrengthFromPrice = Math.max(40, Math.min(99, maxStrengthFromPrice));
-  if(minStrengthFromPrice > maxStrengthFromPrice){
-    const tmp = minStrengthFromPrice;
-    minStrengthFromPrice = maxStrengthFromPrice;
-    maxStrengthFromPrice = tmp;
-  }
-  if(maxStrengthFromPrice - minStrengthFromPrice < 4){
-    minStrengthFromPrice = Math.max(40, maxStrengthFromPrice - 6);
-  }
-
-  const offers = [];
-  POSITION_ORDER.forEach(pos => {
-    let attempts = 0;
-    let found = null;
-
-    while(attempts < 60 && !found){
-      const targetStrength = randInt(Math.round(minStrengthFromPrice), Math.round(maxStrengthFromPrice));
-      const candidate = genPlayer(targetStrength, pos, [minAge, maxAge], true);
-
-      if(candidate.value >= minPrice && candidate.value <= maxPrice){
-        found = candidate;
-      }
-      attempts++;
-    }
-
-    if(!found){
-      const targetStrength = randInt(Math.round(minStrengthFromPrice), Math.round(maxStrengthFromPrice));
-      found = genPlayer(targetStrength, pos, [minAge, maxAge], false);
-    }
-
-    offers.push(found);
-  });
-  return offers;
 }
 
 // Nachwuchs bekommt eine eigene Potenzialkurve: schwaecher als ein
@@ -433,6 +375,6 @@ function buildYouthPlayer(strength, gain, pos, nat, age, isTalent){
     yellowCards: 0,
     suspendedUntilMatchday: 0,
     consecutiveStarts: 0,
-    traits: typeof rollTraits === "function" ? rollTraits(pos) : []
+    traits: rollTraits(pos)
   });
 }

@@ -31,7 +31,7 @@ function getJobChance(gameState, club){
   const vonVerein = saisons >= 1 && geduld >= JOB_STATURE_MIN_PATIENCE ? (eigene + JOB_STATURE_MARGIN - club.strength) * 4 : -Infinity;
   const vorsprung = Math.max(vonRuf, vonVerein);
   if(vorsprung < -JOB_HOPELESS_GAP) return 0;
-  const passt = typeof philosophyFitsClub === "function" && philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
+  const passt = philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
   return Math.max(0.1, Math.min(0.9, 0.45 + vorsprung / 40 + passt));
 }
 
@@ -97,7 +97,7 @@ function handleApplyForJob(clubName){
   const r = applyForJob(gameState, clubName);
   showToast(r.message, r.success ? (r.accepted ? "success" : "info") : "error");
   renderJobMarket(gameState);
-  if(typeof renderBoardPanel === "function") renderBoardPanel(gameState);
+  renderBoardPanel(gameState);
 }
 
 function renderJobMarket(gameState){
@@ -145,7 +145,7 @@ function renderJobMarket(gameState){
     <div class="tableWrap"><table id="jobTable">
       <tr><th>Verein</th><th class="n">Stärke</th><th class="n">Ruf</th><th class="hideMobile">Chance</th><th></th></tr>
       ${liste.map(c => `<tr>
-        <td><b>${c.name}</b><br><span class="muted" style="font-size:11px;">${getDivisionTag(c.division)} · ${getProfileBadge(gameState, c.name, true)}</span></td>
+        <td><b>${c.name}</b><br><span class="muted" style="font-size:var(--fs-xs);">${getDivisionTag(c.division)} · ${getProfileBadge(gameState, c.name, true)}</span></td>
         <td class="n">${Math.round(c.strength)}</td>
         <td class="n" style="color:${ruf >= c.requirement ? "var(--win)" : "var(--ink-dim)"};">${c.requirement}</td>
         <td class="muted hideMobile">${c.open && !c.status ? chanceText(c) : ""}</td>

@@ -22,7 +22,7 @@ function acHash(text, salt){
 
 // Ausgangslage je Verein: grosse und ausbildende Vereine haben schon eine Akademie.
 function getStartingAcademy(gameState, clubName, strength){
-  const profil = typeof getClubProfileKey === "function" ? getClubProfileKey(gameState, clubName) : "solide";
+  const profil = getClubProfileKey(gameState, clubName);
   const ausbildung = profil === "ausbildung";
   const infra = acClamp(Math.round((strength - 55) / 9), 0, 4);
   const coaches = Math.min(4, acClamp(Math.round((strength - 58) / 10), 0, 3) + (ausbildung ? 1 : 0));
@@ -40,20 +40,18 @@ function createAcademy(gameState, clubName, strength){
     mentors: {}, titles: [], log: []
   };
   // Vorhandenes Personal: groessere Vereine haben schon Scouts.
-  if(typeof createScout === "function"){
-    const heim = getHomeRegionKey(gameState);
-    // Der erste Scout stammt aus der Heimatregion, der zweite aus einer anderen.
-    if(strength >= 66){
-      const s = createScout(gameState, strength >= 84 ? 3 : 2, randChoice(SCOUT_REGIONS[heim].nats));
-      Object.assign(s, { region: heim, focus: "talente" });
-      a.scouts.push(s);
-    }
-    if(strength >= 80){
-      const andere = randChoice(Object.keys(SCOUT_REGIONS).filter(k => k !== heim && !SCOUT_REGIONS[k].far));
-      const s = createScout(gameState, 2, randChoice(SCOUT_REGIONS[andere].nats));
-      Object.assign(s, { region: andere, focus: "jung" });
-      a.scouts.push(s);
-    }
+  const heim = getHomeRegionKey(gameState);
+  // Der erste Scout stammt aus der Heimatregion, der zweite aus einer anderen.
+  if(strength >= 66){
+    const s = createScout(gameState, strength >= 84 ? 3 : 2, randChoice(SCOUT_REGIONS[heim].nats));
+    Object.assign(s, { region: heim, focus: "talente" });
+    a.scouts.push(s);
+  }
+  if(strength >= 80){
+    const andere = randChoice(Object.keys(SCOUT_REGIONS).filter(k => k !== heim && !SCOUT_REGIONS[k].far));
+    const s = createScout(gameState, 2, randChoice(SCOUT_REGIONS[andere].nats));
+    Object.assign(s, { region: andere, focus: "jung" });
+    a.scouts.push(s);
   }
   return a;
 }
@@ -65,11 +63,11 @@ function ensureAcademy(gameState){
   let a = gameState.academy;
   if(!a || a.club !== gameState.clubName){
     const staerke = gameState.clubStature != null ? gameState.clubStature
-      : (typeof getOwnClubStrength === "function" ? getOwnClubStrength(gameState) : 65);
+      : getOwnClubStrength(gameState);
     a = createAcademy(gameState, gameState.clubName, staerke);
     const f = gameState.facilities || {};
     if(f.youth) a.infra = Math.max(a.infra, Math.min(ACADEMY_LEVELS, f.youth));
-    if(f.scouting && typeof createScout === "function"){
+    if(f.scouting){
       const scout = createScout(gameState, acClamp(1 + f.scouting, 1, 5));
       scout.region = getHomeRegionKey(gameState);
       a.scouts.push(scout);
@@ -153,8 +151,8 @@ function getYouthIntakeCount(gameState){
 // Aufschlag fuer den eigenen Jahrgang: Akademie, Vereinsprofil, Spielphilosophie.
 function getYouthQualityBonus(gameState){
   const a = ensureAcademy(gameState);
-  const profil = typeof getOwnProfile === "function" ? getOwnProfile(gameState).youth : { strength: 0, potential: 0 };
-  const stil = typeof getPhilosophy === "function" ? getPhilosophy(gameState).youthPotential : 0;
+  const profil = getOwnProfile(gameState).youth;
+  const stil = getPhilosophy(gameState).youthPotential;
   const ruf = a.reputation / 100;
   return {
     strength: a.infra * ACADEMY_STRENGTH_PER_INFRA + a.coaches * ACADEMY_STRENGTH_PER_COACH
@@ -174,9 +172,9 @@ function getAcademyDevFactor(gameState){
 function getAcademyUpkeep(gameState){
   const a = gameState && gameState.academy;
   if(!a) return 0;
-  const skala = Math.sqrt((typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1) + 0.05);
+  const skala = Math.sqrt(getFinanceScale(gameState) + 0.05);
   const anlagen = (a.infra * FACILITY_UPKEEP_PER_LEVEL + a.coaches * ACADEMY_COACH_UPKEEP) * skala;
-  const spieltage = typeof getSeasonMatchdays === "function" ? getSeasonMatchdays(gameState) : TOTAL_MATCHDAYS;
+  const spieltage = getSeasonMatchdays(gameState);
   const scouts = (a.scouts || []).reduce((s, x) => s + getScoutSalary(gameState, x), 0) / spieltage;
   return Math.round((anlagen + scouts) / 1000) * 1000;
 }
@@ -243,7 +241,7 @@ function getPotentialEstimate(gameState, player){
   if(gameState.scouted && gameState.scouted[player.id]){
     return { lo: Math.round(player.maxStrength), hi: Math.round(player.maxStrength), exact: true, source: "beobachtet" };
   }
-  const bericht = typeof findReportFor === "function" ? findReportFor(gameState, player.id) : null;
+  const bericht = findReportFor(gameState, player.id);
   if(bericht){
     const breite = getReportWidth(bericht);
     const miss = bericht.miss || 0;
@@ -252,7 +250,7 @@ function getPotentialEstimate(gameState, player){
       : buildPotentialRange(player, breite, bericht.frac, 0);
     return Object.assign(range, { source: "bericht", report: bericht });
   }
-  const sterne = typeof getRegionStars === "function" ? getRegionStars(gameState, player.nat) : 0;
+  const sterne = getRegionStars(gameState, player.nat);
   const breite = Math.max(SCOUT_REPORT_MIN_WIDTH[5], SCOUT_RANGE_BASE - sterne * SCOUT_RANGE_PER_STAR);
   return Object.assign(buildPotentialRange(player, breite, acHash(player.id, 3), 0), { source: "markt" });
 }
@@ -297,9 +295,9 @@ function getDevEventChances(gameState, player){
   const a = ensureAcademy(gameState);
   const praxis = getPracticeScore(player);
   const mentor = getMentor(gameState, player);
-  const leader = mentor && typeof hasTrait === "function" && hasTrait(mentor, "fuehrung");
-  const trait = k => typeof hasTrait === "function" && hasTrait(player, k);
-  const moral = typeof getMorale === "function" ? getMorale(player) : 60;
+  const leader = mentor && hasTrait(mentor, "fuehrung");
+  const trait = k => hasTrait(player, k);
+  const moral = getMorale(player);
   const durchbruch = DEV_BREAKTHROUGH_BASE + (praxis >= DEV_EVENT_PRACTICE_APPS ? 0.04 : 0)
     + a.coaches * 0.005 + (trait("fleiss") ? 0.03 : 0)
     + (mentor ? MENTOR_BREAKTHROUGH + (leader ? 0.02 : 0) : 0);
@@ -379,8 +377,8 @@ function getMentorDevFactor(gameState, player){
   const m = getMentor(gameState, player);
   if(!m) return 1;
   const tag = (gameState.matchday || 0) + 1;
-  if(typeof isUnavailable === "function" && isUnavailable(m, tag)) return 1;
-  return typeof hasTrait === "function" && hasTrait(m, "fuehrung") ? MENTOR_DEV_LEADER : MENTOR_DEV;
+  if(isUnavailable(m, tag)) return 1;
+  return hasTrait(m, "fuehrung") ? MENTOR_DEV_LEADER : MENTOR_DEV;
 }
 
 // Verwaiste Zuordnungen entfernen (Verkauf, Karriereende, zu alt).
@@ -421,15 +419,15 @@ function checkPerspectiveWarnings(gameState){
 
 function getTrainingCompensation(gameState, player){
   const jahre = Math.max(1, gameState.season - (player.academySince != null ? player.academySince : gameState.season) + 1);
-  const skala = Math.sqrt(typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1);
+  const skala = Math.sqrt(getFinanceScale(gameState));
   const wert = TRAINING_COMP_BASE * jahre * (1 + Math.max(0, player.maxStrength - 70) / 10) * skala;
   return Math.round(wert / 10000) * 10000;
 }
 
 function getPerspectiveLeaveChance(gameState, player){
   let c = PERSPECTIVE_LEAVE_CHANCE;
-  if(typeof hasTrait === "function" && hasTrait(player, "treu")) c *= 0.5;
-  if(typeof hasTrait === "function" && hasTrait(player, "launisch")) c *= 1.5;
+  if(hasTrait(player, "treu")) c *= 0.5;
+  if(hasTrait(player, "launisch")) c *= 1.5;
   if(player.poachRejected === gameState.season) c += 0.15;
   return Math.min(0.9, c);
 }
@@ -441,9 +439,7 @@ function resolvePerspectives(gameState){
     if(p.wantsPerspective !== gameState.season || p.hasProContract) return;
     if(Math.random() >= getPerspectiveLeaveChance(gameState, p)) return;
     const geld = getTrainingCompensation(gameState, p);
-    const ziel = typeof findNewClubFor === "function"
-      ? (buildPoolClubList(gameState).filter(c => c.strength >= getOwnClubStrength(gameState)).sort(() => Math.random() - 0.5)[0] || findNewClubFor(gameState, p))
-      : null;
+    const ziel = (buildPoolClubList(gameState).filter(c => c.strength >= getOwnClubStrength(gameState)).sort(() => Math.random() - 0.5)[0] || findNewClubFor(gameState, p));
     gameState.youthSquad = gameState.youthSquad.filter(x => x.id !== p.id);
     gameState.budget = addToBudget(gameState.budget, geld);
     delete p.isYouthSquad; delete p.wantsPerspective;
@@ -462,7 +458,7 @@ function resolvePerspectives(gameState){
 // Vor dem Altern: Wettbewerbe, Entwicklung, Perspektive, Ruf, Scouting.
 function runAcademySeasonEnd(gameState){
   const a = ensureAcademy(gameState);
-  const titel = typeof finishYouthCompetitions === "function" ? finishYouthCompetitions(gameState) : [];
+  const titel = finishYouthCompetitions(gameState);
 
   const ereignisse = rollDevelopmentEvents(gameState);
   ereignisse.forEach(e => {
@@ -487,7 +483,7 @@ function runAcademySeasonEnd(gameState){
 
   (gameState.squad || []).concat(gameState.youthSquad || []).forEach(p => { p.youthApps = 0; delete p.loanPractice; });
   cleanMentors(gameState);
-  if(typeof advanceScoutingSeason === "function") advanceScoutingSeason(gameState);
+  advanceScoutingSeason(gameState);
   return { titel, ereignisse, gegangen };
 }
 
@@ -498,5 +494,5 @@ function advanceAcademyMatchday(gameState){
   (gameState.squad || []).forEach(p => { if(p.age <= DEV_RISK_MAX_AGE) p.clubDays = (p.clubDays || 0) + 1; });
   checkPerspectiveWarnings(gameState);
   cleanMentors(gameState);
-  if(typeof runScoutingMatchday === "function") runScoutingMatchday(gameState);
+  runScoutingMatchday(gameState);
 }

@@ -24,10 +24,9 @@ function generateCoachName(heimat){
 function ensureCoaches(gameState){
   gameState.coaches = gameState.coaches || {};
   ensureLeaguePools(gameState);
-  const importiert = typeof getCustomCoach === "function" ? getCustomCoach : () => null;
   gameState.leaguePools.forEach((pool, idx) => pool.forEach(c => {
     if(c.name === gameState.clubName || gameState.coaches[c.name]) return;
-    const echt = importiert(c.name);
+    const echt = getCustomCoach(c.name);
     gameState.coaches[c.name] = echt ? { name: echt, nat: null, since: gameState.season }
       : Object.assign(generateCoachName(getCountryConfig(getDivisionCountry(idx + 1)).nat), { since: gameState.season });
   }));
@@ -59,7 +58,7 @@ function checkCoachChanges(gameState){
       const alt = gameState.coaches[t.name];
       const nr = getClubDivision(gameState, t.name);
       const land = nr ? getDivisionCountry(nr) : "de";
-      const ehemalig = typeof pickFormerPlayerAsCoach === "function" ? pickFormerPlayerAsCoach(gameState, t.name) : null;
+      const ehemalig = pickFormerPlayerAsCoach(gameState, t.name);
       const neu = ehemalig || Object.assign(generateCoachName(getCountryConfig(land).nat), { since: gameState.season });
       gameState.coaches[t.name] = neu;
       if(ehemalig){
@@ -98,7 +97,7 @@ function renderNewsPanel(gameState){
   const news = (gameState.news || []).slice(0, 8);
   el.innerHTML = news.length === 0
     ? '<p class="muted" style="margin:0;">Keine Meldungen.</p>'
-    : news.map(n => `<div class="newsRow"><span class="newsIcon">${n.icon}</span><span>${n.text}<span class="muted" style="font-size:11px;"> · ${n.matchday ? "Spieltag " + n.matchday : "Sommer"} ${n.season}/${String(n.season + 1).slice(2)}</span></span></div>`).join("");
+    : news.map(n => `<div class="newsRow"><span class="newsIcon">${n.icon}</span><span>${n.text}<span class="muted" style="font-size:var(--fs-xs);"> · ${n.matchday ? "Spieltag " + n.matchday : "Sommer"} ${n.season}/${String(n.season + 1).slice(2)}</span></span></div>`).join("");
 }
 
 // ---------- Auszeichnungen ----------

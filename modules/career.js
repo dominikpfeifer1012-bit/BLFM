@@ -106,6 +106,7 @@ function repairExClubStrengths(gameState){
 
 function showCareer(){
   switchTab("statistik");
+  showStatsPage("karriere");
   const el = document.getElementById("careerPanel");
   if(el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -129,11 +130,11 @@ function renderCareer(gameState){
         <td><b>${st.club}</b></td>
         <td>${formatCareerPeriod(st)}</td>
         <td class="n">${st.saisons}</td>
-        <td class="hideMobile">${st.beste ? `${st.beste.position}. ${getDivisionTag(st.beste.division)}` : "—"}</td>
+        <td class="hideMobile">${st.beste ? `Platz ${st.beste.position} (${getDivisionTag(st.beste.division)})` : "—"}</td>
         <td class="hideMobile">${st.aufstiege || st.abstiege ? `${st.aufstiege ? "⬆️" + st.aufstiege : ""} ${st.abstiege ? "⬇️" + st.abstiege : ""}` : "—"}</td>
         <td>${st.titelAnzahl
           ? `<a href="#" class="textLink" onclick="setHonoursFilter('club:${st.club.replace(/'/g, "\\'")}'); return false;">${st.titel.map(t => `${t.count}× ${t.label}`).join(", ")}</a>`
           : `<span class="muted">—</span>`}</td></tr>`).join("")}
     </table></div>
-    ${typeof getLegends === "function" && getLegends(gameState).length ? `<p class="eyebrow" style="margin-top:14px;">Legenden</p>${renderLegendList(gameState, null, 10)}` : ""}`;
+    ${getLegends(gameState).length ? `<p class="eyebrow" style="margin-top:14px;">Legenden</p>${renderLegendList(gameState, null, 10)}` : ""}`;
 }

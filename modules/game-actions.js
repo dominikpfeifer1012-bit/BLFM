@@ -50,7 +50,12 @@ function handleRenewContract(playerId, jahre){
 
 // Der Transfers-Tab ist immer erreichbar. Ob gehandelt werden darf,
 // entscheidet die Kauf- bzw. Verkaufslogik.
-function openTransferMarket(){
+function openTransferMarket(pos){
+  if(pos){
+    resetPoolFilters();
+    poolFilters.pos = pos;
+    document.getElementById("marketList").innerHTML = "";
+  }
   switchTab("transfers");
   renderMarket(gameState);
 }
@@ -79,17 +84,18 @@ function handleSellPlayer(squadIndex){
   const result = sellPlayerToPool(gameState, squadIndex);
   if(!result.success){
     showToast(result.message, "error");
-    return;
+    return false;
   }
   gameState.seasonTransferIn = (gameState.seasonTransferIn || 0) + (result.erloes || 0);
   addLogEntry(gameState, result.message);
   showToast(result.message, "success");
   renderMarket(gameState);
   refreshSquadViews();
+  return true;
 }
 
 function autoSave(){
-  if(typeof gameState !== "undefined") autoSaveGameState(gameState);
+  autoSaveGameState(gameState);
 }
 
 // Auch Transfers und Umstellungen zwischen zwei Spieltagen sichern, wenn der
@@ -150,7 +156,7 @@ function handleImportSave(input){
 function checkGameBuild(){
   const seite = window.BLFM_BUILD;
   const module = typeof GAME_BUILD !== "undefined" ? GAME_BUILD : null;
-  const vollstaendig = typeof ensureAcademy === "function" && typeof renderAcademyTab === "function";
+  const vollstaendig = typeof renderAcademyTab === "function";
   if(seite && module === seite && vollstaendig) return true;
   showUpdateNotice();
   return false;
@@ -198,9 +204,6 @@ window.onload = function(){
 
 // Nimmt einen geladenen Zustand entgegen, ergaenzt fehlende Felder und
 // zeigt das Spiel an. Wird von Ladedialog, Platzauswahl und Import genutzt.
-
-// Nimmt einen geladenen Zustand entgegen, ergaenzt fehlende Felder und
-// zeigt das Spiel an. Wird von Ladedialog, Platzauswahl und Import genutzt.
 function applyLoadedState(state){
   gameState = state;
 
@@ -228,10 +231,10 @@ function applyLoadedState(state){
     registerExistingNames(gameState.academy.prospects.map(x => x.player).concat(gameState.academy.scouts));
     // Abgebrochenes, mehrfach angelaufenes Saisonende zurueckdrehen. Vor dem
     // Aufraeumen des Bestands, sonst waeren die Abgewanderten schon verteilt.
-    const reparatur = typeof repairInterruptedSeasonEnd === "function" ? repairInterruptedSeasonEnd(gameState) : null;
+    const reparatur = repairInterruptedSeasonEnd(gameState);
     if(reparatur) setTimeout(() => showToast(`🔧 Spielstand repariert: ${reparatur.zurueck} Spieler zurück im Kader.`, "success"), 300);
     ensureSquadAttributes(gameState.youthSquad);
-    if(typeof ensureSquadMorale === "function") ensureSquadMorale(gameState.youthSquad);
+    ensureSquadMorale(gameState.youthSquad);
     registerExistingNames(gameState.youthSquad);
     if(gameState.clubStature == null) gameState.clubStature = getOwnClubStrength(gameState);
     if(gameState.liveMatches == null) gameState.liveMatches = true;
@@ -288,7 +291,7 @@ function applyLoadedState(state){
     ensureCareer(gameState);
     ensureHonourAttribution(gameState);
     ensureClubProfiles(gameState);
-    if(typeof ensureClubFormations === "function") ensureClubFormations(gameState);
+    ensureClubFormations(gameState);
     ensurePlayerTraits(gameState.squad);
     ensurePlayerTraits(gameState.youthSquad);
     if(gameState.pool) ensurePlayerTraits(gameState.pool.players);
@@ -301,11 +304,11 @@ function applyLoadedState(state){
       gameState.shadowLeagues[nr] = createShadowLeague(getLeaguePool(gameState, nr));
     }
     simulateShadowMatchday(gameState);
-    if(typeof ensureCoaches === "function") ensureCoaches(gameState);
+    ensureCoaches(gameState);
     // Neue Europapokal-Wettbewerbe fuer aeltere Spielstaende.
-    if(typeof ensureUefaState === "function") ensureUefaState(gameState);
+    ensureUefaState(gameState);
     // Jugendliga und Youth League fuer aeltere Spielstaende.
-    if(gameState.youthLeague === undefined && typeof createYouthCompetitions === "function") createYouthCompetitions(gameState);
+    if(gameState.youthLeague === undefined) createYouthCompetitions(gameState);
 
     (gameState.squad || []).forEach(p => {
       if(p.goalsSeason == null) p.goalsSeason = 0;
@@ -333,7 +336,7 @@ function confirmLoadGame(accepted){
 
 function maybeOpenPressConference(){
   if(gameState.board && gameState.board.dismissed) return;
-  if(typeof isBatchRunning === "function" && isBatchRunning()) return;
+  if(isBatchRunning()) return;
   const situation = pickPressSituation(gameState);
   if(!situation) return;
   queueModal(() => showPressConference(situation));
@@ -413,7 +416,7 @@ function handlePickYouthCandidate(index){
 function finishYouthIntake(){
   const kandidaten = gameState.pendingYouthCandidates || [];
   const gewaehlt = kandidaten.filter(k => k.__gewaehlt).length;
-  kandidaten.forEach(k => { if(!k.__gewaehlt && typeof releasePlayerName === "function") releasePlayerName(k.name); });
+  kandidaten.forEach(k => { if(!k.__gewaehlt) releasePlayerName(k.name); });
 
   gameState.pendingYouthCandidates = null;
   closeYouthIntakeModal();

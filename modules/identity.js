@@ -111,7 +111,7 @@ function getDefaultClubProfile(name, strength){
 }
 
 function allProfiledClubs(gameState){
-  const ligen = typeof getAllLeagueClubs === "function" ? getAllLeagueClubs(gameState) : [];
+  const ligen = getAllLeagueClubs(gameState);
   const reserve = Object.values(gameState.reservePools || {}).flat();
   return ligen.concat(reserve);
 }
@@ -142,7 +142,7 @@ function getClubFormation(gameState, name){
 }
 
 function getClubProfileKey(gameState, name){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   const club = gs && gs.leaguePools ? allProfiledClubs(gs).find(c => c.name === name) : null;
   if(club && club.profile && CLUB_PROFILES[club.profile]) return club.profile;
   const basis = DIVISIONS.flatMap(d => d.clubs).find(c => c.name === name);
@@ -154,7 +154,7 @@ function getClubProfile(gameState, name){
 }
 
 function getOwnProfile(gameState){
-  const gs = gameState || (typeof window !== "undefined" ? window.gameState : null);
+  const gs = gameState || window.gameState;
   if(!gs || !gs.clubName) return CLUB_PROFILES.solide;
   return getClubProfile(gs, gs.clubName);
 }
@@ -181,7 +181,7 @@ function setClubProfile(club, key){
 // ---------- Eigener Verein: Investor kommt, Investor geht ----------
 
 function rollOwnClubOwnership(gameState){
-  const club = typeof findClubEverywhere === "function" ? findClubEverywhere(gameState, gameState.clubName) : null;
+  const club = findClubEverywhere(gameState, gameState.clubName);
   if(!club) return null;
   if(club.profile === "investor" && club.profileOrigin !== "investor" && Math.random() < OWN_INVESTOR_LEAVE_CHANCE){
     setClubProfile(club, club.profileOrigin);
@@ -295,7 +295,7 @@ const SIDE_GOALS = {
     }
   },
   pokal: {
-    label: gs => `${typeof getCupName === "function" ? getCupName(gs) : "Pokal"}: Viertelfinale erreichen`,
+    label: gs => `${getCupName(gs)}: Viertelfinale erreichen`,
     available: gs => !!gs.cup,
     check: gs => { const n = getCupRoundsWon(gs); return { met: n >= 2, stand: n >= 99 ? "Sieger" : `${n} Runden überstanden` }; }
   },
@@ -311,9 +311,9 @@ const SIDE_GOALS = {
   },
   derby: {
     label: () => "Kein Derby verlieren",
-    available: gs => typeof getOwnDerbyOpponents === "function" && getOwnDerbyOpponents(gs).length > 0,
+    available: gs => getOwnDerbyOpponents(gs).length > 0,
     check: gs => {
-      const gegner = typeof getOwnDerbyOpponents === "function" ? getOwnDerbyOpponents(gs) : [];
+      const gegner = getOwnDerbyOpponents(gs);
       const spiele = getOwnResults(gs).filter(r => gegner.includes(r.opponent));
       const niederlagen = spiele.filter(r => r.result === "loss").length;
       return { met: niederlagen === 0, stand: `${spiele.length} gespielt, ${niederlagen} verloren` };
@@ -348,7 +348,7 @@ function evaluateSideGoals(gameState){
   const board = gameState.board;
   if(!board || board.dismissed) return [];
   const ergebnis = getSideGoalStatus(gameState);
-  const skala = typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1;
+  const skala = getFinanceScale(gameState);
   ergebnis.forEach(z => {
     if(z.met){
       const geld = Math.round(SIDE_GOAL_REWARD * skala / 50000) * 50000;
@@ -378,7 +378,7 @@ function renderIdentityBlock(gameState){
   if(p.patience !== 1) eff.push(p.patience > 1 ? "ungeduldiger Vorstand" : "geduldiger Vorstand");
   return `<p class="eyebrow" style="margin-top:12px;">Vereinsprofil</p>
     <p style="margin:2px 0 4px;"><b>${p.icon} ${p.label}</b></p>
-    <p class="muted" style="margin:0 0 8px; font-size:12px;">${eff.join(" · ")}</p>
+    <p class="muted" style="margin:0 0 8px; font-size:var(--fs-s);">${eff.join(" · ")}</p>
     ${ziele.length ? `<p class="eyebrow">Nebenziele</p>
       ${ziele.map(z => `<p style="margin:2px 0;">${z.met ? "✅" : "⬜"} ${z.label} <span class="muted">· ${z.stand}</span></p>`).join("")}` : ""}`;
 }

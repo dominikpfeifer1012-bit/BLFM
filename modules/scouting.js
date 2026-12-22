@@ -14,7 +14,7 @@ function getScoutRegionOf(nat){
 }
 
 function getHomeRegionKey(gameState){
-  const nat = typeof getOwnHomeNationalityCode === "function" ? getOwnHomeNationalityCode() : "DE";
+  const nat = getOwnHomeNationalityCode();
   return getScoutRegionOf(nat) || "dach";
 }
 
@@ -59,7 +59,7 @@ function createScout(gameState, quality, natCode){
 }
 
 function getScoutSalary(gameState, scout){
-  const skala = Math.sqrt((typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1) + 0.05);
+  const skala = Math.sqrt(getFinanceScale(gameState) + 0.05);
   return Math.round(SCOUT_SALARY[scout.quality] * skala / 10000) * 10000;
 }
 
@@ -268,8 +268,8 @@ function startTrial(gameState, prospectId){
 function describeTrial(gameState, prospect){
   const p = prospect.player;
   const traits = (p.traits || []).map(k => PLAYER_TRAITS[k] ? PLAYER_TRAITS[k].label : k);
-  const fleiss = typeof hasTrait === "function" && hasTrait(p, "fleiss");
-  const launisch = typeof hasTrait === "function" && hasTrait(p, "launisch");
+  const fleiss = hasTrait(p, "fleiss");
+  const launisch = hasTrait(p, "launisch");
   const charakter = fleiss ? "arbeitet hart" : launisch ? "schwierig im Umgang" : p.devSpeed >= 1.1 ? "lernt schnell" : p.devSpeed <= 0.9 ? "braucht Zeit" : "unauffällig";
   return `${charakter}${traits.length ? " · " + traits.join(", ") : ""}`;
 }
@@ -304,7 +304,7 @@ function offerYouthContract(gameState, prospectId){
     const konkurrent = pickRivalClub(gameState, pr);
     const text = `❌ ${p.name} entscheidet sich für ${konkurrent}.`;
     addAcademyLog(gameState, text.slice(2), "❌");
-    if(typeof releasePlayerName === "function") releasePlayerName(p.name);
+    releasePlayerName(p.name);
     return { success: true, accepted: false, message: text };
   }
 
@@ -315,10 +315,10 @@ function offerYouthContract(gameState, prospectId){
   p.scoutedFrom = pr.region;
   p.isYouthProduct = true;
   p.contractYears = CONTRACT_YOUTH_YEARS;
-  if(typeof ensureMorale === "function") ensureMorale(p);
+  ensureMorale(p);
   if((SCOUT_REGIONS[pr.region] || {}).far){
     p.adaptSeason = gameState.season;
-    if(typeof setMorale === "function") setMorale(p, getMorale(p) - PROSPECT_ADAPT_MORALE);
+    setMorale(p, getMorale(p) - PROSPECT_ADAPT_MORALE);
   }
   addToYouthSquad(gameState, p);
   const text = `✍️ ${p.name} (${p.age}, ${p.pos}) unterschreibt einen Jugendvertrag${fee ? `, Ausbildungsentschädigung ${fmtMoney(fee)}` : ""}.`;
@@ -342,7 +342,7 @@ function dropProspect(gameState, prospectId){
   if(!pr) return { success: false, message: "Talent nicht gefunden." };
   a.prospects = a.prospects.filter(x => x.id !== prospectId);
   removeReportFor(gameState, prospectId);
-  if(typeof releasePlayerName === "function") releasePlayerName(pr.player.name);
+  releasePlayerName(pr.player.name);
   return { success: true, message: `${pr.player.name} wird nicht weiter beobachtet.` };
 }
 
@@ -352,10 +352,12 @@ function createMarketReport(gameState, scout){
   const region = SCOUT_REGIONS[scout.region];
   const positionen = new Set(getLinePositions(scout.line));
   const eigene = getOwnClubStrength(gameState);
+  // Nur Spieler, die auch zu uns wechseln wuerden.
+  const grenze = getTransferInterestLimit(gameState);
   const kandidaten = ((gameState.pool && gameState.pool.players) || []).filter(p =>
     region.nats.includes(p.nat) && positionen.has(p.pos)
     && (scout.focus === "jung" ? p.age <= 23 : p.age <= 33)
-    && p.strength >= eigene - 22 && !findReportFor(gameState, p.id)
+    && p.strength >= eigene - 22 && p.strength <= grenze && !findReportFor(gameState, p.id)
     && !(gameState.scouted && gameState.scouted[p.id]));
   if(!kandidaten.length) return null;
   // Gute Scouts finden eher die Unterschaetzten.
@@ -407,7 +409,7 @@ function runScoutingMatchday(gameState){
       removeReportFor(gameState, pr.id);
       const text = `${pr.player.name} (${pr.player.age}) wechselt in die Akademie von ${verein}.`;
       addAcademyLog(gameState, text, "🏃‍♂️");
-      if(pr.player.maxStrength >= 82 && typeof addNews === "function") addNews(gameState, `Toptalent ${pr.player.name} (${pr.player.age}) geht zu ${verein}.`, "🌱");
+      if(pr.player.maxStrength >= 82) addNews(gameState, `Toptalent ${pr.player.name} (${pr.player.age}) geht zu ${verein}.`, "🌱");
       return;
     }
     if(alter > PROSPECT_TTL + (pr.trial ? PROSPECT_TTL : 0) && !(pr.trial && !pr.trial.done)){

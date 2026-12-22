@@ -15,9 +15,9 @@ function minuteShare(von, bis){
 }
 
 function getStarterInjuryChance(gameState, faktor){
-  const training = typeof getActiveTraining === "function" ? getActiveTraining().injury : 1;
-  const medizin = typeof getMedicalInjuryFactor === "function" ? getMedicalInjuryFactor(gameState) : 1;
-  const stil = typeof getPhilosophy === "function" ? getPhilosophy(gameState).injury : 1;
+  const training = getActiveTraining().injury;
+  const medizin = getMedicalInjuryFactor(gameState);
+  const stil = getPhilosophy(gameState).injury;
   return INJURY_CHANCE_STARTER * (faktor != null ? faktor : 1) * training * medizin * stil;
 }
 
@@ -36,7 +36,7 @@ function planMatchIncidents(gameState, xi, gegnerKader){
   const chance = getStarterInjuryChance(gameState);
   xi.forEach(p => {
     if(rot && rot.id === p.id) return;
-    if(Math.random() < chance * (typeof getTraitInjuryFactor === "function" ? getTraitInjuryFactor(p) : 1)){
+    if(Math.random() < chance * getTraitInjuryFactor(p)){
       inc.push({ type: "injury", side: "own", minute: randInt(3, 88), playerId: p.id, player: p.name,
         duration: randInt(INJURY_MIN_DURATION, INJURY_MAX_DURATION) });
     }
@@ -92,7 +92,7 @@ function playersOnPitch(spieler, incidents, side, m){
 function assignGoalScorers(goals, xi, roster, incidents){
   goals.forEach(g => {
     const kader = g.side === "own" ? xi : roster;
-    const rollen = g.side === "own" && typeof gameState !== "undefined" ? gameState.roles : null;
+    const rollen = g.side === "own" ? gameState.roles : null;
     const tor = pickGoalScorerWithType(playersOnPitch(kader, incidents, g.side, g.minute).filter(x => x.pos !== "TW"), rollen);
     const p = tor.player;
     g.scorerId = p ? p.id : null;
@@ -182,7 +182,7 @@ function recordGrades(squad, bewertung){
     if(!p) return;
     p.gradeSum = (p.gradeSum || 0) + g.grade;
     p.gradeCount = (p.gradeCount || 0) + 1;
-    if(typeof countCoachAppearance === "function") countCoachAppearance(p);
+    countCoachAppearance(p);
   });
   if(bewertung.motm){
     const p = squad.find(x => x.id === bewertung.motm.id);

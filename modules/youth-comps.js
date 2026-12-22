@@ -8,7 +8,7 @@
 
 // Jugendstaerke eines KI-Vereins: Talentniveau plus Akademie nach Profil.
 function getAiYouthStrength(gameState, club){
-  const profil = typeof getClubProfileKey === "function" ? getClubProfileKey(gameState, club.name) : "solide";
+  const profil = getClubProfileKey(gameState, club.name);
   const akademie = AI_ACADEMY_BONUS[profil] != null ? AI_ACADEMY_BONUS[profil] : 0.5;
   return getYouthBaseStrength(club.strength) + YOUTH_OPPONENT_EDGE + akademie - 0.5 + randFloat(-1.5, 1.5);
 }
@@ -164,12 +164,12 @@ function finishYouthCompetitions(gameState){
     const r = f ? simulateGenericMatch(f.home ? eigene : f.strength, f.home ? f.strength : eigene) : null;
     completeYouthLeagueRound(gameState, r ? { own: f.home ? r.goalsA : r.goalsB, opp: f.home ? r.goalsB : r.goalsA } : null);
   }
-  const skala = typeof getFinanceScale === "function" ? getFinanceScale(gameState) : 1;
+  const skala = getFinanceScale(gameState);
   if(l){
     const meister = getYouthLeagueTable(l)[0];
     if(meister){
       // Jugendtitel zaehlen nicht als Trainertitel: Chronik und Liga-News statt Ehrentafel.
-      if(typeof addNews === "function") addNews(gameState, `${meister.name} ist Meister der ${l.name}.`, "🌱");
+      addNews(gameState, `${meister.name} ist Meister der ${l.name}.`, "🌱");
       if(meister.name === gameState.clubName){
         const praemie = Math.round(YOUTH_LEAGUE_PRIZE * skala / 10000) * 10000;
         gameState.budget = addToBudget(gameState.budget, praemie);
@@ -184,7 +184,7 @@ function finishYouthCompetitions(gameState){
     playYouthCupRound(gameState, getYouthTeamStrength(getYouthLineup(gameState, 1), gameState), true);
   }
   if(c && c.winner){
-    if(typeof addNews === "function") addNews(gameState, `${c.winner} gewinnt die ${YOUTH_CUP_NAME}.`, "🌟");
+    addNews(gameState, `${c.winner} gewinnt die ${YOUTH_CUP_NAME}.`, "🌟");
     if(c.winner === gameState.clubName){
       const praemie = Math.round(YOUTH_CUP_PRIZE * skala / 10000) * 10000;
       gameState.budget = addToBudget(gameState.budget, praemie);
@@ -207,11 +207,11 @@ function finishYouthCompetitions(gameState){
 function markAiHomegrown(gameState, player, club){
   if(!club || club.tier === "ausland" || !club.nat || player.nat !== club.nat) return;
   if(Math.random() > AI_HOMEGROWN_SHARE) return;
-  const profil = typeof getClubProfileKey === "function" ? getClubProfileKey(gameState, club.name) : "solide";
+  const profil = getClubProfileKey(gameState, club.name);
   const bonus = AI_ACADEMY_BONUS[profil] != null ? AI_ACADEMY_BONUS[profil] : 0.5;
   player.homegrownAt = club.name;
   const d = Math.round(bonus + randFloat(-1, 1));
-  if(d !== 0 && typeof shiftPlayerPotential === "function") shiftPlayerPotential(player, d);
+  if(d !== 0) shiftPlayerPotential(player, d);
 }
 
 // Eine Meldung pro Saison: das groesste Juwel einer Akademie im eigenen Land.
@@ -220,7 +220,7 @@ function announceAiJewel(gameState, neue){
   const juwel = neue.filter(p => p.homegrownAt && p.maxStrength >= 84
     && getDivisionCountry(getClubDivision(gameState, p.homegrownAt) || 1) === land)
     .sort((a, b) => b.maxStrength - a.maxStrength)[0];
-  if(juwel && typeof addNews === "function"){
+  if(juwel){
     addNews(gameState, `${juwel.homegrownAt}: Eigengewächs ${juwel.name} (${juwel.age}) gilt als Juwel der Akademie.`, "🌱");
   }
 }

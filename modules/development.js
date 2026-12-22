@@ -15,7 +15,7 @@ function getPlayMultiplier(playLevel, growing){
 }
 
 function getDevelopmentRate(age, playLevel){
-  let rate = 0;
+  let rate;
 
   if(age <= DEV_YOUNG_AGE){
     rate = DEV_MAX_GROWTH_PER_MATCHDAY;
@@ -55,7 +55,7 @@ function applyAttributeChange(player, rate){
     // Der Trainingsfokus wirkt nur auf das Wachstum, nicht auf den Abbau —
     // sonst wuerde ein Schwerpunkt alte Spieler zusaetzlich bestrafen.
     const fokusRate = rate > 0
-      ? rate * (typeof getTrainingAttributeFactor === "function" ? getTrainingAttributeFactor(a) : 1)
+      ? rate * getTrainingAttributeFactor(a)
       : rate;
     const next = player.attributes[a] + fokusRate;
     // NICHT runden: der Abbau alter Spieler betraegt nur rund 0.04 pro
@@ -81,19 +81,19 @@ function developSquad(squad, currentMatchday1Based, youthAppearances){
                 : youthIds.has(player.id) ? "youth" : "bench";
     if(player.retrain){
       const pos = player.retrain.pos;
-      if(advanceRetraining(player, level === "starter") && typeof addLogEntry === "function" && typeof gameState !== "undefined"){
+      if(advanceRetraining(player, level === "starter")){
         addLogEntry(gameState, `🔄 Umschulung abgeschlossen: ${player.name} spielt jetzt auch ${pos}.`, "win");
       }
     }
-    const moral = typeof getMoraleDevMultiplier === "function" ? getMoraleDevMultiplier(player) : 1;
-    const trainer = (typeof getCoachingDevBonus === "function" ? getCoachingDevBonus(gameState) : 1)
-      * (player.age <= 21 && typeof getOwnProfile === "function" ? getOwnProfile(gameState).youthDev : 1)
-      * (player.age <= 21 && typeof getPhilosophy === "function" ? getPhilosophy(gameState).youthDev : 1);
+    const moral = getMoraleDevMultiplier(player);
+    const trainer = getCoachingDevBonus(gameState)
+      * (player.age <= 21 ? getOwnProfile(gameState).youthDev : 1)
+      * (player.age <= 21 ? getPhilosophy(gameState).youthDev : 1);
     const rate = getDevelopmentRate(player.age, level);
     // Bei Wachstum verstaerkt oder bremst die Moral; beim Abbau wirkt sie
     // umgekehrt. Der Trainerstab wirkt nur auf das Wachstum.
-    const eigenschaft = typeof getTraitDevFactor === "function" ? getTraitDevFactor(player, rate) : 1;
-    const persoenlich = rate > 0 && typeof getPersonalDevFactor === "function" ? getPersonalDevFactor(gameState, player) : 1;
+    const eigenschaft = getTraitDevFactor(player, rate);
+    const persoenlich = rate > 0 ? getPersonalDevFactor(gameState, player) : 1;
     applyAttributeChange(player, (rate >= 0 ? rate * moral * trainer * persoenlich : rate / Math.max(0.5, moral)) * eigenschaft);
     refreshPlayerValue(player);
   });
@@ -173,7 +173,6 @@ function processRetirements(squad){
   return { retired, remaining };
 }
 
-
 // --- Vertraege ---
 function getContractYears(player){
   return player.contractYears != null ? player.contractYears : CONTRACT_MIN_YEARS;
@@ -195,10 +194,6 @@ function processContracts(squad){
   return { leaving, remaining };
 }
 
-function getRenewalFee(player){
-  return Math.max(50000, Math.round(player.value * CONTRACT_RENEWAL_FEE_FACTOR / 10000) * 10000);
-}
-
 // Vertragsverhandlung: Der Spieler stellt Forderungen, abhaengig von seiner
 // Rolle im Team und seiner Stimmung. Unzufriedene Spieler und Stars, fuer
 // die der Verein zu klein ist, lehnen ab. Vorher war die Verlaengerung eine
@@ -207,12 +202,12 @@ function getRenewalTerms(gameState, player){
   if(player.age >= RETIREMENT_FORCED_AGE - 1){
     return { refused: true, reason: `${player.name} beendet seine Karriere.` };
   }
-  const stimmung = typeof getMorale === "function" ? getMorale(player) : MORALE_NEUTRAL;
-  const treu = typeof hasTrait === "function" && hasTrait(player, "treu");
+  const stimmung = getMorale(player);
+  const treu = hasTrait(player, "treu");
   if(stimmung < MORALE_UNHAPPY_THRESHOLD - (treu ? 15 : 0)){
     return { refused: true, reason: `${player.name} lehnt ab (unzufrieden).` };
   }
-  if(!treu && typeof getTransferInterestLimit === "function" && player.strength > getTransferInterestLimit(gameState)){
+  if(!treu && player.strength > getTransferInterestLimit(gameState)){
     return { refused: true, reason: `${player.name} lehnt ab (will zu einem größeren Verein).` };
   }
 
@@ -261,7 +256,7 @@ function renewContract(gameState, playerId, jahre){
 // --- Trainingsfokus ---
 
 function getActiveTraining(){
-  if(typeof gameState === "undefined" || !gameState) return TRAINING_FOCUS[DEFAULT_TRAINING];
+  if(!gameState) return TRAINING_FOCUS[DEFAULT_TRAINING];
   return TRAINING_FOCUS[gameState.training] || TRAINING_FOCUS[DEFAULT_TRAINING];
 }
 
@@ -285,11 +280,11 @@ function developYouthSquad(gameState, currentMatchday1Based, youthAppearances){
       return;
     }
     const level = eingesetzt.has(player.id) ? "youth" : "bench";
-    const moral = typeof getMoraleDevMultiplier === "function" ? getMoraleDevMultiplier(player) : 1;
-    const trainer = typeof getCoachingDevBonus === "function" ? getCoachingDevBonus(gameState) : 1;
+    const moral = getMoraleDevMultiplier(player);
+    const trainer = getCoachingDevBonus(gameState);
     // Akademie (Infrastruktur, Jugendtrainer) und persoenliches Tempo, Mentor.
-    const akademie = typeof getAcademyDevFactor === "function" ? getAcademyDevFactor(gameState) : 1;
-    const persoenlich = typeof getPersonalDevFactor === "function" ? getPersonalDevFactor(gameState, player) : 1;
+    const akademie = getAcademyDevFactor(gameState);
+    const persoenlich = getPersonalDevFactor(gameState, player);
     const rate = getDevelopmentRate(player.age, level);
     applyAttributeChange(player, rate >= 0 ? rate * moral * trainer * akademie * persoenlich : rate / Math.max(0.5, moral));
     refreshPlayerValue(player);

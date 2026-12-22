@@ -12,7 +12,7 @@ function getClubRevenueFactor(clubStature, division){
   const raw = Math.pow(clubStature / CLUB_REVENUE_REF_STRENGTH, CLUB_REVENUE_EXPONENT);
   const clamped = Math.max(CLUB_REVENUE_MIN_FACTOR, Math.min(CLUB_REVENUE_MAX_FACTOR, raw));
   // Jede Liga hat ihren eigenen Faktor; eine weitere ergaenzt man in DIVISIONS.
-  const konfig = typeof getDivisionConfig === "function" ? getDivisionConfig(division) : null;
+  const konfig = getDivisionConfig(division);
   return clamped * (konfig ? konfig.revenueFactor : (division === 2 ? DIVISION2_REVENUE_FACTOR : 1));
 }
 
@@ -24,7 +24,7 @@ function getStatureTarget(squadRating, finalPosition, totalTeams, division){
     const rel = 1 - 2 * ((finalPosition - 1) / (totalTeams - 1));   // +1 Erster, -1 Letzter
     target += rel * STATURE_POSITION_SWING;
   }
-  const divKonfig = typeof getDivisionConfig === "function" ? getDivisionConfig(division) : null;
+  const divKonfig = getDivisionConfig(division);
   target -= divKonfig ? divKonfig.staturePenalty : (division === 2 ? STATURE_DIVISION2_PENALTY : 0);
   return Math.max(STATURE_MIN, Math.min(STATURE_MAX, target));
 }
@@ -51,9 +51,9 @@ function getMatchdayRevenue(revenueFactor){
 // ausgeschuettet als in der Bundesliga (Wurzel des Einnahmefaktors, damit
 // der Abstand nicht so extrem ausfaellt wie bei den TV-Geldern).
 function getLeaguePrizeFactor(division){
-  const gs = typeof gameState !== "undefined" ? gameState : null;
+  const gs = gameState;
   const nr = division || (gs ? gs.division : 1);
-  const konfig = typeof getDivisionConfig === "function" ? getDivisionConfig(nr) : null;
+  const konfig = getDivisionConfig(nr);
   return Math.sqrt(konfig ? konfig.revenueFactor : 1);
 }
 
@@ -83,18 +83,30 @@ function calculateSellValue(playerValue){
 // Erloes fuer einen eigenen Spieler. Wer in dieser Saison geholt wurde,
 // bringt hoechstens zurueck, was er gekostet hat.
 function getSellPrice(player){
-  const profil = typeof getOwnProfile === "function" ? getOwnProfile().sell : 1;
+  const profil = getOwnProfile().sell;
   const wert = Math.round(calculateSellValue(player.value) * profil / 10000) * 10000;
-  const gs = typeof gameState !== "undefined" ? gameState : null;
+  const gs = gameState;
   if(gs && player.joinedSeason === gs.season && typeof player.purchaseFee === "number"){
     return Math.min(wert, player.purchaseFee);
   }
   return wert;
 }
 
+// Zahl mit Dezimalkomma.
+function fmtNum(wert, stellen){
+  return wert.toFixed(stellen == null ? 1 : stellen).replace(".", ",");
+}
+
+// Deutsche Schreibweise; grosse Betraege mit weniger Stellen, damit sie in
+// Kacheln und Tabellen auf eine Zeile passen (6,55 / 40,2 / 204 Mio. €).
 function fmtMoney(value){
-  if(value >= 1000000) return (value / 1000000).toFixed(2) + " Mio. €";
-  return (value / 1000).toFixed(0) + " Tsd. €";
+  const betrag = Math.abs(value), minus = value < 0 ? "−" : "";
+  if(betrag >= 999500){
+    const mio = betrag / 1000000;
+    const stellen = mio >= 99.95 ? 0 : mio >= 9.995 ? 1 : 2;
+    return minus + fmtNum(mio, stellen) + " Mio. €";
+  }
+  return minus + (betrag / 1000).toFixed(0) + " Tsd. €";
 }
 
 // Platzierungspreisgeld: identisch fuer alle. Der Meistertitel bringt einem
@@ -132,10 +144,10 @@ function getSquadSalaryTotal(squad){
 }
 
 function getMatchdaySalaryCost(squad, youthSquad){
-  const jugend = typeof getYouthSquadSalary === "function" && youthSquad
+  const jugend = youthSquad
     ? youthSquad.reduce((sum, p) => sum + getYouthPlayerSalary(p), 0)
     : 0;
   // Das Jahresgehalt verteilt sich auf die Spieltage der eigenen Liga.
-  const spieltage = typeof getSeasonMatchdays === "function" ? getSeasonMatchdays() : TOTAL_MATCHDAYS;
+  const spieltage = getSeasonMatchdays();
   return Math.round((getSquadSalaryTotal(squad) + jugend) / spieltage);
 }

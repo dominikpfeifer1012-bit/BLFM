@@ -49,15 +49,12 @@ function completeDeferredMatchday(){
 
 // Pokalrunden liegen zwischen den Ligaspieltagen und werden einzeln
 // angestossen. Ein Klick = ein Termin, nicht mehrere Spiele auf einmal.
-
-// Pokalrunden liegen zwischen den Ligaspieltagen und werden einzeln
-// angestossen. Ein Klick = ein Termin, nicht mehrere Spiele auf einmal.
 function getNextEvent(gameState){
   if(gameState.seasonEnded) return { type: "seasonEnd" };
   const upcomingDay = gameState.matchday + 1;
 
   // Supercups eroeffnen die Saison.
-  const sc = typeof getPendingOwnSupercup === "function" ? getPendingOwnSupercup(gameState) : null;
+  const sc = getPendingOwnSupercup(gameState);
   if(sc) return { type: "supercup", label: sc.name, beforeMatchday: upcomingDay };
 
   const cup = gameState.cup;
@@ -65,7 +62,7 @@ function getNextEvent(gameState){
     return { type: "cup", label: CUP_ROUND_LABELS[cup.round] || `Runde ${cup.round + 1}`, beforeMatchday: upcomingDay };
   }
 
-  const euEvent = typeof getUefaEvent === "function" ? getUefaEvent(gameState) : null;
+  const euEvent = getUefaEvent(gameState);
   if(euEvent){
     return { type: "europe", label: euEvent.label, comp: euEvent.comp, beforeMatchday: upcomingDay };
   }
@@ -168,12 +165,9 @@ function runNextEvent(){
   }
 
   // Live-Modus: erst die erste Halbzeit zeigen, der Rest folgt nach der Pause.
-  if(typeof startHalftimeMatch === "function" && startHalftimeMatch()) return "deferred";
+  if(startHalftimeMatch()) return "deferred";
   runMatchdaySimulation();
 }
-
-// Pokalspiele zaehlen zur Belastung: sie erzeugen Verletzungen und lassen
-// die Ermuedung weiterlaufen. Englische Wochen kosten damit wirklich Substanz.
 
 // Pokalspiele zaehlen zur Belastung: sie erzeugen Verletzungen und lassen
 // die Ermuedung weiterlaufen. Englische Wochen kosten damit wirklich Substanz.
@@ -212,12 +206,12 @@ function runMatchdaySimulation(override){
   // Die andere Liga spielt denselben Spieltag mit.
   simulateShadowMatchday(gameState);
   // Europapokal-Termine ohne eigenes Spiel laufen im Hintergrund mit.
-  if(typeof advanceUefaBackground === "function" && !result.finished) advanceUefaBackground(gameState);
+  if(!result.finished) advanceUefaBackground(gameState);
 
   developYouthSquad(gameState, gameState.matchday,
     youthResult ? youthResult.appearances : new Set());
   // Akademie: Scouts, Probetrainings, Warnungen der Talente.
-  if(typeof advanceAcademyMatchday === "function") advanceAcademyMatchday(gameState);
+  advanceAcademyMatchday(gameState);
 
   if(result.events.length === 0 && result.finished){
     finishSeasonSafely();
@@ -248,7 +242,7 @@ function runMatchdaySimulation(override){
   const revenueFactor = getOwnRevenueFactor();
   // Das Stadion hebt nur die Kommerzeinnahmen, nicht das Preisgeld.
   const baseRevenue = Math.round(getMatchdayRevenue(revenueFactor) * getStadiumRevenueBonus(gameState)
-    * (typeof getOwnProfile === "function" ? getOwnProfile(gameState).revenue : 1));
+    * getOwnProfile(gameState).revenue);
   gameState.budget = addToBudget(gameState.budget, baseRevenue);
 
   result.events.forEach((evt, idx) => {
@@ -263,7 +257,7 @@ function runMatchdaySimulation(override){
     ownEvt = evt;
     ownBonus = bonus;
     updateMatchRecords(gameState, evt);
-    if(typeof applyDerbyResult === "function") applyDerbyResult(gameState, evt);
+    applyDerbyResult(gameState, evt);
 
     if(evt.result === "win"){
       gameState.currentWinStreak = (gameState.currentWinStreak || 0) + 1;
@@ -275,7 +269,7 @@ function runMatchdaySimulation(override){
   });
 
   const salaryCost = getMatchdaySalaryCost(gameState.squad, gameState.youthSquad);
-  const upkeep = getFacilityUpkeep(gameState) + (typeof getAcademyUpkeep === "function" ? getAcademyUpkeep(gameState) : 0);
+  const upkeep = getFacilityUpkeep(gameState) + getAcademyUpkeep(gameState);
   const budgetBeforeSalary = gameState.budget;
   gameState.budget -= salaryCost + upkeep;
   addLogEntry(gameState, `💰 Einnahmen: +${fmtMoney(baseRevenue + ownBonus)} · 💸 Gehälter: -${fmtMoney(salaryCost)}${upkeep ? ` · 🏗 Unterhalt: -${fmtMoney(upkeep)}` : ""} · Kontostand ${fmtMoney(gameState.budget)}`);
@@ -305,9 +299,8 @@ function runMatchdaySimulation(override){
         addLogEntry(gameState, `🟥 ${c.player.name} · Rote Karte, ${RED_CARD_BAN_MATCHES} Spiele gesperrt`);
       } else if(c.type === "banAccumulated"){
         addLogEntry(gameState, `🟨 ${c.player.name} · ${YELLOW_CARDS_FOR_BAN}. Gelbe Karte, 1 Spiel gesperrt`);
-      } else {
-        addLogEntry(gameState, `🟨 ${c.player.name} · ${c.player.yellowCards}. Gelbe Karte`);
       }
+      // Einzelne Gelbe stehen im Spielerprofil, nicht im Protokoll.
     });
   }
 
@@ -344,7 +337,7 @@ function runMatchdaySimulation(override){
 
   renderAll(gameState);
 
-  if(ownEvt && override && typeof continueSecondHalf === "function"){
+  if(ownEvt && override){
     continueSecondHalf(ownEvt, result, `Einnahmen ${fmtMoney(ownBonus + baseRevenue)} · Gehälter ${fmtMoney(salaryCost)}`);
   } else if(ownEvt){
     presentMatch({
@@ -403,7 +396,7 @@ function handleDebt(){
   const idx = gameState.squad.reduce((best, p, i, arr) => p.value > arr[best].value ? i : best, 0);
   const spieler = gameState.squad[idx];
   const erloes = getSellPrice(spieler);
-  if(typeof noteDeparture === "function") noteDeparture(gameState, spieler, "verkauft");
+  noteDeparture(gameState, spieler, "verkauft");
   gameState.squad.splice(idx, 1);
   pruneLineup(gameState);
   const club = findNewClubFor(gameState, spieler);
@@ -445,7 +438,7 @@ function getFastForwardTargets(gameState){
   const jetzt = gameState.matchday;
   if(jetzt + 5 < ende) ziele.push({ ziel: jetzt + 5, titel: "5 Spieltage", sub: `bis Spieltag ${jetzt + 5}` });
   if(jetzt < winter) ziele.push({ ziel: winter, titel: "Bis zur Winterpause", sub: `bis Spieltag ${winter}` });
-  const naechsterCheck = typeof getNextBoardCheckpoint === "function" ? getNextBoardCheckpoint(jetzt) : null;
+  const naechsterCheck = getNextBoardCheckpoint(jetzt);
   if(naechsterCheck && naechsterCheck < ende && naechsterCheck !== winter) ziele.push({ ziel: naechsterCheck, titel: "Bis zur Vorstandsbewertung", sub: `bis Spieltag ${naechsterCheck}` });
   ziele.push({ ziel: ende, titel: "Bis zum Saisonende", sub: `alle ${ende - jetzt} restlichen Spieltage` });
   return ziele;

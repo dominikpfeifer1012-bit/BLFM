@@ -124,18 +124,18 @@ function renderSquad(gameState){
       const why = em.isManual
         ? `Von dir umgestellt: ${p.pos} spielt als ${em.playedAs} (-${em.penalty})`
         : `Notlösung: ${p.pos} spielt als ${em.playedAs} (-${em.penalty})`;
-      statusBadge += `<span class="tagIcon emergency" title="${why}">${em.isManual ? "📌" : "⚠"}${em.penalty}</span>`;
+      statusBadge += `<span class="tagIcon emergency wide" title="${why}">${em.isManual ? "📌" : "⚠"}−${Math.round(em.penalty)}</span>`;
     }
 
     const fatigue = getFatiguePenalty(p);
     if(fatigue > 0){
-      statusBadge += `<span class="tagIcon" title="Ermüdung -${fatigue.toFixed(1)} · ${p.consecutiveStarts} Spiele in Folge">🥵</span>`;
+      statusBadge += `<span class="tagIcon" title="Ermüdung -${fmtNum(fatigue)} · ${p.consecutiveStarts} Spiele in Folge">🥵</span>`;
     }
 
     const stimmung = getMoraleLabel(p);
     const moralWert = getMoraleStrengthEffect(p);
     statusBadge += `<span class="tagIcon" title="${stimmung.text} (${Math.round(getMorale(p))})${
-      Math.abs(moralWert) >= 0.1 ? ` · ${moralWert > 0 ? "+" : ""}${moralWert.toFixed(1)} auf die Leistung` : ""
+      Math.abs(moralWert) >= 0.1 ? ` · ${moralWert > 0 ? "+" : ""}${fmtNum(moralWert)} auf die Leistung` : ""
     }">${stimmung.icon}</span>`;
 
     const diff = p.strength - p.baseStrength;
@@ -148,7 +148,7 @@ function renderSquad(gameState){
       + (p.id === kapitaenId ? ' <span class="badge" style="background:var(--gold); color:#10202C;" title="Kapitän">C</span>' : "");
     const flag = getFlag(p) ? `<span title="${getNationality(p).name}">${getFlag(p)}</span> ` : "";
     const ageStyle = p.age >= RETIREMENT_MIN_AGE ? ' style="color:#fca311;" title="Karriereende möglich"' : "";
-    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:10.5px;" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Umschulung auf ${p.retrain.pos}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${typeof renderTraitIcons === "function" ? renderTraitIcons(p) : ""}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractYears(p)} J.</td><td class="status">${statusBadge}</td></tr>`;
+    html += `<tr class="rowLink ${rowClass}" onclick="showPlayerDetail('${p.id}')"><td><b><span class="posIcon">${icon} </span>${p.pos}</b>${(p.altPos || []).length ? `<span class="muted" style="font-size:var(--fs-xs);" title="Zweitposition">/${p.altPos.join("/")}</span>` : ""}${p.retrain ? ` <span title="Umschulung auf ${p.retrain.pos}: ${Math.round(p.retrain.progress * 100)} %">🔄</span>` : ""}</td><td>${flag}${p.name}${youthTag}${renderTraitIcons(p)}</td><td class="n">${Math.round(p.strength)}${trend}</td><td class="n"${ageStyle}>${p.age}</td><td class="n hideMobile">${p.goalsSeason || 0}</td><td class="n hideMobile">${fmtMoney(p.value)}</td><td class="n hideMobile">${fmtMoney(getPlayerSalary(p))}</td><td class="n hideMobile"${isContractExpiring(p) ? ' style="color:#FCA311;" title="Vertrag läuft aus"' : ""}>${getContractYears(p)} J.</td><td class="status">${statusBadge}</td></tr>`;
   });
 
   document.getElementById("squadTable").innerHTML = html;
@@ -160,7 +160,7 @@ function renderSquad(gameState){
   const salaryEl = document.getElementById("salaryLine");
   if(salaryEl){
     const perSeason = getSquadSalaryTotal(gameState.squad);
-    const jugendGehalt = typeof getYouthSquadSalary === "function" ? getYouthSquadSalary(gameState) : 0;
+    const jugendGehalt = getYouthSquadSalary(gameState);
     salaryEl.innerHTML = `Gehaltslast: <b>${fmtMoney(getMatchdaySalaryCost(gameState.squad, gameState.youthSquad))}</b> pro Spieltag · ${fmtMoney(perSeason + jugendGehalt)} pro Saison`
       + (jugendGehalt > 0 ? ` (davon ${fmtMoney(jugendGehalt)} Jugend)` : "");
   }
@@ -177,10 +177,43 @@ function renderSquad(gameState){
     breakdownEl.textContent = text;
   }
 
+  const warnEl = document.getElementById("lineupWarning");
+  if(warnEl) warnEl.innerHTML = renderLineupWarning(gameState, info);
   renderLineupControls(gameState, info);
   renderPitch(info);
   renderTopScorers(gameState);
   renderSquadStats(gameState);
+}
+
+// Fehlt fuer einen Platz ein gelernter Spieler, steht es ueber der Aufstellung
+// und kurz beim naechsten Spiel. Bewusst selbst Umgestelltes wird nicht gemeldet.
+function getLineupGaps(gameState, info){
+  const heute = gameState.matchday + 1;
+  const luecken = new Map();
+  info.allSlots.forEach(s => {
+    if(s.isManual || (s.player && s.penalty < LINEUP_GAP_MIN_PENALTY)) return;
+    const gelernt = gameState.squad.filter(p => p.pos === s.slotPos || (p.altPos || []).includes(s.slotPos));
+    const eintrag = luecken.get(s.slotPos) || { pos: s.slotPos, helfer: [], fehltImKader: gelernt.length === 0,
+      ausgefallen: gelernt.filter(p => isUnavailable(p, heute)).map(p => p.name) };
+    if(s.player) eintrag.helfer.push({ name: s.player.name, pos: s.player.pos, penalty: s.penalty });
+    else eintrag.leer = true;
+    luecken.set(s.slotPos, eintrag);
+  });
+  return [...luecken.values()];
+}
+
+function renderLineupWarning(gameState, info, kurz){
+  const luecken = getLineupGaps(gameState, info);
+  if(!luecken.length) return "";
+  if(kurz){
+    return `<p class="warnLine">⚠️ Notlösung auf ${luecken.map(l => `<b>${l.pos}</b>`).join(", ")} · <a class="textLink" onclick="switchTab('kader')">Aufstellung</a></p>`;
+  }
+  return luecken.map(l => {
+    const grund = l.fehltImKader ? `Kein ${l.pos} im Kader` : l.ausgefallen.length ? `${l.pos} fällt aus (${l.ausgefallen.join(", ")})` : `Zu wenige ${l.pos} für diese Formation`;
+    const hilfe = l.leer ? "Platz bleibt frei." : l.helfer.map(h => `${h.name} (${h.pos}) hilft aus, −${Math.round(h.penalty)} Stärke`).join("; ") + ".";
+    return `<div class="warnBox"><span>⚠️ <b>${grund}.</b> ${hilfe}</span>${
+      l.fehltImKader ? `<button class="ghost" onclick="openTransferMarket('${l.pos}')">${l.pos} suchen</button>` : ""}</div>`;
+  }).join("");
 }
 
 function renderPitch(info){
@@ -247,7 +280,7 @@ function renderRetrainBlock(player){
     return `<div style="margin:0 0 14px;"><p class="eyebrow">Umschulung auf ${r.pos}</p>
       <div style="display:flex; align-items:center; gap:10px;">
         <span class="bar" style="flex:1;"><i style="width:${pct}%;"></i></span>
-        <span class="num" style="font-size:12px;">${pct} % · ca. ${rest} ST</span>
+        <span class="num" style="font-size:var(--fs-s);">${pct} % · ca. ${rest} ST</span>
         <button class="ghost" onclick="handleCancelRetrain('${player.id}')">Abbrechen</button>
       </div></div>`;
   }
@@ -318,13 +351,19 @@ function renderLineupControls(gameState, info){
       <label>Training
         <select onchange="handleTrainingChange(this.value)">${trainingOptions}</select>
       </label>
-      ${typeof renderRoleControls === "function" ? renderRoleControls(gameState, info.xi || []) : ""}
-      <button class="ghost" onclick="resetLineup()"${manualCount === 0 ? " disabled" : ""}>Alles automatisch</button>
-      <button class="ghost${gameState.autoRotate ? " on" : ""}" onclick="toggleAutoRotate()" title="Ab ${ROTATION_START_LIMIT} Spielen in Folge, Ersatz max. ${ROTATION_MAX_GAP} schwächer">🔄 Rotation: ${gameState.autoRotate ? "an" : "aus"}</button>
     </div>
-    <p class="muted" style="margin:0 0 10px;">${status}${warn}</p>
     ${formationEffects(getActiveFormationName())}
     ${trainingEffects(training)}`;
+
+  // Seltener Gebrauchtes unter dem Spielfeld.
+  const extras = document.getElementById("lineupExtras");
+  if(extras) extras.innerHTML = `
+    <p class="muted" style="margin:10px 0;">${status}${warn}</p>
+    <div class="filterBar" style="margin-bottom:0;">
+      ${renderRoleControls(gameState, info.xi || [])}
+      <button class="ghost" onclick="resetLineup()"${manualCount === 0 ? " disabled" : ""}>Alles automatisch</button>
+      <button class="ghost${gameState.autoRotate ? " on" : ""}" onclick="toggleAutoRotate()" title="Ab ${ROTATION_START_LIMIT} Spielen in Folge, Ersatz max. ${ROTATION_MAX_GAP} schwächer">🔄 Rotation: ${gameState.autoRotate ? "an" : "aus"}</button>
+    </div>`;
 }
 
 // Spielweise der Formation als knappe Zahlenzeile.
@@ -333,7 +372,7 @@ function formationEffects(name){
   if(!st) return "";
   const z = v => (v > 0 ? "+" : "−") + String(Math.abs(v)).replace(".", ",");
   const art = st.att >= 1.5 ? "sehr offensiv" : st.att > 0 ? "offensiv" : st.att <= -1.5 ? "sehr defensiv" : st.att < 0 ? "defensiv" : "ausgewogen";
-  return `<p class="muted" style="margin:0 0 6px; font-size:12px;">Formation ${name}: ${art}${st.att ? ` · Angriff ${z(st.att)} · Abwehr ${z(st.def)}` : ""}</p>`;
+  return `<p class="muted" style="margin:0 0 6px; font-size:var(--fs-s);">Formation ${name}: ${art}${st.att ? ` · Angriff ${z(st.att)} · Abwehr ${z(st.def)}` : ""}</p>`;
 }
 
 // Trainingswirkung als knappe Zahlenzeile.
@@ -344,7 +383,7 @@ function trainingEffects(t){
   if(t.injury !== 1) teile.push(`<span style="color:${t.injury > 1 ? "var(--loss)" : "var(--win)"};">Verletzungen ${t.injury > 1 ? "+" : "−"}${Math.round(Math.abs(t.injury - 1) * 100)} %</span>`);
   if(t.fatigue !== 1) teile.push(`Ermüdung −${Math.round((1 - t.fatigue) * 100)} %`);
   if(t.desc) teile.unshift(t.desc);
-  return teile.length ? `<p class="muted" style="margin:0 0 10px; font-size:12px;">Training ${t.label}: ${teile.join(" · ")}</p>` : "";
+  return teile.length ? `<p class="muted" style="margin:0 0 10px; font-size:var(--fs-s);">Training ${t.label}: ${teile.join(" · ")}</p>` : "";
 }
 
 function openLineupPicker(slotKey){
@@ -390,7 +429,7 @@ function openLineupPicker(slotKey){
         ? `<span class="badge loss">Verletzt bis ST ${p.injuredUntilMatchday}</span>`
         : `<span class="tag suspended">Gesperrt bis ST ${p.suspendedUntilMatchday}</span>`;
     } else {
-      if(penalty > 0) note += `<span class="tag emergency">${p.pos} → ${slotPos} · -${penalty.toFixed(1)}</span>`;
+      if(penalty > 0) note += `<span class="tag emergency">${p.pos} → ${slotPos} · −${fmtNum(penalty)}</span>`;
       if(here && here.slotKey !== slotKey) note += ` <span class="tag fatigue">steht auf ${here.slotPos}</span>`;
       if(here && here.slotKey === slotKey) note += ` <span class="badge win">aktuell hier</span>`;
     }
@@ -415,24 +454,20 @@ function closeLineupModal(){
 function assignLineupPlayer(slotKey, playerId){
   setLineupSlot(gameState, slotKey, playerId);
   closeLineupModal();
-  refreshLineupViews();
+  refreshSquadViews();
 }
 
 function clearLineupSlot(slotKey){
   setLineupSlot(gameState, slotKey, null);
   closeLineupModal();
-  refreshLineupViews();
+  refreshSquadViews();
 }
 
 function resetLineup(){
   clearLineup(gameState);
-  refreshLineupViews();
+  refreshSquadViews();
   showToast("Aufstellung wieder auf automatisch gestellt.", "info");
 }
-
-// Jede Kaderaenderung wirkt sich auf Teambewertung, Budget, Gehaltslast und
-// Gegner-Vorschau aus. Ohne diesen Sammelaufruf standen die Kennzahlen oben
-// bis zum naechsten Spieltag still.
 
 // Jede Kaderaenderung wirkt sich auf Teambewertung, Budget, Gehaltslast und
 // Gegner-Vorschau aus. Ohne diesen Sammelaufruf standen die Kennzahlen oben
@@ -440,15 +475,9 @@ function resetLineup(){
 function refreshSquadViews(){
   renderHeader(gameState);
   renderContractPanel(gameState);
-  renderOpponentPreview(gameState);
   renderNextMatch(gameState);
   renderSquad(gameState);
   renderSquadAnalysis(gameState);
-  renderNationBreakdown(gameState);
-}
-
-function refreshLineupViews(){
-  refreshSquadViews();
 }
 
 function showPlayerDetail(playerId){
@@ -491,13 +520,13 @@ function showPlayerDetail(playerId){
   (player.traits || []).forEach(k => { const t = PLAYER_TRAITS[k]; if(t) tags.push(`<span class="profTag" title="${t.text}">${t.icon} ${t.label}</span>`); });
   if(player.isYouthProduct) tags.push('<span class="profTag gold">🌱 Eigengewächs</span>');
   if((gameState.legends || []).some(l => l.id === player.id && l.club === gameState.clubName)) tags.push('<span class="profTag gold">🏛️ Vereinslegende</span>');
-  if(player.clubApps) tags.push(`<span class="profTag">Für uns: ${player.clubApps} Spiele · ${typeof getClubGoals === "function" ? getClubGoals(player) : 0} Tore</span>`);
+  if(player.clubApps) tags.push(`<span class="profTag">Für uns: ${player.clubApps} Spiele · ${getClubGoals(player)} Tore</span>`);
   if(isTalentVisible(gameState, player)) tags.push('<span class="profTag gold">✨ Ausnahmetalent</span>');
   if(player.wantsPerspective === gameState.season) tags.push('<span class="profTag warn">🗣️ Will einen Profivertrag</span>');
   if(player.adaptSeason === gameState.season) tags.push('<span class="profTag warn">🌍 Eingewöhnung</span>');
   if(player.scoutedFrom && SCOUT_REGIONS[player.scoutedFrom]) tags.push(`<span class="profTag">🔍 Gesichtet: ${SCOUT_REGIONS[player.scoutedFrom].label}</span>`);
   if(player.isScoutingFind) tags.push('<span class="profTag gold">🔍 Scouting-Fund</span>');
-  if(fatigue > 0) tags.push(`<span class="profTag warn">🥵 Müde -${fatigue.toFixed(1)}</span>`);
+  if(fatigue > 0) tags.push(`<span class="profTag warn">🥵 Müde -${fmtNum(fatigue)}</span>`);
   if(player.age >= RETIREMENT_MIN_AGE) tags.push('<span class="profTag warn">Karriereende möglich</span>');
   if(isContractExpiring(player)) tags.push('<span class="profTag warn">📝 Vertrag läuft aus</span>');
   if(getMorale(player) < MORALE_UNHAPPY_THRESHOLD){
@@ -527,12 +556,12 @@ function showPlayerDetail(playerId){
         const wichtig = gewicht >= 0.30;
         return `<div style="display:flex; align-items:center; gap:9px; margin-bottom:6px;">
           <span style="width:15px;">${ATTRIBUTE_ICONS[a]}</span>
-          <span style="flex:0 0 74px; font-size:12px; color:${wichtig ? "var(--gold)" : "var(--ink-dim)"};">${ATTRIBUTE_LABELS[a]}</span>
+          <span style="flex:0 0 74px; font-size:var(--fs-s); color:${wichtig ? "var(--gold)" : "var(--ink-dim)"};">${ATTRIBUTE_LABELS[a]}</span>
           <span class="bar" style="flex:1;">
             <i class="ghost" style="width:${cap}%;"></i>
             <i style="width:${wert}%; position:relative;"></i>
           </span>
-          <span class="num" style="width:52px; text-align:right; font-size:12px;">${Math.round(wert)}${potE.exact ? `<span style="color:var(--ink-faint);">/${Math.round(cap)}</span>` : ""}</span>
+          <span class="num" style="width:52px; text-align:right; font-size:var(--fs-s);">${Math.round(wert)}${potE.exact ? `<span style="color:var(--ink-faint);">/${Math.round(cap)}</span>` : ""}</span>
         </div>`;
       }).join("")}
     </div>
@@ -547,7 +576,7 @@ function showPlayerDetail(playerId){
       jetzt <span class="num">${Math.round(player.strength)}</span> ·
       Potenzial <span class="num">${potE.exact ? potE.lo : `${potE.lo}–${potE.hi}`}</span>${potE.exact ? "" : ' <span title="Einschätzung der Jugendtrainer; wird mit der Zeit genauer">(Schätzung)</span>'}
     </p>
-    ${typeof renderMentorBlock === "function" ? renderMentorBlock(gameState, player) : ""}
+    ${renderMentorBlock(gameState, player)}
 
     <div class="statGrid">
       ${stat("Marktwert", fmtMoney(player.value))}
@@ -565,7 +594,7 @@ function showPlayerDetail(playerId){
     ${ausJugend ? `
       <div style="margin-top:12px;">
         <button onclick="handlePromoteYouth('${player.id}')">⬆ In den Profikader</button>
-        ${isReadyForPromotion(gameState, player) ? "" : `<p class="muted" style="margin:8px 0 0; font-size:12px;">Noch nicht auf Profiniveau.</p>`}
+        ${isReadyForPromotion(gameState, player) ? "" : `<p class="muted" style="margin:8px 0 0; font-size:var(--fs-s);">Noch nicht auf Profiniveau.</p>`}
       </div>` : `
     <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
       ${player.id !== (getCaptain(gameState) || {}).id ? `<button class="ghost" onclick="handleSetCaptain('${player.id}')">©️ Zum Kapitän</button>` : `<span class="badge" style="background:var(--gold); color:#10202C; align-self:center;">Kapitän</span>`}
@@ -605,14 +634,7 @@ function handleProfileSell(playerId){
     return;
   }
 
-  const result = sellPlayerToPool(gameState, index);
-  showToast(result.message, result.success ? "success" : "error");
-  if(result.success){
-    addLogEntry(gameState, result.message);
-    closePlayerModal();
-    renderMarket(gameState);
-    refreshSquadViews();
-  }
+  if(handleSellPlayer(index)) closePlayerModal();
 }
 
 // Die zwei staerksten Attribute als kurze Marken — im Markt schneller lesbar
@@ -672,39 +694,29 @@ function renderYouthPanel(gameState){
   let html = `
     <div class="statGrid" style="margin-bottom:12px;">
       ${statBox("Spiele", youth.played, bilanz)}
-      ${statBox("Stärke", getYouthTeamStrength(lineup, gameState).toFixed(1), lineup.length < YOUTH_TEAM_SIZE ? `${lineup.length} aus dem Kader, ${YOUTH_TEAM_SIZE - lineup.length} aus der Akademie` : `${lineup.length} Spieler`)}
+      ${statBox("Stärke", fmtNum(getYouthTeamStrength(lineup, gameState)), lineup.length < YOUTH_TEAM_SIZE ? `${lineup.length} aus dem Kader, ${YOUTH_TEAM_SIZE - lineup.length} aus der Akademie` : `${lineup.length} Spieler`)}
     </div>
     ${letztes}
-    ${typeof renderYouthCompetitionBlock === "function" ? renderYouthCompetitionBlock(gameState) : ""}`;
+    ${renderYouthCompetitionBlock(gameState)}`;
 
   if(kandidaten.length > 0){
-    html += `<p style="margin:0 0 10px; color:var(--gold); font-size:13px;">
+    html += `<p style="margin:0 0 10px; color:var(--gold); font-size:var(--fs-m);">
       Profireif: ${kandidaten.slice(0, 3).map(p => `<b>${p.name}</b> (${p.pos} ${Math.round(p.strength)})`).join(", ")}</p>`;
   }
 
-  html += `<div class="tableWrap"><table>
-    <tr><th>Pos</th><th>Name</th><th class="n">Bew.</th><th class="n">Pot.</th><th class="n">Alter</th><th class="n">Tore</th></tr>`;
-  lineup.forEach(p => {
-    const pot = getPotentialView(gameState, p);
-    const tore = youth.scorers[p.id] || 0;
-    const jung = p.age <= YOUTH_TEAM_MAX_AGE;
-    html += `<tr class="rowLink${jung ? "" : " dim"}" onclick="showPlayerDetail('${p.id}')">
-      <td><b>${POSITION_ICONS[p.pos] || ""} ${p.pos}</b></td>
-      <td>${getFlag(p)} ${p.name}${p.isYouthProduct ? " 🌱" : ""}</td>
-      <td class="n">${Math.round(p.strength)}</td>
-      <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:12px;"}">${pot.text}</td>
-      <td class="n">${p.age}</td>
-      <td class="n">${tore || ""}</td></tr>`;
-  });
-  html += `</table></div>`;
+  // Der Jugendkader steht samt Toren in der eigenen Karte; hier nur, wer von
+  // den Profis aushilft.
+  const profis = lineup.filter(p => !(gameState.youthSquad || []).includes(p));
+  if(profis.length > 0){
+    html += `<p class="muted" style="margin:0;">Aus dem Profikader dabei: ${profis.map(p =>
+      `<a class="textLink" onclick="showPlayerDetail('${p.id}')">${p.name}</a> (${p.pos} ${Math.round(p.strength)})`).join(", ")}</p>`;
+  }
 
   el.innerHTML = html;
 }
 
 // ============================================
 // Rekorde
-// ============================================
-
 // ============================================
 // Jugendkader
 // ============================================
@@ -716,7 +728,7 @@ function renderYouthHint(gameState){
   const kader = gameState.youthSquad || [];
   const bereit = kader.filter(p => isReadyForPromotion(gameState, p)).length;
   const talente = gameState.academy ? gameState.academy.prospects.length : 0;
-  el.innerHTML = `<p style="margin:0 0 10px; font-size:13px;">${kader.length} ${kader.length === 1 ? "Talent" : "Talente"} im Jugendkader${bereit ? ` · <b style="color:var(--gold);">${bereit} profireif</b>` : ""}${talente ? ` · ${talente} gesichtet` : ""}</p>
+  el.innerHTML = `<p style="margin:0 0 10px; font-size:var(--fs-m);">${kader.length} ${kader.length === 1 ? "Talent" : "Talente"} im Jugendkader${bereit ? ` · <b style="color:var(--gold);">${bereit} profireif</b>` : ""}${talente ? ` · ${talente} gesichtet` : ""}</p>
     <button class="ghost" onclick="switchTab('akademie'); window.scrollTo(0, 0);">🌱 Zur Akademie</button>`;
 }
 
@@ -725,13 +737,12 @@ function renderYouthSquad(gameState){
   const el = document.getElementById("youthSquadPanel");
   if(!el) return;
   const kader = gameState.youthSquad || [];
-  const day = gameState.matchday + 1;
 
   const kopf = `<div class="statGrid" style="margin-bottom:12px;">
     ${statBox("Jugendkader", `${kader.length}/${getYouthSquadCapacity(gameState)}`)}
     ${statBox("Gehalt", fmtMoney(getYouthSquadSalary(gameState)), "pro Saison")}
   </div>
-  <label class="muted" style="display:flex; gap:8px; align-items:center; margin:0 0 12px; font-size:13px;">
+  <label class="muted" style="display:flex; gap:8px; align-items:center; margin:0 0 12px; font-size:var(--fs-m);">
     <input type="checkbox" onchange="gameState.youthAutoPromote = this.checked;"${gameState.youthAutoPromote ? " checked" : ""}>
     Bei Personalnot automatisch hochziehen
   </label>`;
@@ -743,13 +754,14 @@ function renderYouthSquad(gameState){
 
   let html = kopf + `<div class="tableWrap"><table>
     <tr><th>Pos</th><th>Name</th><th class="n">Bew.</th><th class="n">Pot.</th>
-    <th class="n">Alter</th><th></th></tr>`;
+    <th class="n">Alter</th><th class="n">Tore</th><th></th></tr>`;
+  const tore = (gameState.youth && gameState.youth.scorers) || {};
 
   [...kader].sort((a, b) => b.strength - a.strength).forEach(p => {
     const pot = getPotentialView(gameState, p);
     const reif = isReadyForPromotion(gameState, p);
     const letztesJahr = p.age >= YOUTH_SQUAD_MAX_AGE;
-    const mentor = typeof getMentor === "function" ? getMentor(gameState, p) : null;
+    const mentor = getMentor(gameState, p);
     const zeichen = (isTalentVisible(gameState, p) ? " ✨" : "")
       + (p.wantsPerspective === gameState.season ? ' <span title="Will eine Perspektive (Profivertrag)">🗣️</span>' : "")
       + (p.adaptSeason === gameState.season ? ' <span title="Eingewöhnung">🌍</span>' : "")
@@ -758,15 +770,14 @@ function renderYouthSquad(gameState){
       <td><b>${POSITION_ICONS[p.pos] || ""} ${p.pos}</b></td>
       <td>${getFlag(p)} ${p.name}${zeichen}</td>
       <td class="n">${Math.round(p.strength)}</td>
-      <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:12px;"}">${pot.text}</td>
+      <td class="n" style="color:${pot.mid > 8 ? "var(--win)" : "var(--ink-faint)"};${pot.exact ? "" : " font-size:var(--fs-s);"}">${pot.text}</td>
       <td class="n"${letztesJahr ? ' style="color:#FCA311;" title="Letztes Jahr in der Jugend"' : ""}>${p.age}</td>
-      <td><button class="ghost" onclick="event.stopPropagation(); handlePromoteYouth('${p.id}')"
->
-        ${reif ? "⬆ Hochziehen" : "Hochziehen"}</button></td>
+      <td class="n">${tore[p.id] || ""}</td>
+      <td><button class="${reif ? "" : "ghost"}" onclick="event.stopPropagation(); handlePromoteYouth('${p.id}')">Hochziehen</button></td>
     </tr>`;
   });
   html += `</table></div>
-    <p class="muted" style="margin:10px 0 0; font-size:12px;">Höchstalter ${YOUTH_SQUAD_MAX_AGE} Jahre.</p>`;
+    <p class="muted" style="margin:10px 0 0; font-size:var(--fs-s);">Höchstalter ${YOUTH_SQUAD_MAX_AGE} Jahre.</p>`;
   el.innerHTML = html;
 }
 
@@ -791,11 +802,11 @@ function renderYouthIntakeModal(){
         ${p.__gewaehlt || aus ? "" : `onclick="handlePickYouthCandidate(${i})"`}>
         <span style="flex:1;">
           <b>${POSITION_ICONS[p.pos] || ""} ${p.pos}</b> ${getFlag(p)} ${p.name}${isTalentVisible(gameState, p) ? " ✨" : ""}
-          <br><span class="muted" style="font-size:11px;">${p.age} Jahre · Gehalt ${fmtMoney(Math.round(getPlayerSalary(p) * YOUTH_SALARY_FACTOR))}</span>
+          <br><span class="muted" style="font-size:var(--fs-xs);">${p.age} Jahre · Gehalt ${fmtMoney(Math.round(getPlayerSalary(p) * YOUTH_SALARY_FACTOR))}</span>
         </span>
         <span style="text-align:right;">
           <span class="lineupValue">${Math.round(p.strength)}</span>
-          <br><span style="font-size:11px; color:${empf.stars >= 4 ? "var(--win)" : "var(--ink-faint)"};" title="Einschätzung der Jugendtrainer">Potenzial ${e.exact ? e.lo : `${e.lo}–${e.hi}`}</span>
+          <br><span style="font-size:var(--fs-xs); color:${empf.stars >= 4 ? "var(--win)" : "var(--ink-faint)"};" title="Einschätzung der Jugendtrainer">Potenzial ${e.exact ? e.lo : `${e.lo}–${e.hi}`}</span>
           <br>${starText(empf.stars)}
         </span>
         ${p.__gewaehlt ? '<span class="badge win" style="margin-left:8px;">aufgenommen</span>' : ""}
@@ -835,7 +846,7 @@ function renderContractPanel(gameState){
       return `<div class="contractRow">
         <span class="contractName"><b>${p.pos}</b> ${p.name}${xi.has(p.id) ? ' <span class="badge win">Startelf</span>' : ""}
           <span class="muted"> · ${Math.round(p.strength)} · ${p.age} J.</span></span>
-        ${zuAlt ? '<span class="muted" style="font-size:12px;">Karriereende</span>'
+        ${zuAlt ? '<span class="muted" style="font-size:var(--fs-s);">Karriereende</span>'
           : `<button class="ghost" onclick="showPlayerDetail('${p.id}')">Verhandeln</button>`}
       </div>`;
     }).join("");

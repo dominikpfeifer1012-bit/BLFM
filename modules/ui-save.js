@@ -47,8 +47,8 @@ function renderSaveSlots(){
   const auto = readAutoSaveInfo();
   const autoZeile = auto ? `<div class="lineupOption" style="cursor:default;">
       <span style="flex:1;">
-        <b>Automatisch</b> <span class="muted" style="font-size:11px;">nach jedem Spieltag</span>
-        <br>${auto.label}<br><span class="muted" style="font-size:11px;">Spieltag ${(auto.matchday || 0) + 1}${auto.savedAt ? " · " + new Date(auto.savedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : ""}</span>
+        <b>Automatisch</b> <span class="muted" style="font-size:var(--fs-xs);">nach jedem Spieltag</span>
+        <br>${auto.label}<br><span class="muted" style="font-size:var(--fs-xs);">Spieltag ${(auto.matchday || 0) + 1}${auto.savedAt ? " · " + new Date(auto.savedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : ""}</span>
       </span>
       <span style="display:flex; gap:6px; flex-wrap:wrap;">
         <button class="ghost" onclick="handleLoadFromSlot(AUTOSAVE_SLOT)">Laden</button>
@@ -59,7 +59,7 @@ function renderSaveSlots(){
       ? new Date(p.savedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })
       : null;
     const beschreibung = p.belegt
-      ? `${p.label}<br><span class="muted" style="font-size:11px;">Spieltag ${(p.matchday || 0) + 1}${datum ? " · " + datum : ""}</span>`
+      ? `${p.label}<br><span class="muted" style="font-size:var(--fs-xs);">Spieltag ${(p.matchday || 0) + 1}${datum ? " · " + datum : ""}</span>`
       : '<span class="muted">leer</span>';
 
     return `<div class="lineupOption${p.slot === aktiv ? " auto" : ""}" style="cursor:default;">
@@ -77,4 +77,4 @@ function renderSaveSlots(){
 }
 
 // Startbildschirm: Auswahl der Anzeigegroesse sofort zeigen.
-if(typeof document !== "undefined") renderUiScaleControls();
+renderUiScaleControls();

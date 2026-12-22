@@ -139,12 +139,18 @@ check("Sie entwickeln sich durch Einsätze", () => {
 });
 
 check("Ohne Einsatz entwickeln sie sich langsamer", () => {
-  const a=gs.youthSquad[0], b=gs.youthSquad[1];
-  if(!b) return true;
-  const va=win.getOverallRating(a), vb=win.getOverallRating(b);
-  for(let i=0;i<20;i++) win.developYouthSquad(gs, gs.matchday+1, new Set([a.id]));
-  return (win.getOverallRating(a)-va) > (win.getOverallRating(b)-vb)
-    ? true : "kein Unterschied";
+  // Zwillinge vergleichen: zwei verschiedene Spieler wachsen je nach Alter,
+  // Eigenschaft und Potenzial schon von sich aus unterschiedlich schnell.
+  const kader=gs.youthSquad, vorlage=JSON.parse(JSON.stringify(kader[0]));
+  Object.assign(vorlage,{age:17, maxStrength:vorlage.strength+20});
+  Object.keys(vorlage.attributes).forEach(k=>{ vorlage.maxAttributes[k]=vorlage.attributes[k]+20; });
+  const klon=id=>Object.assign(JSON.parse(JSON.stringify(vorlage)),{id});
+  const mit=[1,2,3].map(i=>klon("mit"+i)), ohne=[1,2,3].map(i=>klon("ohne"+i));
+  gs.youthSquad=[...mit,...ohne];
+  for(let i=0;i<20;i++) win.developYouthSquad(gs, gs.matchday+1, new Set(mit.map(p=>p.id)));
+  gs.youthSquad=kader;
+  const summe=l=>l.reduce((s,p)=>s+win.getOverallRating(p),0);
+  return summe(mit)>summe(ohne) ? true : `mit ${summe(mit).toFixed(1)}, ohne ${summe(ohne).toFixed(1)}`;
 });
 
 console.log("\n--- Auf- und Abstieg zwischen den Kadern ---");
@@ -219,10 +225,13 @@ check("Fünf Saisons laufen mit Jugendkader durch", () => {
   for(let s=0;s<5;s++){
     saisonSpielen();
     if(gs.pendingYouthCandidates){
-      win.handlePickYouthCandidate(0);
-      win.handlePickYouthCandidate(1);
+      // Wie ein Spieler: die Staerksten nehmen. Zwei zufaellige reichten nicht
+      // immer fuer ein Eigengewaechs in fuenf Jahren.
+      gs.pendingYouthCandidates.map((p,i)=>[p.strength,i]).sort((a,b)=>b[0]-a[0])
+        .slice(0,K.YOUTH_INTAKE_MAX_PICK).forEach(([,i])=>win.handlePickYouthCandidate(i));
       win.finishYouthIntake();
     }
+    gs.youthSquad.filter(p=>win.isReadyForPromotion(gs,p)).slice(0,1).forEach(p=>win.handlePromoteYouth(p.id));
     gs.board.patience=90; gs.board.dismissed=false;
     win.startNextSeason();
     if(gs.youthSquad.length>win.getYouthSquadCapacity(gs)) return "Jugendkader zu groß";

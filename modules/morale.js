@@ -82,9 +82,9 @@ function updateSquadMorale(gameState, context){
     }
 
     if(isContractExpiring(player)) delta += MORALE_EXPIRING_CONTRACT;
-    if(typeof getActiveTraining === "function") delta += getActiveTraining().morale || 0;
+    delta += getActiveTraining().morale || 0;
 
-    if(typeof getTraitMoraleDelta === "function") delta = getTraitMoraleDelta(player, delta);
+    delta = getTraitMoraleDelta(player, delta);
 
     // Sanfte Rueckkehr zum Ruhepunkt: ohne sie wuerden Ausschlaege ewig
     // nachwirken und die Moral bliebe an den Raendern kleben.
@@ -93,7 +93,7 @@ function updateSquadMorale(gameState, context){
 
     setMorale(player, aktuell + delta);
   });
-  if(typeof applyCaptainInfluence === "function") applyCaptainInfluence(gameState, xiIds);
+  applyCaptainInfluence(gameState, xiIds);
 }
 
 // Spieler, die einen Wechsel wollen — nach Dringlichkeit sortiert.

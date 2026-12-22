@@ -97,7 +97,7 @@ function getTraitMoraleDelta(p, delta){
 function getLeadershipBonus(gameState, xi){
   const fuehrung = (xi || []).filter(p => hasTrait(p, "fuehrung"));
   if(!fuehrung.length) return 0;
-  const kapitaen = typeof getCaptain === "function" ? getCaptain(gameState) : null;
+  const kapitaen = getCaptain(gameState);
   return TRAIT_LEADER_BONUS + (kapitaen && hasTrait(kapitaen, "fuehrung") && xi.includes(kapitaen) ? TRAIT_LEADER_CAPTAIN_BONUS : 0);
 }
 

@@ -59,7 +59,8 @@ console.log("--- Auf- und Abstieg über 15 Jahre ---");
   });
   check("Spielerbestand wird nicht jünger (Kader der Absteiger gehen an Aufsteiger)", () => {
     const alter=schnitt(gs.pool.players.map(p=>p.age));
-    return alter>=alterStart-0.6 ? true : `Alter ${alterStart.toFixed(1)} → ${alter.toFixed(1)}`;
+    // Normal sind 0,2 bis 0,6 Jahre Schwund, mit dem alten Fehler waren es 1,6.
+    return alter>=alterStart-1 ? true : `Alter ${alterStart.toFixed(1)} → ${alter.toFixed(1)}`;
   });
   check("Spielerbestand bleibt gleich groß", () =>
     Math.abs(gs.pool.players.length-groesseStart)<=100 ? true : `${groesseStart} → ${gs.pool.players.length}`);

@@ -55,7 +55,7 @@ function updateIncomingOffers(gameState){
   const kaeufer = pickOfferBuyer(gameState, spieler);
   if(!kaeufer) return null;
 
-  const profil = typeof getOwnProfile === "function" ? getOwnProfile(gameState).sell : 1;
+  const profil = getOwnProfile(gameState).sell;
   const fee = Math.max(50000, Math.round(spieler.value * randFloat(OFFER_FEE_MIN, OFFER_FEE_MAX) * profil / 50000) * 50000);
   const angebot = {
     id: Math.random().toString(36).slice(2),
@@ -120,7 +120,7 @@ function acceptIncomingOffer(gameState, offerId){
   let spieler;
   if(idx !== -1){
     spieler = gameState.squad[idx];
-    if(typeof noteDeparture === "function") noteDeparture(gameState, spieler, "verkauft");
+    noteDeparture(gameState, spieler, "verkauft");
     gameState.squad.splice(idx, 1);
     pruneLineup(gameState);
   } else {
@@ -129,7 +129,7 @@ function acceptIncomingOffer(gameState, offerId){
     delete spieler.isYouthSquad; delete spieler.hasProContract; delete spieler.wantsPerspective;
   }
   // Ein Eigengewaechs fuer viel Geld: Werbung fuer die Akademie.
-  if(spieler.isYouthProduct && o.fee >= ACADEMY_REP_SALE_MIN && typeof changeAcademyReputation === "function"){
+  if(spieler.isYouthProduct && o.fee >= ACADEMY_REP_SALE_MIN){
     changeAcademyReputation(gameState, ACADEMY_REP_SALE, `${spieler.name} für ${fmtMoney(o.fee)} verkauft`);
   }
   spieler.clubName = o.club;
@@ -186,7 +186,7 @@ function renderOfferPanel(gameState){
   if(!el) return;
   const offers = ensureOffers(gameState);
   if(offers.length === 0){
-    el.innerHTML = `<p class="muted" style="margin:0;">Keine Angebote.</p>`;
+    el.innerHTML = `<p class="muted" style="margin:0;">Keine Angebote. Verkaufen kannst du jederzeit im Fenster: im <a class="textLink" onclick="switchTab('kader')">Kader</a> auf den Spieler tippen.</p>`;
     return;
   }
   el.innerHTML = offers.map(o => {
@@ -258,7 +258,7 @@ function returnLoans(gameState){
     const gewinn = Math.min(raum, randFloat(LOAN_GAIN_MIN, LOAN_GAIN_MAX) * anteil * (p.age <= 20 ? 1.2 : 1));
     const vorher = Math.round(p.strength);
     if(gewinn > 0){ applyAttributeChange(p, gewinn); refreshPlayerValue(p); }
-    if(typeof setMorale === "function") setMorale(p, getMorale(p) + 5);
+    setMorale(p, getMorale(p) + 5);
     p.consecutiveStarts = 0;
     p.loanPractice = anteil;   // Spielpraxis zaehlt fuer die Entwicklung (academy.js)
     gameState.squad.push(p);
@@ -278,7 +278,8 @@ function renderLoanPanel(gameState){
   const el = document.getElementById("loanPanel");
   if(!el) return;
   const loans = ensureLoans(gameState);
-  el.innerHTML = loans.length === 0
-    ? '<p class="muted" style="margin:0;">Keine Leihspieler.</p>'
-    : loans.map(l => `<div class="contractRow"><span><b>${l.player.pos}</b> ${l.player.name} <span class="muted">· ${Math.round(l.player.strength)} · ${l.player.age} J.</span></span><span class="muted">bei ${l.club} bis Saisonende</span></div>`).join("");
+  // Ohne Leihspieler braucht es die Karte nicht.
+  const karte = document.getElementById("loanCard");
+  if(karte) karte.style.display = loans.length ? "" : "none";
+  el.innerHTML = loans.map(l => `<div class="contractRow"><span><b>${l.player.pos}</b> ${l.player.name} <span class="muted">· ${Math.round(l.player.strength)} · ${l.player.age} J.</span></span><span class="muted">bei ${l.club} bis Saisonende</span></div>`).join("");
 }

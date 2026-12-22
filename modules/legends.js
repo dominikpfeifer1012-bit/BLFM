@@ -123,7 +123,7 @@ function applyHomecoming(gameState, clubName){
   if(!frueher.length || !gameState.board) return null;
   const titel = (gameState.honours || []).filter(h => h.mine && h.winner === clubName).length;
   const entlassen = frueher.some(s => s.dismissed);
-  let delta = 0, text;
+  let delta, text;
   if(titel > 0){ delta = HOMECOMING_HERO_BONUS; text = `Rückkehr nach ${titel === 1 ? "einem Titel" : titel + " Titeln"}: Die Fans feiern den alten Trainer.`; }
   else if(entlassen){ delta = -HOMECOMING_SKEPTIC_MALUS; text = "Rückkehr nach der Entlassung: Im Umfeld herrscht Skepsis."; }
   else { delta = 3; text = "Rückkehr an die alte Wirkungsstätte."; }
