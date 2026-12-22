@@ -72,7 +72,7 @@ function getOwnMatchSpec(gameState, evt){
   }
   if(evt.type === "cup"){
     const paar = getOwnCupPair(gameState);
-    return paar ? { comp: "cup", home: paar.home, away: paar.away, label: `${getCupName(gameState)} · ${evt.label}`,
+    return paar ? { comp: "cup", home: paar.home, away: paar.away, neutral: isCupFinal(gameState), label: `${getCupName(gameState)} · ${evt.label}`,
       knockout: { extraTime: true } } : null;
   }
   if(evt.type === "supercup"){
@@ -125,7 +125,7 @@ function createOwnMatch(gameState, spiel){
     clubName: gameState.clubName, opponent: gegner, ownIsHome: spiel.home === gameState.clubName, europa,
     minute: 0, inBreak: null, stop: null, done: false,
     ownGoals: 0, oppGoals: 0, etOwn: 0, etOpp: 0, extraTime: false, pens: null,
-    formation: getActiveFormationName(), tactic: gameState.tactic || DEFAULT_TACTIC,
+    formation: getActiveFormationName(), tactic: getIdea(gameState).tactic,
     slots: info.allSlots.map(s => ({ slotKey: s.slotKey, slotPos: s.slotPos, id: s.player ? s.player.id : null })),
     starters: info.xi.map(p => p.id), bench: bank.map(p => p.id),
     players, fresh, base: {}, on, off: {}, hurt: [], booked: {},
@@ -216,7 +216,7 @@ function getPitch(m){
 function updateMatchLambdas(gameState, m){
   const l = withPitch(getPitch(m), () => m.europa
     ? uefaLambdas(gameState, m.home, m.away, m.neutral)
-    : getMatchLambdas(gameState, m.home, m.away));
+    : getMatchLambdas(gameState, m.home, m.away, m.neutral));
   let own = m.ownIsHome ? l.home : l.away, opp = m.ownIsHome ? l.away : l.home;
 
   // Stellt der Gegner im Spiel um, oeffnet oder schliesst er es.
@@ -701,11 +701,10 @@ function actOpponent(gameState, m){
 
 // ---------- Statistik und Ergebnis ----------
 
-const POSSESSION_STYLE = { ballbesitz: 5, konter: -5, defensive: -4, pressing: 2 };
 const POSSESSION_TACTIC = { offensive: 3, balanced: 0, defensive: -5 };
 
 function countPossession(gameState, m){
-  const p = 50 + (m.strength.own - m.strength.opp) * 0.8 + (POSSESSION_STYLE[gameState.philosophy] || 0)
+  const p = 50 + (m.strength.own - m.strength.opp) * 0.8 + getIdea(gameState).possession
     + POSSESSION_TACTIC[m.tactic] - POSSESSION_TACTIC[m.opp.tactic]
     + (m.opp.reds - m.slots.filter(s => !s.id).length) * 9;
   m.stats.possession += Math.max(24, Math.min(76, p)) + randInt(-10, 10);

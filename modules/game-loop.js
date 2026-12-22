@@ -6,7 +6,7 @@
 
 function handleSimulateMatchday(){
   if(gameState.board && gameState.board.dismissed){
-    showToast("Du wurdest entlassen.", "error");
+    showToast("Du bist entlassen.", "error");
     return;
   }
   if(gameState.seasonEnded){
@@ -18,7 +18,7 @@ function handleSimulateMatchday(){
   if(btn){
     btn.disabled = true;
     btn.dataset.originalText = btn.textContent;
-    btn.textContent = "⏳ Simulation läuft...";
+    btn.textContent = "Läuft …";
   }
 
   setTimeout(() => {
@@ -29,7 +29,7 @@ function handleSimulateMatchday(){
       aufgeschoben = runNextEvent() === "deferred";
     } catch(e) {
       console.error("Simulation fehlgeschlagen:", e);
-      showToast("Simulation fehlgeschlagen (Details in der Konsole).", "error");
+      showToast("Da ging etwas schief. Der Spieltag zählt nicht.", "error");
     } finally {
       // Im Live-Fenster schliesst completeDeferredMatchday nach dem Abpfiff ab.
       if(!aufgeschoben) completeDeferredMatchday();
@@ -77,7 +77,7 @@ function getNextEventLabel(){
   if(evt.type === "cup") return `${getCountryConfig(getOwnCountry(gameState)).cupShort}: ${evt.label} spielen`;
   if(evt.type === "europe") return `${evt.label} spielen`;
   if(evt.type === "seasonEnd") return "Saison beendet";
-  return `Spieltag ${evt.matchday} ${isLiveEnabled() ? "spielen" : "simulieren"}`;
+  return `Spieltag ${evt.matchday} spielen`;
 }
 
 function runNextEvent(){
@@ -104,29 +104,32 @@ function runNextEvent(){
 // Rechnet einen Termin ab. spiel: Ergebnis des eigenen Spiels aus own-match.js,
 // null nur nach dem letzten Spieltag. Liefert die Angaben fuer den Spielbericht.
 function settleEvent(evt, spiel){
-  if(evt.type === "supercup") return settleSupercup(spiel);
-  if(evt.type === "cup") return settleCupRound(spiel);
-  if(evt.type === "europe") return settleUefaDate(spiel);
-  return runMatchdaySimulation(spiel);
+  const bericht = withPhone(() => {
+    if(spiel) practiceIdea(gameState);
+    const b = evt.type === "supercup" ? settleSupercup(spiel) : evt.type === "cup" ? settleCupRound(spiel)
+      : evt.type === "europe" ? settleUefaDate(spiel) : runMatchdaySimulation(spiel);
+    askForClaim(gameState);
+    return b;
+  });
+  if(!isBatchRunning()) renderAll(gameState);
+  return bericht;
 }
 
 function settleSupercup(spiel){
   const sc = playSupercup(gameState, getPendingOwnSupercup(gameState), spiel);
   playBackgroundSupercups(gameState);
-  const grades = applyMatchLoad(sc.name, spiel);
-  renderAll(gameState);
-  return createMatchReport(spiel, { grades, summaryLine: sc.winner === gameState.clubName ? "🏆 Titel" : "" });
+  const grades = applyMatchLoad(spiel);
+  return createMatchReport(spiel, { grades, summaryLine: sc.winner === gameState.clubName ? "Titel!" : "" });
 }
 
 function settleCupRound(spiel){
-  const cupResult = simulateCupRound(gameState, spiel);
+  const cupResult = simulateCupRound(gameState, spiel), m = cupResult.ownMatch, weiter = m.winner === gameState.clubName;
+  settleClaim(gameState, "cup", getOpponentName(gameState, spiel), weiter ? "win" : "loss");
   processCupResult(cupResult);
-  const grades = applyMatchLoad(getCupName(gameState), spiel);
+  const grades = applyMatchLoad(spiel);
   advanceUefaBackground(gameState);
-  renderAll(gameState);
-  const m = cupResult.ownMatch;
   return createMatchReport(spiel, { grades,
-    summaryLine: (m.winner === gameState.clubName ? (cupResult.champion ? "🏆 Pokalsieg" : "Weiter") : "Ausgeschieden")
+    summaryLine: (weiter ? (cupResult.champion ? "Pokalsieger!" : "Weiter") : "Ausgeschieden")
       + (m.pens ? ` · i.E. ${m.pens.home}:${m.pens.away}` : m.extraTime ? " · n.V." : "") });
 }
 
@@ -142,17 +145,14 @@ function playBackgroundCup(gameState){
 function settleUefaDate(spiel){
   const r = playUefaDate(gameState, spiel);
   advanceUefaBackground(gameState);
-  const cfg = UEFA_COMPS[r.comp], m = r.match, tie = m.tie;
-  const grades = applyMatchLoad(cfg.name, spiel);
+  const cfg = UEFA_COMPS[r.comp], tie = r.match.tie;
+  const grades = applyMatchLoad(spiel);
   const eigenA = tie && tie.a === gameState.clubName;
-  const gesamt = tie && tie.aggA != null ? ` · Gesamt ${eigenA ? tie.aggA : tie.aggB}:${eigenA ? tie.aggB : tie.aggA}` : "";
-  const ergebnis = getResultForClub(gameState.clubName, m.home, m.away, m.homeGoals, m.awayGoals);
-  addLogEntry(gameState, `${cfg.icon} ${cfg.name} · ${r.label}: ${m.home} ${m.homeGoals}:${m.awayGoals} ${m.away}${m.extraTime ? ` (${knockoutSuffix(m)})` : ""}${gesamt}`, ergebnis, true);
-  renderAll(gameState);
+  const gesamt = tie && tie.aggA != null ? `Gesamt ${eigenA ? tie.aggA : tie.aggB}:${eigenA ? tie.aggB : tie.aggA}` : "";
   return createMatchReport(spiel, { grades,
     otherResults: r.others, tablePosition: r.tablePosition,
     tableLabel: r.stage.type === "league" ? `${cfg.short}-Ligaphase` : null,
-    summaryLine: (tie && tie.winner ? (tie.winner === gameState.clubName ? "Weiter" : "Ausgeschieden") : "") + gesamt
+    summaryLine: [tie && tie.winner ? (tie.winner === gameState.clubName ? "Weiter" : "Ausgeschieden") : "", gesamt].filter(Boolean).join(" · ")
   });
 }
 
@@ -172,23 +172,112 @@ function getOwnTablePosition(gameState){
 // Pokalspiele zaehlen zur Belastung: Verletzungen, Platzverweise und die
 // Ermuedung wirken weiter. Liefert die Noten fuer den Bericht; in die
 // Saisonstatistik gehen nur Ligaspiele ein.
-function applyMatchLoad(wettbewerb, spiel){
+function applyMatchLoad(spiel){
   const day = gameState.matchday + 1;
   const grades = rateOwnPlayers(gameState.squad, spiel, teamRating(gameState.squad, day));
-
-  const injuries = processInjuries(gameState, day, CUP_INJURY_FACTOR, spiel);
-  injuries.forEach(inj => {
-    addLogEntry(gameState, `🩹 ${wettbewerb}: ${inj.player.name} (${inj.player.pos}) fällt ${inj.duration} Spieltage aus (zurück ab Spieltag ${inj.player.injuredUntilMatchday + 1}).`);
-  });
-  if(injuries.length > 0){
-    showToast(`🩹 ${wettbewerb}: ${injuries.length} ${injuries.length === 1 ? "Verletzung" : "Verletzungen"}`, "error");
-  }
-  processCards(gameState, gameState.matchday, spiel).forEach(c => {
-    addLogEntry(gameState, `🟥 ${wettbewerb}: ${c.player.name} · ${c.type === "red" ? "Rot" : "Gelb-Rot"}, nächstes Spiel gesperrt`);
-  });
-
+  reportInjuries(processInjuries(gameState, day, CUP_INJURY_FACTOR, spiel));
+  reportCards(processCards(gameState, gameState.matchday, spiel));
   updateFatigue(gameState.squad, spiel.minutes);
   return grades;
+}
+
+// ---------- Was die Kabine meldet ----------
+
+function reportInjuries(verletzte){
+  if(!verletzte.length) return;
+  const teile = verletzte.map(v => ({ name: lastName(v.player.name), was: randChoice(DIAGNOSES[Math.min(5, v.duration)]), dauer: chatWeeks(v.duration) }));
+  const w = verletzte.some(v => v.wasStarter) ? 75 : 45;
+  if(teile.length === 1) ring(gameState, "doc", "injury", teile[0], { w });
+  else ring(gameState, "doc", "injuries", { liste: teile.map(x => `${x.name} (${x.was}, ${x.dauer})`).join(", ") }, { w });
+}
+
+// Gelb-Rot und Rot im Pokal kosten ein Spiel, dort steht keine Sperre dabei.
+function reportCards(karten){
+  karten.forEach(c => {
+    const werte = { name: lastName(c.player.name), spiele: chatGames(c.ban || 1) };
+    if(c.type === "red") ring(gameState, "co", "red", werte, { w: 60 });
+    else if(c.type === "yellowRed") ring(gameState, "co", "yellowRed", werte, { w: 50 });
+    else if(c.type === "banAccumulated") ring(gameState, "co", "fifthYellow", werte, { w: 40 });
+  });
+}
+
+// Wer naechstes Spiel wieder in der Startelf steht, nachdem er verletzt war.
+function reportRecovered(){
+  const heute = gameState.matchday, elf = getStartingXIIds(gameState.squad, heute + 1);
+  const p = gameState.squad.find(x => x.injuredUntilMatchday === heute && elf.has(x.id));
+  if(p) ring(gameState, "doc", "fit", { name: lastName(p.name) }, { w: 25 });
+}
+
+function reportTiredPlayers(){
+  const muede = getStartingXI(gameState.squad, gameState.matchday + 1).filter(p => getFatiguePenalty(p) >= 1)
+    .sort((a, b) => getFatiguePenalty(b) - getFatiguePenalty(a));
+  if(muede.length < TIRED_MIN_PLAYERS || !mayRingAgain(gameState, "tired", TIRED_REPORT_GAP)) return;
+  ring(gameState, "co", "tired", { liste: chatList(chatNames(muede.slice(0, 3))) }, { ask: ["muede", {}, gameState.matchday] });
+}
+
+// Zwei Sorten Aerger: Einer ist richtig sauer, oder ein guter Mann sitzt zu
+// oft auf der Bank. Die Klage des vierten Torwarts hoert der Kapitaen allein an.
+function reportUnhappyPlayers(){
+  const tag = gameState.matchday, team = teamRating(gameState.squad, tag + 1);
+  const moeglich = gameState.squad.filter(p => p.vow == null && !p.isOnLoan && !isUnavailable(p, tag + 1)).sort((a, b) => b.strength - a.strength);
+  const melden = (p, art) => ring(gameState, "kapitaen", art, { name: lastName(p.name) }, { ask: ["sauer", { p: p.id }, tag + 1] });
+  const sauer = moeglich.find(p => getMorale(p) < MORALE_UNHAPPY_THRESHOLD && p.strength >= team - UNHAPPY_MAX_BELOW_TEAM);
+  if(sauer && mayRingAgain(gameState, "unhappy", UNHAPPY_REPORT_GAP)){ melden(sauer, "unhappy"); return; }
+  if(sauer || tag < BENCH_REPORT_GAP) return;
+  const elf = getStartingXIIds(gameState.squad, tag + 1);
+  const bank = moeglich.find(p => !elf.has(p.id) && p.pos !== "TW" && p.strength >= team - BENCH_MAX_BELOW_TEAM
+    && getMorale(p) < MORALE_NEUTRAL && (p.consecutiveStarts || 0) === 0 && (p.starts || 0) < tag * BENCH_MAX_START_SHARE);
+  if(bank && mayRingAgain(gameState, "bench", BENCH_REPORT_GAP)) melden(bank, "benched");
+}
+
+function reportYouthReady(){
+  const p = (gameState.youthSquad || []).filter(x => x.readyAsked !== gameState.season && isReadyForPromotion(gameState, x))
+    .sort((a, b) => b.strength - a.strength)[0];
+  if(!p || !mayRingAgain(gameState, "youthReady", YOUTH_READY_GAP)) return;
+  p.readyAsked = gameState.season;
+  ring(gameState, "jugend", "youthReady", { name: lastName(p.name), alter: p.age }, { ask: ["profi", { p: p.id }, gameState.matchday + 4] });
+}
+
+// Serien, Kantersiege und Klatschen. Zu einem normalen Ergebnis schreibt die
+// Kurve nur manchmal.
+function reportResult(evt){
+  const tore = evt.home === gameState.clubName ? [evt.homeGoals, evt.awayGoals] : [evt.awayGoals, evt.homeGoals];
+  const erg = `${tore[0]}:${tore[1]}`, gegner = evt.home === gameState.clubName ? evt.away : evt.home;
+  const serie = gameState.currentWinStreak || 0, alltag = Math.random() < PLAIN_RESULT_CHANCE;
+  if(evt.result === "win"){
+    if(serie >= 5 && serie % 3 === 2) ring(gameState, "kurve", "winStreak", { n: chatNumber(serie) }, { w: 55 });
+    else if(evt.opponentStrength - evt.ownStrength >= CLAIM_TOP_GAP + 3) ring(gameState, "kurve", "giantKilled", { gegner }, { w: 55 });
+    else if(tore[0] - tore[1] >= 4) ring(gameState, "kurve", "bigWin", { erg }, { w: 45 });
+    else if(alltag) ring(gameState, "kurve", "plainWin", null, { w: 12 });
+    return;
+  }
+  if(evt.result === "draw"){
+    if(alltag) ring(gameState, "kurve", "plainDraw", null, { w: 10 });
+    return;
+  }
+  const pleiten = countLossesInARow(gameState);
+  if(pleiten >= 3 && pleiten % 2 === 1) ring(gameState, "kapitaen", "losing", { n: chatNumber(pleiten) }, { w: 60 });
+  else if(tore[1] - tore[0] >= 4) ring(gameState, "kurve", "bigLoss", { erg }, { w: 65 });
+  else if(alltag) ring(gameState, "kurve", "plainLoss", null, { w: 14 });
+}
+
+function countLossesInARow(gs){
+  const spiele = getOwnResults(gs);
+  let n = 0;
+  while(n < spiele.length && spiele[spiele.length - 1 - n].result === "loss") n++;
+  return n;
+}
+
+// Ticker: die groesste Ueberraschung des Spieltags und der neue Erste.
+function reportLeague(ergebnisse, ersterVorher){
+  const staerke = Object.fromEntries(gameState.teams.map(t => [t.name, t.strength]));
+  const wunder = ergebnisse.filter(e => e.homeGoals !== e.awayGoals).map(e => {
+    const heim = e.homeGoals > e.awayGoals, s = heim ? e.home : e.away, v = heim ? e.away : e.home;
+    return { s, v, erg: `${Math.max(e.homeGoals, e.awayGoals)}:${Math.min(e.homeGoals, e.awayGoals)}`, d: staerke[v] - staerke[s] };
+  }).sort((a, b) => b.d - a.d)[0];
+  if(wunder && wunder.d >= UPSET_GAP) ring(gameState, "ticker", "upset", wunder, { w: 15 + wunder.d });
+  const erster = getSortedStandings(gameState.teams)[0].name;
+  if(gameState.matchday > 5 && erster !== ersterVorher && erster !== gameState.clubName) ring(gameState, "ticker", "newLeader", { name: erster }, { w: 24 });
 }
 
 // spiel: Ergebnis des eigenen Ligaspiels aus own-match.js.
@@ -198,192 +287,90 @@ function runMatchdaySimulation(spiel){
   // Die Jugend spielt VOR der Entwicklung, damit ihre Einsaetze in der
   // Entwicklung des Spieltags beruecksichtigt werden.
   const youthResult = gameState.youth ? simulateYouthMatchday(gameState) : null;
-  gameState.pendingYouthAppearances = youthResult ? youthResult.appearances : new Set();
+  const jugendSpieler = youthResult ? youthResult.appearances : new Set();
+  gameState.pendingYouthAppearances = jugendSpieler;
 
-  const platzVorher = getOwnTablePosition(gameState);
+  const platzVorher = getOwnTablePosition(gameState), ersterVorher = getSortedStandings(gameState.teams)[0].name;
   const result = simulateMatchday(gameState, spiel);
   gameState.pendingYouthAppearances = null;
 
-  // Die andere Liga spielt denselben Spieltag mit.
+  // Die anderen Ligen spielen denselben Spieltag mit.
   simulateShadowMatchday(gameState);
   // Europapokal-Termine ohne eigenes Spiel laufen im Hintergrund mit.
   if(!result.finished) advanceUefaBackground(gameState);
 
-  developYouthSquad(gameState, gameState.matchday,
-    youthResult ? youthResult.appearances : new Set());
+  developYouthSquad(gameState, gameState.matchday, jugendSpieler);
   // Akademie: Scouts, Probetrainings, Warnungen der Talente.
   advanceAcademyMatchday(gameState);
 
-  if(result.events.length === 0 && result.finished){
-    finishSeasonSafely();
-    renderAll(gameState);
+  const evt = result.events[0];
+  if(!evt){
+    if(result.finished) finishSeasonSafely();
     return null;
   }
 
-  let ownEvt = null, ownBonus = 0;
-
   // Konferenz: die anderen Partien des Spieltags und der neue Tabellenplatz.
-  result.events.forEach(evt => {
-    evt.otherResults = getRoundFixtures(gameState.fixtures, gameState.teams.length, evt.matchday - 1)
-      .filter(f => f.played && f.home !== gameState.clubName && f.away !== gameState.clubName)
-      .map(f => ({ home: f.home, away: f.away, homeGoals: f.homeGoals, awayGoals: f.awayGoals }));
-    evt.tablePosition = getOwnTablePosition(gameState);
-    evt.tableDelta = platzVorher && evt.tablePosition && evt.matchday > 1 ? platzVorher - evt.tablePosition : 0;
-    if(evt.grades && evt.grades.motm){
-      addLogEntry(gameState, `⭐ Spieler des Spiels: ${evt.grades.motm.name} (Note ${fmtGrade(evt.grades.motm.grade)})`);
-    }
-  });
+  evt.otherResults = getRoundFixtures(gameState.fixtures, gameState.teams.length, evt.matchday - 1)
+    .filter(f => f.played && f.home !== gameState.clubName && f.away !== gameState.clubName)
+    .map(f => ({ home: f.home, away: f.away, homeGoals: f.homeGoals, awayGoals: f.awayGoals }));
+  evt.tablePosition = getOwnTablePosition(gameState);
+  evt.tableDelta = platzVorher && evt.tablePosition && evt.matchday > 1 ? platzVorher - evt.tablePosition : 0;
 
-  // Ohne Wahl gilt der Festbetrag; der Sponsor zahlt dann vor dem ersten Spiel.
-  if(!ensureSeasonFinance(gameState).sponsor){
-    const auto = chooseSponsor(gameState, "fix", true);
-    if(auto.success) addLogEntry(gameState, auto.message);
-  }
+  bookMatchday(gameState, getMatchBonus(evt.result, evt.ownStrength, evt.opponentStrength));
+  updateMatchRecords(gameState, evt);
+  gameState.currentWinStreak = evt.result === "win" ? (gameState.currentWinStreak || 0) + 1 : 0;
+  if(evt.result === "win") unlockAchievement("firstWin");
+  if(gameState.currentWinStreak >= 5) unlockAchievement("winStreak5");
 
-  const revenueFactor = getOwnRevenueFactor();
-  // Das Stadion hebt nur die Kommerzeinnahmen, nicht das Preisgeld.
-  const baseRevenue = Math.round(getMatchdayRevenue(revenueFactor) * getStadiumRevenueBonus(gameState)
-    * getOwnProfile(gameState).revenue);
-  gameState.budget = addToBudget(gameState.budget, baseRevenue);
+  settleClaim(gameState, "league", getOpponentName(gameState, evt), evt.result);
+  if(!applyDerbyResult(gameState, evt)) reportResult(evt);
+  reportLeague(evt.otherResults, ersterVorher);
 
-  result.events.forEach((evt, idx) => {
-    const bonus = getMatchBonus(evt.result, evt.ownStrength, evt.opponentStrength)
-      + (evt.result === "win" ? getSponsorWinBonus(gameState) : 0);
-    gameState.budget = addToBudget(gameState.budget, bonus);
-    const bonusText = bonus > 0 ? ` (+${fmtMoney(bonus)} Prämie)` : "";
-    const scorerText = (evt.scorers && evt.scorers.length > 0) ? ` (⚽ ${evt.scorers.join(", ")})` : "";
-    const msg = `Spieltag ${evt.matchday}: ${evt.home} ${evt.homeGoals}:${evt.awayGoals} ${evt.away}${bonusText}${scorerText}`;
-    addLogEntry(gameState, msg, evt.result, idx === 0);
-
-    ownEvt = evt;
-    ownBonus = bonus;
-    updateMatchRecords(gameState, evt);
-    applyDerbyResult(gameState, evt);
-
-    if(evt.result === "win"){
-      gameState.currentWinStreak = (gameState.currentWinStreak || 0) + 1;
-      unlockAchievement("firstWin");
-      if(gameState.currentWinStreak >= 5) unlockAchievement("winStreak5");
-    } else {
-      gameState.currentWinStreak = 0;
-    }
-  });
-
-  const salaryCost = getMatchdaySalaryCost(gameState.squad, gameState.youthSquad);
-  const upkeep = getFacilityUpkeep(gameState) + getAcademyUpkeep(gameState);
-  const budgetBeforeSalary = gameState.budget;
-  gameState.budget -= salaryCost + upkeep;
-  addLogEntry(gameState, `💰 Einnahmen: +${fmtMoney(baseRevenue + ownBonus)} · 💸 Gehälter: -${fmtMoney(salaryCost)}${upkeep ? ` · 🏗 Unterhalt: -${fmtMoney(upkeep)}` : ""} · Kontostand ${fmtMoney(gameState.budget)}`);
-  if(budgetBeforeSalary >= 0 && gameState.budget < 0){
-    addLogEntry(gameState, "⚠️ Konto im Minus · Transfersperre bis zum Ausgleich", "loss", false);
-    showToast("⚠️ Konto im Minus", "error");
-  }
   handleDebt();
   remindExpiringContracts();
-  advanceTalks(gameState).forEach(w => {
-    const text = w.club ? `📵 ${w.player.name} hat sich für ${w.club} entschieden.` : `📠 Frist verpasst: Das Fax mit dem Vertrag von ${w.player.name} kam zu spät.`;
-    addLogEntry(gameState, text, "loss");
-    showToast(text, "error");
-  });
-  const neuesAngebot = updateIncomingOffers(gameState);
-  if(neuesAngebot){
-    const text = `📨 ${neuesAngebot.club} bietet ${describeOffer(neuesAngebot)} für ${neuesAngebot.playerName}.`;
-    addLogEntry(gameState, text);
-    showToast(text, "info");
-  }
+  advanceTalks(gameState).forEach(w => ring(gameState, "sportchef", w.club ? "talkRival" : "talkLate",
+    { name: lastName(w.player.name), verein: w.club }, { w: 80 }));
+  const angebot = updateIncomingOffers(gameState);
+  if(angebot) announceOffer(gameState, angebot);
 
-  if(result.injuries && result.injuries.length > 0){
-    result.injuries.forEach(inj => {
-      const roleLabel = inj.minute ? (inj.wasStarter ? "Startelf" : "eingewechselt") : "Training";
-      addLogEntry(gameState, `🩹 Verletzung: ${inj.player.name} (${inj.player.pos}, ${roleLabel}) fällt ${inj.duration} Spieltage aus (zurück ab Spieltag ${inj.player.injuredUntilMatchday + 1}).`);
-    });
-  }
-
-  if(result.cards && result.cards.length > 0){
-    result.cards.forEach(c => {
-      if(c.type === "red"){
-        addLogEntry(gameState, `🟥 ${c.player.name} · Rote Karte, ${c.ban} Spiele gesperrt`);
-      } else if(c.type === "yellowRed"){
-        addLogEntry(gameState, `🟨🟥 ${c.player.name} · Gelb-Rot, 1 Spiel gesperrt`);
-      } else if(c.type === "banAccumulated"){
-        addLogEntry(gameState, `🟨 ${c.player.name} · ${YELLOW_CARDS_FOR_BAN}. Gelbe Karte, 1 Spiel gesperrt`);
-      }
-      // Einzelne Gelbe stehen im Spielerprofil, nicht im Protokoll.
-    });
-  }
-
-  gameState.ratingHistory = gameState.ratingHistory || [];
-  gameState.budgetHistory = gameState.budgetHistory || [];
-  gameState.ratingHistory.push(teamRating(gameState.squad, gameState.matchday + 1));
-  gameState.budgetHistory.push(gameState.budget);
-  if(gameState.ratingHistory.length > 60) gameState.ratingHistory = gameState.ratingHistory.slice(-60);
-  if(gameState.budgetHistory.length > 60) gameState.budgetHistory = gameState.budgetHistory.slice(-60);
-
-  updateSquadMorale(gameState, {
-    result: ownEvt ? ownEvt.result : null,
-    match: ownEvt ? ownEvt.match : null,
-    youthAppearances: youthResult ? youthResult.appearances : new Set()
-  });
-  reportUnhappyPlayers();
-
-  if(youthResult && !youthResult.skipped){
-    const y = youthResult;
-    const torText = y.scorers.length > 0 ? ` (⚽ ${y.scorers.join(", ")})` : "";
-    addLogEntry(gameState,
-      `\u{1F331} Jugend: ${y.ownGoals}:${y.oppGoals} ${y.opponent ? `gegen ${y.opponent}` : "im Testspiel"} (Stärke ${Math.round(y.opponentStrength)})${torText}`);
-  }
-
+  reportInjuries(result.injuries || []);
+  reportCards(result.cards || []);
+  updateSquadMorale(gameState, { result: evt.result, match: evt.match, youthAppearances: jugendSpieler });
+  checkVows(gameState, evt.match.minutes);
   checkYouthStarAchievement();
+
+  if(!result.finished){
+    reportRecovered();
+    reportTiredPlayers();
+    reportUnhappyPlayers();
+    reportYouthReady();
+  }
   runBoardCheckpoint();
   checkCoachChanges(gameState);
   simulateAiTransfers(gameState);
-  maybeOpenPressConference();
-  announceTransferWindowChange();
+  handleWindowChange();
 
-  if(result.finished){
-    finishSeasonSafely();
-  }
+  if(result.finished) finishSeasonSafely();
 
-  renderAll(gameState);
-
-  if(!ownEvt) return null;
-  return createMatchReport(ownEvt.match, {
-    grades: ownEvt.grades, otherResults: ownEvt.otherResults,
-    tablePosition: ownEvt.tablePosition, tableDelta: ownEvt.tableDelta,
-    summaryLine: `Einnahmen ${fmtMoney(ownBonus + baseRevenue)} · Gehälter ${fmtMoney(salaryCost)}`
+  return createMatchReport(evt.match, {
+    grades: evt.grades, otherResults: evt.otherResults, tablePosition: evt.tablePosition, tableDelta: evt.tableDelta
   });
 }
 
-// Hinweis auf Wechselwuensche — hoechstens einmal alle paar Spieltage,
-// damit die Meldung nicht bei jedem Klick erscheint.
-
-function announceTransferWindowChange(){
-  const currentDay = gameState.matchday + 1;
-  const isOpen = isTransferWindowOpen(currentDay);
-  const wasOpenBefore = isTransferWindowOpen(currentDay - 1);
-
-  if(isOpen && !wasOpenBefore){
-    const end = getCurrentWindowEnd(currentDay);
-    addLogEntry(gameState, `📢 Transferfenster geöffnet bis Spieltag ${end}.`);
-  } else if(!isOpen && wasOpenBefore){
-    const nextStart = getNextWindowStart(currentDay);
-    const msg = nextStart
-      ? `📢 Transferfenster geschlossen bis Spieltag ${nextStart}.`
-      : `📢 Transferfenster geschlossen (Saisonende).`;
-    addLogEntry(gameState, msg);
-  }
+function handleWindowChange(){
+  const morgen = gameState.matchday + 1, offen = isTransferWindowOpen(morgen), vorher = isTransferWindowOpen(gameState.matchday);
+  if(offen && !vorher) openWinterWindow(gameState);
+  if(!offen && vorher && gameState.matchday < getSeasonMatchdays(gameState)) ring(gameState, "sportchef", "windowClosed", null, { w: 30 });
+  if(offen) maybeOfferSpecialBudget(gameState);
 }
 
-// Der Transfers-Tab ist immer erreichbar. Ob gehandelt werden darf,
-// entscheidet die Kauf- bzw. Verkaufslogik.
-
-// Schulden haben Folgen: der Vorstand verliert pro Spieltag im Minus Geduld,
+// Schulden haben Folgen: Der Vorstand verliert pro Spieltag im Minus Geduld,
 // und haelt das Minus an, verkauft er selbst den wertvollsten Spieler.
 function handleDebt(){
-  const ausKasse = coverDebtFromReserve(gameState);
-  if(ausKasse > 0) addLogEntry(gameState, `🏦 Die Vereinskasse gleicht ${fmtMoney(ausKasse)} Schulden aus.`);
+  coverDebtFromReserve(gameState);
   if(gameState.budget >= 0){ gameState.debtMatchdays = 0; return; }
   gameState.debtMatchdays = (gameState.debtMatchdays || 0) + 1;
+  if(gameState.debtMatchdays === 1) ring(gameState, "praesident", "debt", { geld: chatMoney(gameState.budget) }, { must: true });
   if(gameState.board && !gameState.board.dismissed){
     gameState.board.patience = Math.max(0, gameState.board.patience - DEBT_PATIENCE_PER_MATCHDAY);
   }
@@ -392,24 +379,25 @@ function handleDebt(){
   const spieler = gameState.squad.filter(p => !p.isOnLoan).reduce((best, p) => p.value > best.value ? p : best);
   const verkauf = sellPlayerToPool(gameState, gameState.squad.indexOf(spieler), true);
   gameState.debtMatchdays = 0;
-  const text = `🏦 Zwangsverkauf: Der Vorstand gibt ${spieler.name} (${Math.round(spieler.strength)}) für ${fmtMoney(verkauf.erloes)} an ${spieler.clubName || "einen anderen Verein"} ab, um die Schulden zu decken.`;
-  addLogEntry(gameState, text, "loss", false);
-  showToast(text, "error");
+  ring(gameState, "praesident", "forcedSale", { name: lastName(spieler.name), geld: chatMoney(verkauf.erloes),
+    verein: spieler.clubName || "irgendwem im Ausland" }, { must: true });
 }
 
-// Rechtzeitig vor dem Sommer an auslaufende Vertraege erinnern.
+// Rechtzeitig vor dem Sommer an auslaufende Vertraege und Kaufoptionen erinnern.
 function remindExpiringContracts(){
   if(!getContractReminderMatchdays(gameState).includes(gameState.matchday)) return;
-  getBorrowed(gameState).filter(p => p.loan.option).forEach(p => {
-    const text = `🔁 Kaufoption für ${p.name}: ${fmtMoney(p.loan.option)}, nur noch bis Saisonende.`;
-    addLogEntry(gameState, text);
-    showToast(text, "info");
-  });
-  const n = (gameState.squad || []).filter(p => !p.isOnLoan && isContractExpiring(p) && p.age < RETIREMENT_FORCED_AGE - 1).length;
-  if(n === 0) return;
-  const text = `📝 ${n} Vertrag${n === 1 ? " läuft" : "e laufen"} zum Saisonende aus — Übersicht im Kader-Tab.`;
-  addLogEntry(gameState, text, null, false);
-  showToast(text, "info");
+  getBorrowed(gameState).filter(p => p.loan.option).forEach(p => ring(gameState, "sportchef", "loanOption",
+    { name: lastName(p.name), geld: chatMoney(p.loan.option) }, { ask: ["kaufoption", { p: p.id }], id: "option:" + p.id }));
+  const liste = getExpiringPlayers(gameState);
+  if(!liste.length) return;
+  ring(gameState, "sportchef", liste.length === 1 ? "contractOne" : "contracts",
+    { n: chatNumber(liste.length), name: lastName(liste[0].name) }, { ask: ["vertrag"] });
+}
+
+// Auslaufende Vertraege, die man noch verlaengern kann, die Staerksten zuerst.
+function getExpiringPlayers(gameState){
+  return gameState.squad.filter(p => !p.isOnLoan && isContractExpiring(p) && p.age < RETIREMENT_FORCED_AGE - 1)
+    .sort((a, b) => b.strength - a.strength);
 }
 
 // ============================================
@@ -428,8 +416,8 @@ function getFastForwardTargets(gameState){
   if(jetzt + 5 < ende) ziele.push({ ziel: jetzt + 5, titel: "5 Spieltage", sub: `bis Spieltag ${jetzt + 5}` });
   if(jetzt < winter) ziele.push({ ziel: winter, titel: "Bis zur Winterpause", sub: `bis Spieltag ${winter}` });
   const naechsterCheck = getNextBoardCheckpoint(jetzt);
-  if(naechsterCheck && naechsterCheck < ende && naechsterCheck !== winter) ziele.push({ ziel: naechsterCheck, titel: "Bis zur Vorstandsbewertung", sub: `bis Spieltag ${naechsterCheck}` });
-  ziele.push({ ziel: ende, titel: "Bis zum Saisonende", sub: `alle ${ende - jetzt} restlichen Spieltage` });
+  if(naechsterCheck && naechsterCheck < ende && naechsterCheck !== winter) ziele.push({ ziel: naechsterCheck, titel: "Bis der Präsident Bilanz zieht", sub: `bis Spieltag ${naechsterCheck}` });
+  ziele.push({ ziel: ende, titel: "Bis zum Saisonende", sub: `noch ${ende - jetzt} Spieltage` });
   return ziele;
 }
 
@@ -455,14 +443,16 @@ function simulateUntil(ziel){
   holdModals();
   let termine = 0;
   try {
-    while(termine++ < 120){
-      if(gameState.seasonEnded || (gameState.board && gameState.board.dismissed)) break;
-      if(gameState.matchday >= ziel) break;
-      runNextEvent();
-    }
+    withPhone(() => {
+      while(termine++ < 120){
+        if(gameState.seasonEnded || (gameState.board && gameState.board.dismissed)) break;
+        if(gameState.matchday >= ziel) break;
+        runNextEvent();
+      }
+    }, PHONE_PER_BATCH);
   } catch(e){
     console.error("Vorspulen fehlgeschlagen:", e);
-    showToast("Vorspulen fehlgeschlagen (Details in der Konsole).", "error");
+    showToast("Beim Vorspulen ging etwas schief.", "error");
   } finally {
     batchRun = null;
   }
@@ -473,11 +463,9 @@ function simulateUntil(ziel){
     if(!f.played || tag <= startTag || (f.home !== gameState.clubName && f.away !== gameState.clubName)) return;
     bilanz[getResultForClub(gameState.clubName, f.home, f.away, f.homeGoals, f.awayGoals)]++;
   });
-  const platz = getOwnTablePosition(gameState);
-  const text = `⏭ ${gameState.matchday - startTag} Spieltage: ${bilanz.win} S · ${bilanz.draw} U · ${bilanz.loss} N`
-    + (platz ? ` · Platz ${platz}${platzVorher && platzVorher !== platz ? ` (vorher ${platzVorher})` : ""}` : "");
-  addLogEntry(gameState, text, bilanz.win >= bilanz.loss ? "win" : "loss", true);
-  showToast(text, "info");
+  const platz = getOwnTablePosition(gameState), z = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+  showToast(`${z(bilanz.win, "Sieg", "Siege")}, ${bilanz.draw} Remis, ${z(bilanz.loss, "Niederlage", "Niederlagen")}.`
+    + (platz ? ` Platz ${platz}${platzVorher && platzVorher !== platz ? `, vorher ${platzVorher}` : ""}.` : ""), "info");
   renderAll(gameState);
   autoSave();
   releaseModals();

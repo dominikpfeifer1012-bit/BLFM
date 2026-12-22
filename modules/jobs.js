@@ -34,7 +34,7 @@ function openVacancy(gameState, clubName){
 function openLateVacancies(gameState){
   getAllLeagueClubs(gameState).filter(() => Math.random() < JOB_LATE_VACANCY_SHARE).forEach(c => {
     if(openVacancy(gameState, c.name) && c.strength >= 82){
-      addNews(gameState, `${c.name} sucht zum Sommer einen neuen Trainer.`, "💼");
+      tick(gameState, `${c.name} sucht zum Sommer einen neuen Trainer.`, 26);
     }
   });
 }
@@ -59,7 +59,7 @@ function getJobChance(gameState, club, besetzt){
   const vonVerein = saisons >= 1 && geduld >= JOB_STATURE_MIN_PATIENCE ? (eigene + JOB_STATURE_MARGIN - club.strength) * 4 : -Infinity;
   const vorsprung = Math.max(vonRuf, vonVerein);
   if(vorsprung < -JOB_HOPELESS_GAP) return 0;
-  const passt = philosophyFitsClub(gameState, club.name) ? PHILOSOPHY_FIT_JOB_BONUS : 0;
+  const passt = ideaFitsClub(gameState, club.name) ? IDEA_FIT_JOB_BONUS : 0;
   return Math.max(0.05, Math.min(0.85, 0.4 + vorsprung / 50 + passt));
 }
 
@@ -97,11 +97,8 @@ function applyForJob(gameState, clubName){
     durchgesickert = true;
   }
 
-  const text = zusage
-    ? `🤝 ${clubName} sagt zu. Wechsel zum Saisonende möglich.`
-    : `✉️ ${clubName} sagt ab.`;
-  addLogEntry(gameState, text + (durchgesickert ? " Die Bewerbung wurde bekannt, der Vorstand ist verstimmt." : ""),
-    zusage ? "win" : null, zusage);
+  if(durchgesickert) ring(gameState, "praesident", "jobLeak", { verein: clubName });
+  const text = zusage ? `${clubName} will dich. Wechsel zum Saisonende.` : `${clubName} sagt ab.`;
   return { success: true, accepted: zusage, leaked: durchgesickert, message: text };
 }
 

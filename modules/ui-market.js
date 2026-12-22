@@ -245,7 +245,7 @@ function showPoolPlayerDetail(playerId){
 function handleScoutPlayer(playerId){
   const r = scoutPlayer(gameState, playerId);
   showToast(r.message, r.success ? "success" : "error");
-  if(r.success){ addLogEntry(gameState, r.message); showPoolPlayerDetail(playerId); renderMarket(gameState); renderHeader(gameState); }
+  if(r.success){ showPoolPlayerDetail(playerId); refreshSquadViews(); }
 }
 
 // Scoutbericht und Herkunft im Profil eines Marktspielers.

@@ -13,7 +13,7 @@ if(/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector("meta[na
 // Versionskennung: steht auch an jedem Modul (?v=) und in config.js (GAME_BUILD).
 // Bei jeder Aenderung an den Modulen erhoehen, sonst mischt der Browser alte
 // und neue Dateien aus seinem Speicher (siehe tests/test_build.js).
-window.BLFM_BUILD = "22";
+window.BLFM_BUILD = "23";
 // Anzeigegroesse je Geraet (wie der Browser-Zoom), vor dem ersten Zeichnen.
 // Standard 80 %: kompakter, mehr auf einen Blick.
 (function(){
@@ -35,7 +35,7 @@ window.BLFM_BUILD = "22";
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230B1620'/%3E%3Ctext y='.85em' x='8' font-size='78'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <!-- Schriften liegen lokal in modules/fonts.css — kein Internet noetig. -->
-<link rel="stylesheet" href="modules/fonts.css?v=22">
+<link rel="stylesheet" href="modules/fonts.css?v=23">
 <style>
 :root{
   --bg:#0B1620; --bg-deep:#071019;
@@ -78,13 +78,16 @@ h1{ font-size:30px; } h2{ font-size:23px; } h3{ font-size:17px; } h4{ font-size:
 .salaryFrame b{ color:var(--ink); }
 .salaryFrame .bar{ flex:1 1 120px; }
 .warnLine{ margin:10px 0 0; font-size:var(--fs-m); color:#FCA311; }
-.formMini{ margin-top:8px; display:flex; gap:3px; }
-.formMini .badge{ flex:1 1 0; max-width:26px; min-width:0; padding:2px 0; text-align:center; letter-spacing:0; }
-.sparkLegend{ display:flex; justify-content:space-between; gap:8px; margin-top:4px; font-size:var(--fs-xs); color:var(--ink-dim); }
+.textBtn{ background:none; border:none; padding:0; min-height:0 !important; color:var(--gold); font-family:var(--body); font-size:var(--fs-m); font-weight:600;
+  text-transform:none; letter-spacing:0; }
+.textBtn:hover{ background:none; text-decoration:underline; }
+details.more > summary{ cursor:pointer; font-weight:600; font-size:var(--fs-m); color:var(--ink-dim); }
+details.more[open] > summary{ margin-bottom:12px; color:var(--ink); }
+.goalMark{ color:var(--loss); } .goalMark.met{ color:var(--win); }
 .moreFilters{ display:contents; }
 tr.extraRow td{ background:rgba(33,158,188,.07); }
-.statsPage{ display:none; }
-.statsPage.active{ display:block; }
+.subPage{ display:none; }
+.subPage.active{ display:block; }
 .eyebrow{ font-family:var(--display); text-transform:uppercase; letter-spacing:.12em; font-size:var(--fs-xs); color:var(--ink-faint); }
 .muted{ color:var(--ink-dim); font-size:var(--fs-m); }
 
@@ -110,6 +113,7 @@ input:focus,select:focus{ border-color:var(--gold); outline:none; }
 .g2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 .g3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 .g23{ grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
+.gKader{ grid-template-columns:minmax(0,5fr) minmax(0,8fr); }
 
 table{ width:100%; border-collapse:collapse; }
 th,td{ padding:8px 10px; text-align:left; font-size:14px; border-bottom:1px solid var(--line); }
@@ -152,7 +156,7 @@ tr.rowLink:hover{ background:var(--panel-2); }
 #stickyBar{ position:sticky; top:0; z-index:60; background:rgba(11,22,32,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
   padding-top:var(--safe-top); }
 #setup{ margin-top:calc(70px + var(--safe-top)) !important; }
-.onlyMobile,.onlyMobileBlock,.tabIcon,.tabShort,.btnShort{ display:none; }
+.onlyMobile,.onlyMobileBlock,.tabIcon,.btnShort{ display:none; }
 .btnIcon{ margin-right:6px; }
 .iconBtn.off{ opacity:.55; }
 .tabDot{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--win); margin-left:5px; vertical-align:middle; }
@@ -184,7 +188,8 @@ tr.rowLink:hover{ background:var(--panel-2); }
   border-radius:0; padding:11px 15px; white-space:nowrap; letter-spacing:.08em; }
 .tabBtn:hover{ background:transparent; color:var(--ink); }
 .tabBtn.active{ color:var(--gold); border-bottom-color:var(--gold); }
-.tabBtn .tabCount{ font-family:var(--mono); font-size:var(--fs-xs); color:var(--ink-faint); margin-left:5px; }
+.tabBtn .tabCount{ display:inline-grid; place-items:center; min-width:17px; height:17px; padding:0 4px; margin-left:6px; border-radius:99px;
+  background:var(--loss); color:#fff; font-family:var(--body); font-size:11px; font-weight:700; letter-spacing:0; line-height:1; }
 .tabPanel{ display:none; padding-top:20px; }
 .tabPanel.active{ display:block; animation:fade .18s ease; }
 @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
@@ -417,7 +422,51 @@ tr.dim:hover td{ opacity:1; }
 .confList{ display:grid; gap:3px; }
 .uefaCols{ display:grid; grid-template-columns:1fr; gap:14px; }
 @media (min-width:900px){ .uefaCols{ grid-template-columns:1fr 1fr; } }
-.duelLine{ margin:12px 0 0; padding-top:10px; border-top:1px solid var(--line); font-size:var(--fs-m); color:var(--ink-dim); }
+/* ---- Naechstes Spiel ---- */
+.nextOpponent{ font-size:34px; margin:2px 0 10px; }
+.duel{ margin:4px 0 0; } .duel th,.duel td{ padding:6px 0; }
+.duel th:not(:first-child),.duel td:not(:first-child){ text-align:center; width:34%; }
+.duel td:first-child{ color:var(--ink-dim); } .duel td.num{ font-size:19px; font-weight:600; }
+.duel .badge{ display:inline-block; min-width:21px; margin:0 1px; padding:2px 0; text-align:center; letter-spacing:0; }
+.coachHint{ margin:12px 0 0; padding-top:12px; border-top:1px solid var(--line); }
+.coachHint b{ color:var(--ink-dim); font-weight:600; margin-right:4px; }
+
+/* ---- Trainerhandy ---- */
+.call{ display:flex; gap:12px; padding:12px 0; border-top:1px solid var(--line); animation:fade .25s ease; }
+.call:first-child{ border-top:none; padding-top:0; }
+.call > div{ flex:1; min-width:0; }
+.call p{ margin:0; }
+.callHead{ display:flex; justify-content:space-between; gap:10px; font-size:var(--fs-s); color:var(--ink-faint); }
+.callHead b{ color:var(--ink-dim); }
+.callText{ font-size:16px; line-height:1.35; }
+.answers{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+.answers button{ text-transform:none; letter-spacing:0; font-family:var(--body); font-size:var(--fs-m); padding:6px 13px; border-radius:99px;
+  border-color:var(--gold-deep); color:var(--gold); }
+.answers button:hover{ background:var(--gold); color:#10202C; }
+.bubble{ width:fit-content; max-width:85%; margin:7px 0 0 !important; padding:7px 12px; border-radius:4px 14px 14px 14px; background:var(--panel-2); line-height:1.35; }
+.bubble.me{ margin-left:auto !important; border-radius:14px 14px 4px 14px; background:var(--win); color:#06231C; }
+.ava{ flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font-family:var(--display); font-weight:700; font-size:13px;
+  letter-spacing:0; background:var(--panel-2); color:var(--ink); }
+.ava-praesident{ background:#2C2415; color:var(--gold); border:1px solid var(--gold-deep); font-size:17px; }
+.ava-kapitaen{ background:linear-gradient(90deg,#fff 0 22%,var(--gold) 22% 78%,#fff 78%); color:#10202C; font-size:17px; }
+.ava-doc{ background:#fff; color:#D62839; font-size:26px; line-height:1; }
+.ava-kurve{ background:repeating-linear-gradient(90deg,#1E7A45 0 7px,#fff 7px 14px); }
+.ava-boulevard{ background:#D62839; color:#fff; font-size:20px; }
+.ava-ticker{ background:#fff; color:#D62839; font-size:11px; }
+.ava-jugend{ background:#1E7A45; color:#fff; }
+.modalBox.phoneBox{ max-width:420px; height:min(100%,720px); padding:16px; border-radius:22px; display:flex; flex-direction:column; }
+#phoneContent{ flex:1; min-height:0; display:flex; flex-direction:column; overflow-y:auto; }
+.chatTitle{ margin:2px 0 10px; }
+.chatRow{ display:flex; align-items:center; gap:12px; width:100%; padding:9px 4px; background:none; color:var(--ink); border-top:1px solid var(--line);
+  border-radius:0; text-align:left; text-transform:none; letter-spacing:0; font-family:var(--body); font-weight:400; }
+.chatRow:hover{ background:var(--panel-2); }
+.chatText{ flex:1; min-width:0; }
+.chatText b,.chatText span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-m); }
+.chatText span{ color:var(--ink-dim); }
+.chatDot{ flex:none; width:10px; height:10px; border-radius:50%; background:var(--gold); }
+.chatHead{ display:flex; align-items:center; gap:14px; padding:0 30px 10px 0; border-bottom:1px solid var(--line); }
+.thread{ flex:1; min-height:0; overflow-y:auto; padding:4px 2px 8px; }
+.threadDay{ margin:14px 0 2px; text-align:center; font-size:var(--fs-xs); color:var(--ink-faint); }
 .confRow.own{ background:rgba(255,183,3,.14); }
 .profileTag{ cursor:help; }
 .textLink{ color:var(--gold); text-decoration:none; cursor:pointer; }
@@ -451,7 +500,11 @@ tr.dim:hover td{ opacity:1; }
 .offerRow{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:9px 0; border-top:1px solid var(--line); font-size:var(--fs-m); }
 .offerRow:first-child{ border-top:none; }
 .offerText{ flex:1 1 260px; min-width:0; }
-.offerBid{ display:block; margin-top:2px; }
+.buildRow{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--line); }
+.buildRow:first-child{ border-top:none; padding-top:0; }
+.buildRow p{ margin:3px 0 0; }
+.pips{ display:inline-flex; gap:3px; margin-left:10px; vertical-align:middle; }
+.pips i{ width:14px; height:7px; border-radius:2px; background:var(--bg-deep); } .pips i.on{ background:var(--gold); }
 .offerButtons{ display:flex; gap:6px; flex-wrap:wrap; }
 .offerButtons button{ padding:6px 10px; font-size:var(--fs-s); }
 .scoutOrders{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -466,9 +519,6 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 .choiceBtn{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; text-transform:none; letter-spacing:0; padding:10px 12px; }
 .choiceTitle{ font-family:var(--display); text-transform:uppercase; letter-spacing:.05em; font-size:14px; color:var(--ink); }
 .choiceSub{ font-family:var(--body); font-size:var(--fs-s); font-weight:400; color:var(--ink-dim); }
-.newsRow{ display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--line); }
-.newsRow:first-child{ border-top:none; }
-.newsIcon{ flex:none; }
 .teamOfSeason{ display:flex; flex-wrap:wrap; gap:5px; margin-bottom:14px; }
 .teamTag{ font-size:var(--fs-s); padding:3px 8px; border-radius:99px; border:1px solid var(--line); color:var(--ink-dim); }
 .teamTag.own{ border-color:var(--gold-deep); color:var(--gold); }
@@ -479,11 +529,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 .contractRow{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:var(--fs-m); }
 .contractRow b.num{ white-space:nowrap; } .contractRow button{ padding:5px 10px; font-size:var(--fs-s); white-space:nowrap; }
 .contractName{ min-width:0; }
-#log{ max-height:440px; overflow-y:auto; font-size:var(--fs-m); }
-#log > div{ padding:5px 0; }
-.logDivider{ border-top:1px solid var(--line); margin-top:7px; padding-top:9px; }
 .filterBar{ background:var(--bg-deep); border-radius:var(--r-sm); padding:11px; margin-bottom:12px; font-size:var(--fs-m); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-.sparkBox{ background:var(--bg-deep); border-radius:var(--r-sm); padding:8px; }
 .achievement{ display:inline-block; padding:6px 12px; border-radius:99px; font-size:var(--fs-s); margin:3px 3px 3px 0; border:1px solid var(--line); }
 .achievement.unlocked{ background:rgba(53,176,143,.14); border-color:rgba(53,176,143,.45); color:var(--win); }
 .achievement.locked{ background:transparent; color:var(--ink-faint); }
@@ -494,7 +540,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 #setup input,#setup select{ width:100%; }
 
 /* minmax(0,1fr) statt 1fr: sonst drueckt eine breite Tabelle die ganze Seite auseinander */
-@media (max-width:820px){ .g2,.g3,.g23{ grid-template-columns:minmax(0,1fr); }
+@media (max-width:820px){ .g2,.g3,.g23,.gKader{ grid-template-columns:minmax(0,1fr); }
   /* Eine Spalte: Karten nach Wichtigkeit statt spaltenweise (--o an der Karte) */
   .flow > .grid{ display:contents; } .flow .card{ order:var(--o, 9); } }
 @media (max-width:560px){
@@ -531,9 +577,9 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   #liveScore{ font-size:28px; }
   .liveTeam{ font-size:var(--fs-m); }
   .profName h3{ font-size:18px; }
+  .nextOpponent{ font-size:26px; } .callText{ font-size:15px; } .ava{ width:34px; height:34px; }
+  .modalBox.phoneBox{ height:100%; }
   .offerRow,.contractRow,.filterBar{ font-size:var(--fs-s); }
-  .newsRow{ font-size:var(--fs-s); }
-  .duelLine{ font-size:var(--fs-s); }
   .dealActions{ bottom:-16px; margin-bottom:-16px; padding:10px 0 16px; }
   .dealSay p{ font-size:14px; } .dealMain b{ font-size:20px; } .dealLabel{ flex-basis:84px; font-size:var(--fs-s); }
   .modalBox{ padding:16px; }
@@ -590,8 +636,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
     border-bottom:none; border-top:2px solid transparent; font-size:var(--fs-xs); letter-spacing:.03em; }
   .tabBtn.active{ border-top-color:var(--gold); border-bottom-color:transparent; }
   .tabIcon{ display:block; font-size:18px; line-height:1; }
-  .tabLong{ display:none; } .tabShort{ display:inline; }
-  .tabDot{ position:absolute; margin:0 0 0 14px; }
+  .tabDot,.tabBtn .tabCount{ position:absolute; margin:-2px 0 0 24px; }
   .tabPanel{ padding-top:12px; }
   #squadTable td,#squadTable th{ padding:6px 5px; }
   body{ padding-bottom:calc(76px + var(--safe-bottom)); }
@@ -605,22 +650,16 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 <div id="toastContainer" class="toastContainer"></div>
 
 <div id="setup" class="card">
-  <p class="eyebrow">Neue Karriere</p>
-  <h1 style="margin:4px 0 18px;">Bundesliga Karrieremodus</h1>
-  <div class="field"><label for="managerName">Trainername</label>
+  <h1 style="margin:0 0 18px;">Bundesliga Karrieremodus</h1>
+  <div class="field"><label for="managerName">Name</label>
     <input id="managerName" placeholder="Dein Name" value="Dominik Pfeifer"></div>
   <div class="field"><label for="clubSelect">Verein</label>
     <select id="clubSelect" onchange="updateClubProfileInfo()"></select>
     <p class="muted" id="clubProfileInfo" style="margin:6px 0 0; font-size:var(--fs-s);"></p></div>
-  <div class="field"><label for="philosophySelect">Spielphilosophie</label>
-    <select id="philosophySelect">
-      <option value="ballbesitz">🎼 Ballbesitz</option>
-      <option value="pressing" selected>⚡ Gegenpressing</option>
-      <option value="konter">🏹 Konterfußball</option>
-      <option value="defensive">🧱 Defensivkunst</option>
-      <option value="jugend">🌱 Jugendförderung</option>
-    </select></div>
-  <div class="field"><label>Anzeigegröße auf diesem Gerät</label>
+  <div class="field"><label for="ideaSelect">Spielidee</label>
+    <select id="ideaSelect" onchange="updateIdeaInfo()"></select>
+    <p class="muted" id="ideaInfo" style="margin:6px 0 0; font-size:var(--fs-s);"></p></div>
+  <div class="field"><label>Anzeigegröße</label>
     <div class="scaleRow" id="uiScaleRowSetup"></div></div>
   <div class="field"><label for="difficultySelect">Schwierigkeit</label>
     <select id="difficultySelect">
@@ -630,7 +669,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
     </select></div>
   <button onclick="startCareer()">Karriere starten</button>
   <details class="customData">
-    <summary>Eigene Kaderdatei (echte Spieler und Trainer)</summary>
+    <summary>Eigene Kaderdatei</summary>
     <p class="muted" id="customDataStatus" style="margin:8px 0;"></p>
     <p class="muted" style="font-size:var(--fs-s); margin:0 0 10px;">Gilt für neue Karrieren.</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -655,10 +694,9 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
     <div class="formBand" id="formBand" title="Saisonverlauf"></div>
     <div class="actionRow">
       <button id="simulateBtn" onclick="handleSimulateMatchday()">Spieltag simulieren</button>
-      <button class="ghost iconBtn" id="fastForwardBtn" onclick="openFastForward()" title="Mehrere Spieltage am Stück" aria-label="Vorspulen"><span class="btnIcon">⏭</span><span class="btnLabel">Vorspulen</span><span class="btnShort">Vor</span></button>
+      <button class="ghost iconBtn" id="fastForwardBtn" onclick="openFastForward()" aria-label="Vorspulen"><span class="btnIcon">⏭</span><span class="btnLabel">Vorspulen</span><span class="btnShort">Vor</span></button>
       <button class="ghost iconBtn" onclick="openSaveModal()" title="Spielstände und Anzeige" aria-label="Spielstände und Anzeige"><span class="btnIcon">💾</span><span class="btnLabel">Spielstände</span><span class="btnShort">Menü</span></button>
       <button class="ghost iconBtn" id="liveToggleBtn" onclick="toggleLiveMatches()" title="Live-Spiele an/aus">Live: an</button>
-      <button class="ghost iconBtn" id="pressToggleBtn" onclick="togglePressConferences()" title="Pressekonferenzen an/aus">Presse: an</button>
       <span id="transferWindowBadge" class="windowBadge"></span>
     </div>
     <nav id="tabBar"></nav>
@@ -670,219 +708,162 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
 
   <main id="game" style="display:none;">
 
-    <section class="tabPanel" id="tab-uebersicht">
-      <div class="card" style="margin-bottom:16px; display:none;">
-        <div class="cardHead"><h3>Saisonvorbereitung</h3></div>
-        <div id="preseasonPanel"></div>
-      </div>
-      <div class="grid g23 flow">
-        <div class="grid">
-          <div class="card" style="--o:1;">
-            <div class="cardHead"><h3>Nächstes Spiel</h3><span class="eyebrow" id="nextMatchDay"></span></div>
-            <div id="nextMatchCard"></div>
-          </div>
-          <div class="card" style="--o:4;">
-            <div class="cardHead"><h3>Tabelle</h3><span class="eyebrow" id="miniTableLabel"></span></div>
-            <div class="tableWrap"><table id="miniTable"></table></div>
-          </div>
-          <div class="card" style="--o:7;">
-            <div class="cardHead"><h3>Letzte Ereignisse</h3><a class="textLink linkSmall" onclick="switchTab('verlauf')">Protokoll</a></div>
-            <div id="overviewLog" style="font-size:var(--fs-m);"></div>
-          </div>
-          <div class="card" style="--o:8;">
-            <div class="cardHead"><h3>Liga-News</h3></div>
-            <div id="newsPanel" style="font-size:var(--fs-m);"></div>
-          </div>
+    <section class="tabPanel" id="tab-spieltag">
+      <div class="grid g2">
+        <div class="card">
+          <div class="cardHead"><h3>Nächstes Spiel</h3><span class="eyebrow" id="nextMatchDay"></span></div>
+          <div id="nextMatchCard"></div>
         </div>
-        <div class="grid">
-          <div class="card" style="--o:2;">
-            <div class="cardHead"><h3>Saison</h3></div>
-            <div class="statGrid" id="overviewStats"></div>
-          </div>
-          <div class="card" style="--o:3;">
-            <div class="cardHead"><h3>Vorstand</h3><span class="eyebrow">Geduld</span></div>
-            <div id="boardPanel"></div>
-          </div>
-          <div class="card" style="--o:5;">
-            <div class="cardHead"><h3>Wettbewerbe</h3></div>
-            <div id="overviewCompetitions"></div>
-          </div>
-          <div class="card" style="--o:6;">
-            <div class="cardHead"><h3>Investitionen</h3></div>
-            <div id="facilitiesPanel"></div>
-          </div>
+        <div class="card">
+          <div class="cardHead"><h3>Handy</h3><button class="textBtn" onclick="openPhone()">Alle Chats</button></div>
+          <div id="phoneList"></div>
         </div>
       </div>
     </section>
 
     <section class="tabPanel" id="tab-kader">
-      <div class="grid g23 flow">
-        <div class="grid">
-          <div class="card" style="--o:1;">
-            <div class="cardHead"><h3>Aufstellung</h3><span class="muted" id="ratingBreakdownLine"></span></div>
-            <div id="lineupWarning"></div>
-            <div id="lineupControls"></div>
-            <div id="pitchView" class="pitch"></div>
-            <div id="lineupExtras"></div>
-          </div>
-          <div class="card" style="--o:2;">
-            <div class="cardHead"><h3>Kader <span class="num muted" id="squadCount"></span></h3></div>
-            <div class="filterBar">
-              <label>Position
-                <select id="squadFilterPos" onchange="handleSquadFilterChange()"><option value="ALL">Alle</option></select>
-              </label>
-              <label>Suche <input type="text" id="squadFilterSearch" placeholder="Name..." oninput="handleSquadFilterChange()"></label>
+      <div class="chipBar subNav" id="nav-kader"></div>
+      <div class="subPage" id="page-profis">
+        <div class="grid gKader flow">
+          <div class="grid">
+            <div class="card" style="--o:1;">
+              <div class="cardHead"><h3>Aufstellung</h3><span class="muted" id="ratingBreakdownLine"></span></div>
+              <div id="lineupWarning"></div>
+              <div id="lineupControls"></div>
+              <div id="pitchView" class="pitch"></div>
+              <div id="lineupExtras"></div>
             </div>
-            <div class="tableWrap"><table id="squadTable"></table></div>
+            <div class="card" id="contractCard" style="--o:3;">
+              <div class="cardHead"><h3>Vertrag läuft aus</h3></div>
+              <div id="contractPanel"></div>
+            </div>
+            <div class="card" id="loanCard" style="--o:4;">
+              <div class="cardHead"><h3>Leihen</h3></div>
+              <div id="loanPanel"></div>
+            </div>
           </div>
-        </div>
-        <div class="grid">
-          <div class="card" style="--o:4;">
-            <div class="cardHead"><h3>Team</h3></div>
-            <div class="statGrid" id="squadStats"></div>
-            <div id="salaryFrameLine"></div>
-            <span id="teamRatingLine" hidden></span>
-            <span id="budgetLine" hidden></span>
-            <span id="salaryLine" hidden></span>
-          </div>
-          <div class="card" style="--o:3;">
-            <div class="cardHead"><h3>Auslaufende Verträge</h3></div>
-            <div id="contractPanel"></div>
-          </div>
-          <div class="card" id="loanCard" style="--o:5;">
-            <div class="cardHead"><h3>Leihen</h3></div>
-            <div id="loanPanel"></div>
-          </div>
-          <div class="card" style="--o:6;">
-            <div class="cardHead"><h3>Jugend</h3></div>
-            <div id="youthHintPanel"></div>
+          <div class="grid">
+            <div class="card" style="--o:2;">
+              <div class="cardHead"><h3>Kader <span class="num muted" id="squadCount"></span></h3></div>
+              <div class="filterBar">
+                <label>Position
+                  <select id="squadFilterPos" onchange="handleSquadFilterChange()"><option value="ALL">Alle</option></select>
+                </label>
+                <label>Suche <input type="text" id="squadFilterSearch" placeholder="Name" oninput="handleSquadFilterChange()"></label>
+              </div>
+              <div class="tableWrap"><table id="squadTable"></table></div>
+            </div>
           </div>
         </div>
       </div>
-    </section>
-
-    <section class="tabPanel" id="tab-akademie">
-      <div class="grid g23">
-        <div class="grid" style="gap:16px;">
-          <div class="card">
-            <div class="cardHead"><h3>Gesichtete Talente</h3><span class="eyebrow" id="prospectCount"></span></div>
-            <div id="prospectPanel"></div>
+      <div class="subPage" id="page-jugend">
+        <div class="grid g23">
+          <div class="grid">
+            <div class="card">
+              <div class="cardHead"><h3>Jugendkader</h3><span class="eyebrow" id="youthCount"></span></div>
+              <div id="youthSquadPanel"></div>
+            </div>
+            <div class="card">
+              <div class="cardHead"><h3>Talente im Blick</h3><span class="eyebrow" id="prospectCount"></span></div>
+              <div id="prospectPanel"></div>
+            </div>
           </div>
-          <div class="card">
-            <div class="cardHead"><h3>Jugendkader</h3></div>
-            <div id="youthSquadPanel"></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Jugendmannschaft</h3><span class="eyebrow" id="youthLeagueLabel"></span></div>
-            <div id="youthPanel"></div>
-          </div>
-        </div>
-        <div class="grid" style="gap:16px;">
-          <div class="card">
-            <div class="cardHead"><h3>Akademie</h3><span class="eyebrow" id="academyRepLabel"></span></div>
-            <div id="academyPanel"></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Scouts</h3><span class="eyebrow" id="scoutCount"></span></div>
-            <div id="scoutPanel"></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Scoutberichte</h3><span class="eyebrow">Transfermarkt</span></div>
-            <div id="reportPanel"></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Chronik</h3></div>
-            <div id="academyLogPanel" style="font-size:var(--fs-m);"></div>
+          <div class="grid">
+            <div class="card">
+              <div class="cardHead"><h3>Scouts</h3><span class="eyebrow" id="scoutCount"></span></div>
+              <div id="scoutPanel"></div>
+            </div>
+            <div class="card">
+              <div class="cardHead"><h3>Tipps für den Markt</h3></div>
+              <div id="reportPanel"></div>
+            </div>
+            <details class="card more" ontoggle="renderPage(gameState)">
+              <summary>U19: Tabelle und Titel</summary>
+              <div id="youthPanel"></div>
+            </details>
+            <details class="card more" ontoggle="renderPage(gameState)">
+              <summary>Chronik der Akademie</summary>
+              <div id="academyLogPanel"></div>
+            </details>
           </div>
         </div>
       </div>
     </section>
 
     <section class="tabPanel" id="tab-transfers">
-      <div class="card" style="margin-bottom:16px;">
-        <div class="cardHead"><h3>Angebote für deine Spieler</h3></div>
-        <div id="offerPanel"></div>
-      </div>
-      <div class="card" id="dealsCard" style="margin-bottom:16px; display:none;">
+      <div class="card" id="dealsCard" style="margin-bottom:16px;">
         <div class="cardHead"><h3>Laufende Geschäfte</h3></div>
         <div id="dealsPanel"></div>
       </div>
       <div class="card" id="transferMarket">
-        <div class="cardHead"><h3>Transfermarkt</h3>
-          </div>
+        <div class="cardHead"><h3>Transfermarkt</h3></div>
         <div id="marketList"></div>
       </div>
     </section>
 
-    <section class="tabPanel" id="tab-wettbewerbe">
-      <div class="grid g23">
-        <div class="card">
-          <div class="cardHead"><h3>Tabelle</h3><span class="eyebrow" id="tableDivisionLabel"></span></div>
-          <div class="tableWrap"><table id="tableStandings"></table></div>
-        </div>
-        <div class="grid" style="gap:16px;">
+    <section class="tabPanel" id="tab-tabellen">
+      <div class="chipBar subNav" id="nav-tabellen"></div>
+      <div class="subPage" id="page-liga">
+        <div class="grid g23">
           <div class="card">
-            <div class="cardHead"><h3>Ligen</h3><span class="eyebrow" id="shadowTableLabel"></span></div>
-            <div style="max-height:620px; overflow-y:auto;" id="shadowTable"></div>
+            <div class="cardHead"><h3 id="tableDivisionLabel"></h3></div>
+            <div class="tableWrap"><table id="tableStandings"></table></div>
           </div>
-          <div class="card"><div class="cardHead"><h3 id="cupTitle">Pokal</h3></div><div id="cupStatus"></div></div>
+          <div class="card">
+            <div class="cardHead"><h3>Torjäger</h3></div>
+            <div class="tableWrap"><table id="topScorersTable"></table></div>
+          </div>
         </div>
       </div>
-      <div class="grid g23" style="margin-top:16px;">
-        <div class="card"><div class="cardHead"><h3>Europapokal</h3></div><div id="europeStatus"></div></div>
-        <div class="card"><div class="cardHead"><h3>UEFA-Fünfjahreswertung</h3></div><div id="uefaRanking"></div></div>
+      <div class="subPage" id="page-pokale">
+        <div class="grid">
+          <div class="card"><div class="cardHead"><h3 id="cupTitle">Pokal</h3></div><div id="cupStatus"></div></div>
+          <div class="card"><div class="cardHead"><h3>Europa</h3></div><div id="europeStatus"></div></div>
+          <details class="card more" ontoggle="renderPage(gameState)">
+            <summary>UEFA-Fünfjahreswertung</summary>
+            <div id="uefaRanking"></div>
+          </details>
+        </div>
       </div>
-      <div class="card" style="margin-top:16px;">
-        <div class="cardHead"><h3>Spielplan</h3></div>
-        <div class="tableWrap" style="max-height:520px; overflow-y:auto;"><table id="fixtureList"></table></div>
+      <div class="subPage" id="page-spielplan">
+        <div class="card"><div class="tableWrap"><table id="fixtureList"></table></div></div>
+      </div>
+      <div class="subPage" id="page-ligen">
+        <div class="card"><div id="shadowTable"></div></div>
       </div>
     </section>
 
-    <section class="tabPanel" id="tab-statistik">
-      <div class="chipBar subNav" id="statsNav"></div>
-
-      <div class="statsPage" id="stats-saison">
+    <section class="tabPanel" id="tab-karriere">
+      <div class="chipBar subNav" id="nav-karriere"></div>
+      <div class="subPage" id="page-verein">
         <div class="grid g2">
           <div class="card">
-            <div class="cardHead"><h3>Saisonbilanz</h3></div>
-            <div class="statGrid" id="seasonStats"></div>
+            <div class="cardHead"><h3>Präsident</h3></div>
+            <div id="boardPanel"></div>
           </div>
           <div class="card">
-            <div class="cardHead"><h3>Kaderanalyse</h3></div>
-            <div class="statGrid" id="squadAnalysis"></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Torjägerliste</h3><span class="eyebrow">gesamte Liga</span></div>
-            <div class="tableWrap"><table id="topScorersTable"></table></div>
-          </div>
-          <div class="card">
-            <div class="cardHead"><h3>Verlauf der Saison</h3></div>
-            <p class="eyebrow" style="margin:0 0 6px;">Teambewertung</p>
-            <div class="sparkBox" id="ratingSparkline"></div>
-            <p class="eyebrow" style="margin:14px 0 6px;">Budget in Mio. €</p>
-            <div class="sparkBox" id="budgetSparkline"></div>
+            <div class="cardHead"><h3>Ausbau</h3><span class="eyebrow" id="buildLabel"></span></div>
+            <div id="facilitiesPanel"></div>
           </div>
         </div>
       </div>
-
-      <div class="statsPage" id="stats-karriere">
+      <div class="subPage" id="page-laufbahn">
         <div class="grid">
           <div class="card">
-            <div class="cardHead"><h3>Trainerlaufbahn</h3></div>
+            <div class="cardHead"><h3>Stationen</h3></div>
             <div id="careerPanel"></div>
           </div>
           <div class="card">
-            <div class="cardHead"><h3>Alle Saisons</h3></div>
+            <div class="cardHead"><h3>Saisons</h3></div>
             <div class="tableWrap"><table id="seasonHistoryTable"></table></div>
           </div>
-          <div class="card">
-            <div class="cardHead"><h3>Entwicklung</h3></div>
+          <details class="card more" ontoggle="renderPage(gameState)">
+            <summary>Kurven über die Jahre</summary>
             <div id="trendPanel"></div>
-          </div>
+          </details>
         </div>
       </div>
-
-      <div class="statsPage" id="stats-titel">
+      <div class="subPage" id="page-titel">
         <div class="grid">
           <div class="card">
             <div class="cardHead"><h3>Erfolge</h3><span class="eyebrow" id="achievementCount"></span></div>
@@ -898,19 +879,8 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
           </div>
         </div>
       </div>
-
-      <div class="statsPage" id="stats-protokoll">
-        <div class="card">
-          <div class="cardHead"><h3>Spielprotokoll</h3></div>
-          <div id="log"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="tabPanel" id="tab-jobs">
-      <div class="card">
-        <div class="cardHead"><h3>Stellenmarkt</h3></div>
-        <div id="jobMarket"></div>
+      <div class="subPage" id="page-jobs">
+        <div class="card"><div id="jobMarket"></div></div>
       </div>
     </section>
 
@@ -994,9 +964,10 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<div id="pressOverlay" class="modalOverlay">
-  <div class="modalBox wide">
-    <div id="pressContent"></div>
+<div id="phoneOverlay" class="modalOverlay">
+  <div class="modalBox phoneBox">
+    <button type="button" class="modalClose" onclick="closePhone()" aria-label="Schließen">✕</button>
+    <div id="phoneContent"></div>
   </div>
 </div>
 
@@ -1006,7 +977,7 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
     <p class="eyebrow">Spielstände</p>
     <h3 style="margin:4px 0 14px;">Speicherplätze</h3>
     <div id="saveSlotList"></div>
-    <p class="eyebrow" style="margin-top:18px;">Anzeigegröße auf diesem Gerät</p>
+    <p class="eyebrow" style="margin-top:18px;">Anzeigegröße</p>
     <div class="scaleRow" id="uiScaleRow"></div>
     <p class="eyebrow" style="margin-top:18px;">Datei</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -1029,60 +1000,64 @@ tr.me td{ background:rgba(255,183,3,.12); color:var(--gold); }
   </div>
 </div>
 
-<script src="modules/clubs-intl.js?v=22"></script>
-<script src="modules/config.js?v=22"></script>
-<script src="modules/names.js?v=22"></script>
-<script src="modules/players.js?v=22"></script>
-<script src="modules/squad.js?v=22"></script>
-<script src="modules/morale.js?v=22"></script>
-<script src="modules/development.js?v=22"></script>
-<script src="modules/budget.js?v=22"></script>
-<script src="modules/transfermarkt.js?v=22"></script>
-<script src="modules/pool.js?v=22"></script>
-<script src="modules/negotiation.js?v=22"></script>
-<script src="modules/offers.js?v=22"></script>
-<script src="modules/loans.js?v=22"></script>
-<script src="modules/youth.js?v=22"></script>
-<script src="modules/match.js?v=22"></script>
-<script src="modules/match-events.js?v=22"></script>
-<script src="modules/own-match.js?v=22"></script>
-<script src="modules/league.js?v=22"></script>
-<script src="modules/board.js?v=22"></script>
-<script src="modules/facilities.js?v=22"></script>
-<script src="modules/finance.js?v=22"></script>
-<script src="modules/press.js?v=22"></script>
-<script src="modules/records.js?v=22"></script>
-<script src="modules/league-life.js?v=22"></script>
-<script src="modules/custom-data.js?v=22"></script>
-<script src="modules/cup.js?v=22"></script>
-<script src="modules/uefa.js?v=22"></script>
-<script src="modules/jobs.js?v=22"></script>
-<script src="modules/career.js?v=22"></script>
-<script src="modules/identity.js?v=22"></script>
-<script src="modules/legends.js?v=22"></script>
-<script src="modules/traits.js?v=22"></script>
-<script src="modules/philosophy.js?v=22"></script>
-<script src="modules/academy.js?v=22"></script>
-<script src="modules/scouting.js?v=22"></script>
-<script src="modules/youth-comps.js?v=22"></script>
-<script src="modules/ui-core.js?v=22"></script>
-<script src="modules/ui-header.js?v=22"></script>
-<script src="modules/ui-squad.js?v=22"></script>
-<script src="modules/ui-market.js?v=22"></script>
-<script src="modules/ui-negotiation.js?v=22"></script>
-<script src="modules/ui-competitions.js?v=22"></script>
-<script src="modules/ui-uefa.js?v=22"></script>
-<script src="modules/ui-stats.js?v=22"></script>
-<script src="modules/ui-academy.js?v=22"></script>
-<script src="modules/ui-match.js?v=22"></script>
-<script src="modules/ui-live.js?v=22"></script>
-<script src="modules/ui-save.js?v=22"></script>
-<script src="modules/save.js?v=22"></script>
-<script src="modules/game-state.js?v=22"></script>
-<script src="modules/game-loop.js?v=22"></script>
-<script src="modules/game-competitions.js?v=22"></script>
-<script src="modules/game-season.js?v=22"></script>
-<script src="modules/game-actions.js?v=22"></script>
+<script src="modules/clubs-intl.js?v=23"></script>
+<script src="modules/config.js?v=23"></script>
+<script src="modules/names.js?v=23"></script>
+<script src="modules/players.js?v=23"></script>
+<script src="modules/squad.js?v=23"></script>
+<script src="modules/morale.js?v=23"></script>
+<script src="modules/development.js?v=23"></script>
+<script src="modules/budget.js?v=23"></script>
+<script src="modules/transfermarkt.js?v=23"></script>
+<script src="modules/pool.js?v=23"></script>
+<script src="modules/negotiation.js?v=23"></script>
+<script src="modules/offers.js?v=23"></script>
+<script src="modules/loans.js?v=23"></script>
+<script src="modules/youth.js?v=23"></script>
+<script src="modules/match.js?v=23"></script>
+<script src="modules/match-events.js?v=23"></script>
+<script src="modules/own-match.js?v=23"></script>
+<script src="modules/league.js?v=23"></script>
+<script src="modules/board.js?v=23"></script>
+<script src="modules/facilities.js?v=23"></script>
+<script src="modules/finance.js?v=23"></script>
+<script src="modules/phone-lines.js?v=23"></script>
+<script src="modules/phone.js?v=23"></script>
+<script src="modules/phone-asks.js?v=23"></script>
+<script src="modules/claims.js?v=23"></script>
+<script src="modules/records.js?v=23"></script>
+<script src="modules/league-life.js?v=23"></script>
+<script src="modules/custom-data.js?v=23"></script>
+<script src="modules/cup.js?v=23"></script>
+<script src="modules/uefa.js?v=23"></script>
+<script src="modules/jobs.js?v=23"></script>
+<script src="modules/career.js?v=23"></script>
+<script src="modules/identity.js?v=23"></script>
+<script src="modules/legends.js?v=23"></script>
+<script src="modules/traits.js?v=23"></script>
+<script src="modules/idea.js?v=23"></script>
+<script src="modules/academy.js?v=23"></script>
+<script src="modules/scouting.js?v=23"></script>
+<script src="modules/youth-comps.js?v=23"></script>
+<script src="modules/ui-core.js?v=23"></script>
+<script src="modules/ui-header.js?v=23"></script>
+<script src="modules/ui-phone.js?v=23"></script>
+<script src="modules/ui-squad.js?v=23"></script>
+<script src="modules/ui-market.js?v=23"></script>
+<script src="modules/ui-negotiation.js?v=23"></script>
+<script src="modules/ui-competitions.js?v=23"></script>
+<script src="modules/ui-uefa.js?v=23"></script>
+<script src="modules/ui-stats.js?v=23"></script>
+<script src="modules/ui-academy.js?v=23"></script>
+<script src="modules/ui-match.js?v=23"></script>
+<script src="modules/ui-live.js?v=23"></script>
+<script src="modules/ui-save.js?v=23"></script>
+<script src="modules/save.js?v=23"></script>
+<script src="modules/game-state.js?v=23"></script>
+<script src="modules/game-loop.js?v=23"></script>
+<script src="modules/game-competitions.js?v=23"></script>
+<script src="modules/game-season.js?v=23"></script>
+<script src="modules/game-actions.js?v=23"></script>
 
 </body>
 </html>

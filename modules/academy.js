@@ -103,36 +103,10 @@ function createStartingYouthSquad(gameState){
   return gameState.youthSquad;
 }
 
-function addAcademyLog(gameState, text, icon){
+function addAcademyLog(gameState, text){
   const a = ensureAcademy(gameState);
-  a.log.unshift({ season: gameState.season, md: gameState.matchday, text, icon: icon || "🌱" });
+  a.log.unshift({ season: gameState.season, text });
   if(a.log.length > 40) a.log.length = 40;
-}
-
-// ---------- Ausbau ----------
-
-const ACADEMY_PARTS = {
-  infra:   { label: "Infrastruktur", icon: "🏗", costs: ACADEMY_INFRA_COSTS },
-  coaches: { label: "Jugendtrainer", icon: "🧑‍🏫", costs: ACADEMY_COACH_COSTS }
-};
-
-function getAcademyUpgradeCost(gameState, part){
-  const a = ensureAcademy(gameState);
-  const stufe = a[part] || 0;
-  if(stufe >= ACADEMY_LEVELS) return null;
-  return scaleProjectCost(gameState, ACADEMY_PARTS[part].costs[stufe]);
-}
-
-function upgradeAcademy(gameState, part){
-  if(!ACADEMY_PARTS[part]) return { success: false, message: "Unbekannter Bereich." };
-  const a = ensureAcademy(gameState);
-  const kosten = getAcademyUpgradeCost(gameState, part);
-  if(kosten === null) return { success: false, message: `${ACADEMY_PARTS[part].label} ist voll ausgebaut.` };
-  if(!payForProject(gameState, kosten).success) return { success: false, message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
-  a[part] += 1;
-  const text = `${ACADEMY_PARTS[part].icon} ${ACADEMY_PARTS[part].label} auf Stufe ${a[part]} — ${fmtMoney(kosten)}.`;
-  addAcademyLog(gameState, text, ACADEMY_PARTS[part].icon);
-  return { success: true, message: text };
 }
 
 // ---------- Wirkungen ----------
@@ -147,11 +121,11 @@ function getYouthIntakeCount(gameState){
   return ACADEMY_INTAKE_BASE + Math.floor(a.infra / 2) + (a.reputation >= 60 ? 1 : 0);
 }
 
-// Aufschlag fuer den eigenen Jahrgang: Akademie, Vereinsprofil, Spielphilosophie.
+// Aufschlag fuer den eigenen Jahrgang: Akademie, Vereinsprofil, Spielidee.
 function getYouthQualityBonus(gameState){
   const a = ensureAcademy(gameState);
   const profil = getOwnProfile(gameState).youth;
-  const stil = getPhilosophy(gameState).youthPotential;
+  const stil = getIdea(gameState).youthPotential;
   const ruf = a.reputation / 100;
   return {
     strength: a.infra * ACADEMY_STRENGTH_PER_INFRA + a.coaches * ACADEMY_STRENGTH_PER_COACH
@@ -191,7 +165,7 @@ function changeAcademyReputation(gameState, delta, grund){
   const vorher = a.reputation;
   a.reputation = Math.round(acClamp(a.reputation + delta, 0, 100) * 10) / 10;
   if(grund && Math.abs(a.reputation - vorher) >= 0.5){
-    addAcademyLog(gameState, `${grund}: Ruf der Akademie ${delta > 0 ? "+" : ""}${Math.round(a.reputation - vorher)}.`, delta > 0 ? "📈" : "📉");
+    addAcademyLog(gameState, `${grund}: Ruf ${delta > 0 ? "+" : "−"}${Math.round(Math.abs(a.reputation - vorher))}.`);
   }
 }
 
@@ -363,13 +337,13 @@ function assignMentor(gameState, menteeId, mentorId){
   const mentee = alle.find(p => p.id === menteeId);
   if(!mentorId){
     if(mentee) delete a.mentors[mentee.id];
-    return { success: true, message: mentee ? `${mentee.name} hat keinen Mentor mehr.` : "Mentor entfernt." };
+    return { success: true, message: mentee ? `${lastName(mentee.name)} steht wieder allein.` : "Erledigt." };
   }
   const mentor = (gameState.squad || []).find(p => p.id === mentorId);
   const sperre = canMentor(gameState, mentor, mentee);
   if(sperre) return { success: false, message: sperre };
   a.mentors[mentee.id] = mentor.id;
-  return { success: true, message: `🤝 ${mentor.name} wird Mentor von ${mentee.name}.` };
+  return { success: true, message: `${lastName(mentor.name)} nimmt ${lastName(mentee.name)} unter seine Fittiche.` };
 }
 
 function getMentorDevFactor(gameState, player){
@@ -409,9 +383,8 @@ function checkPerspectiveWarnings(gameState){
   const neu = getPerspectiveCandidates(gameState).filter(p => p.wantsPerspective !== gameState.season);
   neu.forEach(p => {
     p.wantsPerspective = gameState.season;
-    const text = `🗣️ ${p.name} (${p.age}, ${p.pos}) will eine Perspektive: Ohne Profivertrag bis Saisonende droht der Abschied.`;
-    addLogEntry(gameState, text, "loss", true);
-    addAcademyLog(gameState, text.slice(3), "🗣️");
+    ring(gameState, "jugend", "youthWants", { name: lastName(p.name), alter: p.age }, { ask: ["profi", { p: p.id }], id: "profi:" + p.id });
+    addAcademyLog(gameState, `${p.name} (${p.age}, ${p.pos}) will einen Profivertrag.`);
   });
   return neu;
 }
@@ -461,18 +434,16 @@ function runAcademySeasonEnd(gameState){
 
   const ereignisse = rollDevelopmentEvents(gameState);
   ereignisse.forEach(e => {
-    const text = e.type === "durchbruch"
-      ? `🚀 Durchbruch: ${e.player.name} (${e.player.age}) macht einen Sprung, das Potenzial steigt.`
-      : `📉 ${e.player.name} (${e.player.age}) stagniert, das Potenzial sinkt.`;
-    addLogEntry(gameState, text, e.type === "durchbruch" ? "win" : "loss");
-    addAcademyLog(gameState, text.slice(3), e.type === "durchbruch" ? "🚀" : "📉");
+    addAcademyLog(gameState, `${e.player.name} (${e.player.age}) ${e.type === "durchbruch" ? "macht einen Sprung" : "tritt auf der Stelle"}.`);
   });
+  // Aufs Handy kommt nur der wichtigste Fall.
+  const gross = ereignisse.slice().sort((x, y) => y.player.maxStrength - x.player.maxStrength)[0];
+  if(gross) ring(gameState, "jugend", gross.type === "durchbruch" ? "youthBoom" : "youthStall", { name: lastName(gross.player.name) }, { w: 40 });
 
   const gegangen = resolvePerspectives(gameState);
   gegangen.forEach(g => {
-    const text = `👋 ${g.player.name} verweigert den Profivertrag und wechselt zu ${g.club}. Ausbildungsentschädigung ${fmtMoney(g.fee)}.`;
-    addLogEntry(gameState, text, "loss", true);
-    addAcademyLog(gameState, text.slice(3), "👋");
+    ring(gameState, "jugend", "youthLeft", { name: lastName(g.player.name), verein: g.club, geld: chatMoney(g.fee) }, { w: 70 });
+    addAcademyLog(gameState, `${g.player.name} geht zu ${g.club}, Entschädigung ${fmtMoney(g.fee)}.`);
   });
 
   // Ruf: Eigengewaechse mit Profieinsaetzen, dann ein Stueck zurueck zum Grundwert.

@@ -5,43 +5,32 @@
 // damit die Ladereihenfolge unkritisch bleibt.
 
 function processCupResult(cupResult){
-  const roundLabel = CUP_ROUND_LABELS[cupResult.round - 1] || `Runde ${cupResult.round}`;
-
-  if(cupResult.ownMatch){
-    const m = cupResult.ownMatch;
-    const wonMatch = m.winner === gameState.clubName;
-    const scoreText = m.wasDraw
-      ? `${m.home} ${m.homeGoals}:${m.awayGoals} ${m.away} (${knockoutSuffix(m)} · weiter: ${m.winner})`
-      : `${m.home} ${m.homeGoals}:${m.awayGoals} ${m.away}`;
-    addLogEntry(gameState, `🏆 ${getCupName(gameState)} ${roundLabel}: ${scoreText}`, wonMatch ? "win" : "loss", true);
-    if(m.upset){
-      addLogEntry(gameState, wonMatch
-        ? "✨ Pokalüberraschung gegen einen höherklassigen Gegner"
-        : "😬 Pokal-Aus gegen einen unterklassigen Gegner");
-    }
-
-    if(wonMatch){
+  const m = cupResult.ownMatch;
+  if(m){
+    const gegner = m.home === gameState.clubName ? m.away : m.home, runde = CUP_ROUND_LABELS[cupResult.round - 1];
+    if(m.winner === gameState.clubName){
       gameState.budget = addToBudget(gameState.budget, CUP_ROUND_BONUS);
-      addLogEntry(gameState, `💰 Pokal-Prämie: +${fmtMoney(CUP_ROUND_BONUS)}`);
       addBoardCredit(gameState, BOARD_CUP_ROUND_CREDIT);
-      showToast(`🏆 ${getCupName(gameState)}: ${roundLabel} gewonnen`, "success");
-      const paar = getOwnCupPair(gameState), runde = CUP_ROUND_LABELS[cupResult.round];
-      if(paar) addLogEntry(gameState, `🎲 ${getCupName(gameState)}, Auslosung ${runde}: ${paar.home} gegen ${paar.away}.`, null, true);
-    } else {
-      showToast(`${getCupName(gameState)}: Aus in der ${roundLabel}`, "info");
-    }
+      if(m.upset) ring(gameState, "kurve", "giantKilled", { gegner }, { w: 60 });
+      announceCupDraw();
+    } else if(m.upset) ring(gameState, "kurve", "cupShame", { gegner }, { w: 80 });
+    else ring(gameState, "kurve", "cupOut", { gegner, imRunde: inRound(runde) }, { w: 55 });
   }
 
-  if(cupResult.champion){
-    if(cupResult.champion === gameState.clubName){
-      gameState.budget = addToBudget(gameState.budget, CUP_CHAMPION_BONUS);
-      addLogEntry(gameState, `🏆👑 ${getCupName(gameState)} gewonnen · Prämie ${fmtMoney(CUP_CHAMPION_BONUS)}`, "win", true);
-      unlockAchievement("cupWinner");
-      showToast(`🏆 ${getCupName(gameState)} gewonnen`, "success");
-    } else {
-      addLogEntry(gameState, `🏆 ${getCupName(gameState)}-Sieger dieser Saison: ${cupResult.champion}`, null, true);
-    }
-  }
+  if(cupResult.champion === gameState.clubName){
+    gameState.budget = addToBudget(gameState.budget, CUP_CHAMPION_BONUS);
+    unlockAchievement("cupWinner");
+    ring(gameState, "kurve", "cupWin", null, { must: true });
+  } else if(cupResult.champion) tick(gameState, `${cupResult.champion} holt den ${getCupName(gameState)}.`, 40);
 
-  renderCupStatus(gameState);
+}
+
+// Naechste Runde: ein Brocken, ein Zwerg oder etwas dazwischen.
+function announceCupDraw(){
+  const paar = getOwnCupPair(gameState);
+  if(!paar) return;
+  const daheim = paar.home === gameState.clubName, gegner = daheim ? paar.away : paar.home;
+  const d = getTeamStrength(gameState, gegner) - getTeamStrength(gameState, gameState.clubName);
+  ring(gameState, "co", d >= CLAIM_TOP_GAP ? "cupDrawHard" : d <= -12 ? "cupDrawEasy" : "cupDraw",
+    { runde: CUP_ROUND_LABELS[gameState.cup.round], imRunde: inRound(CUP_ROUND_LABELS[gameState.cup.round]), gegner, ort: isCupFinal(gameState) ? "neutraler Platz" : daheim ? "daheim" : "auswärts" }, { w: 50 });
 }

@@ -1,62 +1,54 @@
 // ============================================
-// FACILITIES.JS - Investitionen in den Verein
+// FACILITIES.JS - Ausbau des Vereins
 // ============================================
-// Langfristige Ausgaben, die mit Transfers um dasselbe Budget konkurrieren.
-// Anders als ein Spieler altert eine Investition nicht — sie wirkt dauerhaft.
+// Eine Baustelle je Sommer, bezahlt vom Verein. Vier Bereiche mit je fuenf
+// Stufen, die dauerhaft wirken. "academy" hebt Infrastruktur und Jugendtrainer
+// der Akademie zusammen (academy.js).
 
 function createFreshFacilities(){
-  const f = {};
-  Object.keys(FACILITIES).forEach(k => { f[k] = 0; });
-  return f;
+  return { stadium: 0, coaching: 0, medical: 0 };
 }
 
 function ensureFacilities(gameState){
-  if(!gameState.facilities) gameState.facilities = createFreshFacilities();
-  Object.keys(FACILITIES).forEach(k => {
-    if(gameState.facilities[k] == null) gameState.facilities[k] = 0;
-  });
+  gameState.facilities = Object.assign(createFreshFacilities(), gameState.facilities);
   return gameState.facilities;
 }
 
 function getFacilityLevel(gameState, key){
-  if(!gameState || !gameState.facilities) return 0;
-  return gameState.facilities[key] || 0;
-}
-
-// Kosten der naechsten Stufe. null bedeutet: bereits voll ausgebaut.
-function getFacilityCost(gameState, key){
-  const stufe = getFacilityLevel(gameState, key);
-  if(stufe >= FACILITY_LEVELS) return null;
-  return scaleProjectCost(gameState, FACILITY_COSTS[stufe]);
-}
-
-// Ein Grossklub baut groesser: Kosten nach Finanzkraft (Wurzel).
-function scaleProjectCost(gameState, betrag){
-  return Math.round(betrag * Math.sqrt(getFinanceScale(gameState)) / 50000) * 50000;
-}
-
-function upgradeFacility(gameState, key){
-  if(!FACILITIES[key]) return { success: false, message: "Unbekannter Bereich." };
-  ensureFacilities(gameState);
-
-  const stufe = getFacilityLevel(gameState, key);
-  if(stufe >= FACILITY_LEVELS){
-    return { success: false, message: `${FACILITIES[key].label} ist bereits voll ausgebaut.` };
+  if(key === "academy"){
+    const a = ensureAcademy(gameState);
+    return Math.floor((a.infra + a.coaches) / 2);
   }
+  return (gameState && gameState.facilities && gameState.facilities[key]) || 0;
+}
 
-  const kosten = getFacilityCost(gameState, key);
-  const zahlung = payForProject(gameState, kosten);
-  if(!zahlung.success){
-    return { success: false,
-      message: `Budget reicht nicht (${fmtMoney(kosten)}).` };
-  }
+function canBuild(gameState, key){
+  if(key !== "academy") return getFacilityLevel(gameState, key) < FACILITY_LEVELS;
+  const a = ensureAcademy(gameState);
+  return a.infra < FACILITY_LEVELS || a.coaches < FACILITY_LEVELS;
+}
 
-  gameState.facilities[key] = stufe + 1;
+// Diese Saison schon gebaut, oder nichts mehr zu bauen?
+function getBuildBlock(gameState){
+  if(gameState.seasonEnded) return "Nächsten Sommer wieder.";
+  const gebaut = ensureSeasonFinance(gameState).built;
+  if(gebaut) return `Diesen Sommer: ${FACILITIES[gebaut].label}.`;
+  return Object.keys(FACILITIES).some(k => canBuild(gameState, k)) ? null : "Alles fertig.";
+}
 
-  return {
-    success: true, kosten: kosten, stufe: stufe + 1,
-    message: `${FACILITIES[key].icon} ${FACILITIES[key].label} auf Stufe ${stufe + 1} ausgebaut — ${fmtMoney(kosten)}.`
-  };
+// Ein Grossklub baut groesser: Kosten nach Finanzkraft (Wurzel). Sie gehen
+// von der Vereinskasse ab, soweit sie reicht.
+function buildFacility(gameState, key){
+  if(!FACILITIES[key] || getBuildBlock(gameState) || !canBuild(gameState, key)) return false;
+  const kosten = roundBudget(FACILITY_COSTS[getFacilityLevel(gameState, key)] * Math.sqrt(getFinanceScale(gameState)));
+  gameState.clubReserve = Math.max(0, (gameState.clubReserve || 0) - kosten);
+  if(key === "academy"){
+    const a = ensureAcademy(gameState);
+    a.infra = Math.min(FACILITY_LEVELS, a.infra + 1);
+    a.coaches = Math.min(FACILITY_LEVELS, a.coaches + 1);
+  } else ensureFacilities(gameState)[key]++;
+  ensureSeasonFinance(gameState).built = key;
+  return true;
 }
 
 // ---------- Wirkungen ----------
@@ -71,9 +63,6 @@ function getCoachingDevBonus(gameState){
   return 1 + getFacilityLevel(gameState, "coaching") * FACILITIES.coaching.perLevel;
 }
 
-
 function getMedicalInjuryFactor(gameState){
   return Math.max(0.2, 1 - getFacilityLevel(gameState, "medical") * FACILITIES.medical.perLevel);
 }
-
-// Jugend und Scouting: siehe academy.js und scouting.js.

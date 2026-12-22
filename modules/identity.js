@@ -15,27 +15,27 @@ const CLUB_PROFILES = {
   gross: { label: "Großklub", icon: "👑", budget: 1.25, revenue: 1.15, patience: 1.3, target: -1,
     youth: { strength: 0, potential: 0 }, youthDev: 1, sell: 1,
     goals: ["titel", "europa_runde", "marktwert"],
-    text: "Hohe Erwartungen, großes Budget, ungeduldiger Vorstand." },
-  investor: { label: "Investorenklub", icon: "💼", budget: 1.5, revenue: 0.9, patience: 1.25, target: -1,
+    text: "Platz zwei ist hier eine Krise." },
+  investor: { label: "Investorenverein", icon: "💼", budget: 1.5, revenue: 0.9, patience: 1.25, target: -1,
     youth: { strength: 0, potential: 0 }, youthDev: 1, sell: 1,
     goals: ["europa_platz", "europa_runde", "marktwert", "titel"],
-    text: "Viel Geld vom Geldgeber, schneller Erfolg wird erwartet." },
+    text: "Geld ist da. Geduld nicht." },
   ausbildung: { label: "Ausbildungsverein", icon: "🌱", budget: 0.9, revenue: 0.95, patience: 0.85, target: 0,
     youth: { strength: 2, potential: 3 }, youthDev: 1.2, sell: 1.15,
     goals: ["eigengewaechse", "u23", "transferplus", "jung"],
-    text: "Bessere Talente, junge Spieler entwickeln sich schneller, Verkäufe bringen mehr." },
+    text: "Hier werden Stars gemacht. Und dann verkauft." },
   tradition: { label: "Traditionsverein", icon: "🏟️", budget: 1, revenue: 1.2, patience: 1.15, target: -1,
     youth: { strength: 0, potential: 1 }, youthDev: 1, sell: 1,
     goals: ["heim", "pokal", "derby"],
-    text: "Große Fanbasis und hohe Einnahmen, unruhiges Umfeld." },
+    text: "Volles Haus, volle Emotion. Ruhe hast du hier nie." },
   kult: { label: "Kultklub", icon: "🏴", budget: 0.85, revenue: 1.1, patience: 0.7, target: 1,
     youth: { strength: 1, potential: 1 }, youthDev: 1.05, sell: 1,
     goals: ["eigengewaechse", "u23", "gehalt", "heim", "derby"],
-    text: "Treue Fans, geduldiger Vorstand, wenig Geld." },
-  solide: { label: "Solider Verein", icon: "🔧", budget: 0.95, revenue: 1, patience: 0.9, target: 0,
+    text: "Wenig Geld, viel Herz. Hier darfst du auch mal verlieren." },
+  solide: { label: "Bodenständiger Verein", icon: "🔧", budget: 0.95, revenue: 1, patience: 0.9, target: 0,
     youth: { strength: 0, potential: 1 }, youthDev: 1, sell: 1.05,
     goals: ["gehalt", "transferplus", "pokal"],
-    text: "Solide Finanzen, sachlicher Vorstand." }
+    text: "Bodenständig. Der Präsident rechnet noch mit Papier." }
 };
 const CLUB_PROFILE_ORDER = ["gross", "investor", "ausbildung", "tradition", "kult", "solide"];
 
@@ -185,13 +185,13 @@ function rollOwnClubOwnership(gameState){
   if(!club) return null;
   if(club.profile === "investor" && club.profileOrigin !== "investor" && Math.random() < OWN_INVESTOR_LEAVE_CHANCE){
     setClubProfile(club, club.profileOrigin);
-    return { type: "abzug", text: `Der Investor zieht sich bei ${club.name} zurück. Der Verein ist wieder ${CLUB_PROFILES[club.profile].label}.` };
+    return { type: "abzug" };
   }
   if(["tradition", "solide", "ausbildung"].includes(club.profile) && Math.random() < OWN_INVESTOR_ARRIVE_CHANCE){
     setClubProfile(club, "investor");
     const geld = Math.round(calculateStartingBudget(club.strength) * OWN_INVESTOR_CASH / 50000) * 50000;
     gameState.budget = addToBudget(gameState.budget, geld);
-    return { type: "einstieg", text: `Ein Investor steigt bei ${club.name} ein: ${fmtMoney(geld)} für Transfers. Der Vorstand erwartet jetzt mehr.` };
+    return { type: "einstieg", geld };
   }
   return null;
 }
@@ -223,7 +223,7 @@ function getOwnPosition(gameState){
 // available: ob das Ziel in dieser Saison Sinn ergibt; check: { met, stand }.
 const SIDE_GOALS = {
   titel: {
-    label: () => "Meisterschaft, Pokal oder Europapokal gewinnen",
+    label: () => "Ein Titel, egal welcher",
     available: gs => (getStrengthRankInDivision(getOwnClubStrength(gs), gs.division) || 99) <= 3,
     check: gs => {
       const meister = getOwnPosition(gs) === 1 && gs.matchday >= getSeasonMatchdays(gs);
@@ -234,17 +234,17 @@ const SIDE_GOALS = {
     }
   },
   europa_runde: {
-    label: () => "Europapokal: Achtelfinale erreichen",
+    label: () => "Achtelfinale in Europa",
     available: gs => !!(gs.uefa && gs.uefa.own),
     check: gs => { const met = reachedUefaStage(gs, 1); return { met, stand: met ? "erreicht" : "offen" }; }
   },
   europa_platz: {
-    label: () => "Platz 6 oder besser",
+    label: () => "Unter die ersten sechs",
     available: gs => isTopDivision(gs.division) && gs.board && gs.board.targetPosition > 6,
     check: gs => { const p = getOwnPosition(gs); return { met: p > 0 && p <= 6, stand: `Platz ${p}` }; }
   },
   marktwert: {
-    label: () => "Kaderwert um 10 % steigern",
+    label: () => "10 % mehr Kaderwert",
     baseline: gs => getSquadValue(gs.squad),
     available: () => true,
     check: (gs, z) => {
@@ -271,7 +271,7 @@ const SIDE_GOALS = {
     }
   },
   transferplus: {
-    label: () => "Transferüberschuss erzielen",
+    label: () => "Plus auf dem Transfermarkt",
     available: () => true,
     check: gs => {
       const saldo = (gs.seasonTransferIn || 0) - (gs.seasonTransferOut || 0);
@@ -279,7 +279,7 @@ const SIDE_GOALS = {
     }
   },
   jung: {
-    label: () => "Altersschnitt unter 26 Jahren",
+    label: () => "Im Schnitt unter 26",
     available: () => true,
     check: gs => {
       const schnitt = gs.squad.reduce((s, p) => s + p.age, 0) / Math.max(1, gs.squad.length);
@@ -291,16 +291,16 @@ const SIDE_GOALS = {
     available: () => true,
     check: gs => {
       const n = getOwnResults(gs).filter(r => r.isHome && r.result === "loss").length;
-      return { met: n <= 3, stand: `${n} Heimniederlagen` };
+      return { met: n <= 3, stand: n === 0 ? "noch keine" : `schon ${n}` };
     }
   },
   pokal: {
-    label: gs => `${getCupName(gs)}: Viertelfinale erreichen`,
+    label: gs => `Viertelfinale im ${getCupName(gs)}`,
     available: gs => !!gs.cup,
-    check: gs => { const n = getCupRoundsWon(gs); return { met: n >= 2, stand: n >= 99 ? "Sieger" : `${n} Runden überstanden` }; }
+    check: gs => { const n = getCupRoundsWon(gs); return { met: n >= 2, stand: n >= 99 ? "gewonnen" : n === 1 ? "eine Runde weiter" : `${n} Runden weiter` }; }
   },
   gehalt: {
-    label: () => "Gehaltskosten höchstens 10 % über Saisonbeginn",
+    label: () => "Gehälter höchstens 10 % rauf",
     baseline: gs => getSquadSalaryTotal(gs.squad),
     available: () => true,
     check: (gs, z) => {
@@ -316,7 +316,7 @@ const SIDE_GOALS = {
       const gegner = getOwnDerbyOpponents(gs);
       const spiele = getOwnResults(gs).filter(r => gegner.includes(r.opponent));
       const niederlagen = spiele.filter(r => r.result === "loss").length;
-      return { met: niederlagen === 0, stand: `${spiele.length} gespielt, ${niederlagen} verloren` };
+      return { met: niederlagen === 0, stand: niederlagen ? `${niederlagen} verloren` : `${spiele.length} gespielt` };
     }
   }
 };
@@ -355,38 +355,17 @@ function evaluateSideGoals(gameState){
       board.patience = Math.min(BOARD_MAX_PATIENCE, board.patience + SIDE_GOAL_PATIENCE_MET);
       gameState.budget = addToBudget(gameState.budget, geld);
       z.reward = geld;
-      addLogEntry(gameState, `🎯 Nebenziel erreicht: ${z.label} (${z.stand}) · +${fmtMoney(geld)}`, "win", true);
-    } else {
-      board.patience = Math.max(1, board.patience - SIDE_GOAL_PATIENCE_MISSED);
-      addLogEntry(gameState, `🎯 Nebenziel verfehlt: ${z.label} (${z.stand})`, "loss");
-    }
+    } else board.patience = Math.max(1, board.patience - SIDE_GOAL_PATIENCE_MISSED);
   });
   return ergebnis;
 }
 
 // ---------- Oberflaeche ----------
 
-function renderIdentityBlock(gameState){
-  const p = getOwnProfile(gameState);
-  const ziele = getSideGoalStatus(gameState);
-  const eff = [];
-  const pct = f => `${f > 1 ? "+" : "−"}${Math.round(Math.abs(f - 1) * 100)} %`;
-  if(p.budget !== 1) eff.push(`Budget ${pct(p.budget)}`);
-  if(p.revenue !== 1) eff.push(`Einnahmen ${pct(p.revenue)}`);
-  if(p.youth.strength || p.youth.potential) eff.push(`Talente +${p.youth.strength}/+${p.youth.potential}`);
-  if(p.sell !== 1) eff.push(`Verkäufe ${pct(p.sell)}`);
-  if(p.patience !== 1) eff.push(p.patience > 1 ? "ungeduldiger Vorstand" : "geduldiger Vorstand");
-  return `<p class="eyebrow" style="margin-top:12px;">Vereinsprofil</p>
-    <p style="margin:2px 0 4px;"><b>${p.icon} ${p.label}</b></p>
-    <p class="muted" style="margin:0 0 8px; font-size:var(--fs-s);">${eff.join(" · ")}</p>
-    ${ziele.length ? `<p class="eyebrow">Nebenziele</p>
-      ${ziele.map(z => `<p style="margin:2px 0;">${z.met ? "✅" : "⬜"} ${z.label} <span class="muted">· ${z.stand}</span></p>`).join("")}` : ""}`;
-}
-
 function updateClubProfileInfo(){
   const sel = document.getElementById("clubSelect");
   const el = document.getElementById("clubProfileInfo");
   if(!sel || !el) return;
   const p = getClubProfile(null, sel.value);
-  el.innerHTML = `${p.icon} <b>${p.label}</b> · ${p.text}`;
+  el.textContent = `${p.label}. ${p.text}`;
 }

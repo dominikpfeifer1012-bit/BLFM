@@ -261,7 +261,7 @@ function startTrial(gameState, prospectId){
   gameState.budget -= kosten;
   pr.trial = { until: gameState.matchday + TRIAL_MATCHDAYS, done: false };
   pr.interest = Math.min(95, pr.interest + 10);
-  return { success: true, message: `🏃 ${pr.player.name} kommt für ${TRIAL_MATCHDAYS} Spieltage zum Probetraining (${fmtMoney(kosten)}).` };
+  return { success: true, message: `${lastName(pr.player.name)} kommt zum Probetraining.` };
 }
 
 // Eindruck nach dem Probetraining.
@@ -280,9 +280,9 @@ function finishTrial(gameState, prospect){
   if(r){ r.trial = true; r.miss = 0; }
   prospect.impression = describeTrial(gameState, prospect);
   const e = getPotentialEstimate(gameState, prospect.player);
-  const text = `🏃 Probetraining beendet: ${prospect.player.name} (${prospect.player.pos}), Potenzial ${e.lo}–${e.hi}, ${prospect.impression}.`;
-  addLogEntry(gameState, text);
-  addAcademyLog(gameState, text.slice(3), "🏃");
+  ring(gameState, "jugend", "trial", { name: lastName(prospect.player.name), eindruck: prospect.impression, lo: e.lo, hi: e.hi },
+    { w: 45, ask: ["talent", { id: prospect.id }, gameState.matchday + 1], id: "trial:" + prospect.id });
+  addAcademyLog(gameState, `Probetraining ${prospect.player.name}: ${prospect.impression}, Potenzial ${e.lo}–${e.hi}.`);
 }
 
 function offerYouthContract(gameState, prospectId){
@@ -302,8 +302,8 @@ function offerYouthContract(gameState, prospectId){
   const p = pr.player;
   if(Math.random() >= chance){
     const konkurrent = pickRivalClub(gameState, pr);
-    const text = `❌ ${p.name} entscheidet sich für ${konkurrent}.`;
-    addAcademyLog(gameState, text.slice(2), "❌");
+    const text = `${p.name} geht lieber zu ${konkurrent}.`;
+    addAcademyLog(gameState, text);
     releasePlayerName(p.name);
     return { success: true, accepted: false, message: text };
   }
@@ -321,8 +321,8 @@ function offerYouthContract(gameState, prospectId){
     setMorale(p, getMorale(p) - PROSPECT_ADAPT_MORALE);
   }
   addToYouthSquad(gameState, p);
-  const text = `✍️ ${p.name} (${p.age}, ${p.pos}) unterschreibt einen Jugendvertrag${fee ? `, Ausbildungsentschädigung ${fmtMoney(fee)}` : ""}.`;
-  addAcademyLog(gameState, text.slice(3), "✍️");
+  const text = `${p.name} hat unterschrieben.`;
+  addAcademyLog(gameState, `${p.name} (${p.age}, ${p.pos}) kommt${fee ? `, Entschädigung ${fmtMoney(fee)}` : ""}.`);
   return { success: true, accepted: true, player: p, message: text };
 }
 
@@ -384,7 +384,8 @@ function runScoutingMatchday(gameState){
       const pr = createProspect(gameState, s);
       neu.push(pr);
       const e = getPotentialEstimate(gameState, pr.player);
-      if(e.hi >= 80) addLogEntry(gameState, `🔍 ${s.name} meldet ein Talent: ${pr.player.name} (${pr.player.age}, ${pr.player.pos}, ${region.label}), Potenzial ${e.lo}–${e.hi}.`);
+      if(e.hi >= TALENT_CALL_FROM) ring(gameState, "scout", "talent", { name: pr.player.name, alter: pr.player.age, pos: POSITION_NAMES[pr.player.pos] },
+        { ask: ["talent", { id: pr.id }, gameState.matchday + 2], who: lastName(s.name) + " (Scout)" });
     } else {
       const r = createMarketReport(gameState, s);
       if(r) neu.push(r);
@@ -408,14 +409,13 @@ function runScoutingMatchday(gameState){
       a.prospects = a.prospects.filter(x => x.id !== pr.id);
       removeReportFor(gameState, pr.id);
       const text = `${pr.player.name} (${pr.player.age}) wechselt in die Akademie von ${verein}.`;
-      addAcademyLog(gameState, text, "🏃‍♂️");
-      if(pr.player.maxStrength >= 82) addNews(gameState, `Toptalent ${pr.player.name} (${pr.player.age}) geht zu ${verein}.`, "🌱");
+      addAcademyLog(gameState, text);
       return;
     }
     if(alter > PROSPECT_TTL + (pr.trial ? PROSPECT_TTL : 0) && !(pr.trial && !pr.trial.done)){
       a.prospects = a.prospects.filter(x => x.id !== pr.id);
       removeReportFor(gameState, pr.id);
-      addAcademyLog(gameState, `${pr.player.name}: Interesse erloschen.`, "⌛");
+      addAcademyLog(gameState, `${pr.player.name} hat kein Interesse mehr.`);
     }
   });
 

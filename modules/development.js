@@ -80,13 +80,13 @@ function developSquad(squad, currentMatchday1Based, youthAppearances, minuten){
     if(player.retrain){
       const pos = player.retrain.pos;
       if(advanceRetraining(player, anteil >= 0.5)){
-        addLogEntry(gameState, `🔄 Umschulung abgeschlossen: ${player.name} spielt jetzt auch ${pos}.`, "win");
+        ring(gameState, "co", "retrained", { name: lastName(player.name), pos: POSITION_NAMES[pos] }, { w: 35 });
       }
     }
     const moral = getMoraleDevMultiplier(player);
     const trainer = getCoachingDevBonus(gameState)
       * (player.age <= 21 ? getOwnProfile(gameState).youthDev : 1)
-      * (player.age <= 21 ? getPhilosophy(gameState).youthDev : 1);
+      * (player.age <= 21 ? getIdea(gameState).youthDev : 1);
     const rate = getDevelopmentRate(player.age, level);
     // Bei Wachstum verstaerkt oder bremst die Moral; beim Abbau wirkt sie
     // umgekehrt. Der Trainerstab wirkt nur auf das Wachstum.
@@ -252,18 +252,9 @@ function renewContract(gameState, playerId, jahre){
   };
 }
 
-// --- Trainingsfokus ---
-
-function getActiveTraining(){
-  if(!gameState) return TRAINING_FOCUS[DEFAULT_TRAINING];
-  return TRAINING_FOCUS[gameState.training] || TRAINING_FOCUS[DEFAULT_TRAINING];
-}
-
-// Wie die Entwicklung eines einzelnen Attributs gewichtet wird.
+// Was im Training waechst, haengt an der Spielidee.
 function getTrainingAttributeFactor(attribut){
-  const fokus = getActiveTraining();
-  const f = fokus.attr ? fokus.attr[attribut] : 1;
-  return f != null ? f : 1;
+  return getIdea().attr[attribut];
 }
 
 // Der Jugendkader entwickelt sich ueber seine eigenen Einsaetze. Er laeuft

@@ -1,5 +1,5 @@
 // ============================================
-// UI-STATS.JS - Statistik: Bilanzen, Torjaeger, Bestmarken, Erfolge, Verlauf
+// UI-STATS.JS - Saisons, Torjaeger, Bestmarken, Erfolge, Kurven
 // ============================================
 // Teil der aufgeteilten Oberflaeche. Alle Funktionen bleiben global,
 // damit die Ladereihenfolge unkritisch bleibt.
@@ -76,61 +76,9 @@ function renderAchievements(gameState){
 
   container.innerHTML = ACHIEVEMENTS.map(a => {
     const isUnlocked = unlocked.includes(a.key);
-    return `<span class="achievement ${isUnlocked ? "unlocked" : "locked"}" title="${a.desc}">${isUnlocked ? a.label : "🔒 " + a.label}</span>`;
+    return `<span class="achievement ${isUnlocked ? "unlocked" : "locked"}" title="${a.desc}">${a.label}</span>`;
   }).join(" ");
 }
-
-function renderSeasonStats(gameState){
-  const el = document.getElementById("seasonStats");
-  if(!el) return;
-  const { row, position } = getOwnTeamRow(gameState);
-  const played = row ? row.played : 0;
-  const ppg = played > 0 ? fmtNum(row.points / played, 2) : "0,00";
-  const results = getOwnResults(gameState);
-  const biggest = results.reduce((best, r) => {
-    const margin = r.goalsFor - r.goalsAgainst;
-    return (!best || margin > best.margin) ? { margin, r } : best;
-  }, null);
-
-  el.innerHTML =
-    statBox("Platz", position, `von ${gameState.teams.length}`, true) +
-    statBox("Punkte", row ? row.points : 0, `${ppg} pro Spiel`) +
-    statBox("Siege", row ? row.won : 0, `${row ? row.drawn : 0} U · ${row ? row.lost : 0} N`) +
-    statBox("Tore", row ? row.gf : 0, played ? `${fmtNum(row.gf / played, 2)} pro Spiel` : "") +
-    statBox("Gegentore", row ? row.ga : 0, played ? `${fmtNum(row.ga / played, 2)} pro Spiel` : "") +
-    statBox("Höchster Sieg", biggest && biggest.margin > 0 ? `${biggest.r.goalsFor}:${biggest.r.goalsAgainst}` : "—",
-      biggest && biggest.margin > 0 ? `vs. ${biggest.r.opponent}` : "");
-}
-
-function renderSquadAnalysis(gameState){
-  const el = document.getElementById("squadAnalysis");
-  if(!el) return;
-  const squad = gameState.squad;
-  if(squad.length === 0){ el.innerHTML = ""; return; }
-
-  const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
-  const youth = squad.filter(p => p.isYouthProduct).length;
-  const veterans = squad.filter(p => p.age >= RETIREMENT_MIN_AGE).length;
-  const best = [...squad].sort((a, b) => b.strength - a.strength)[0];
-  // Nach der Einschaetzung des Vereins, nicht nach dem verdeckten Wert.
-  const sicht = p => getPotentialView(gameState, p);
-  const talent = [...squad].sort((a, b) => sicht(b).mid - sicht(a).mid)[0];
-
-  el.innerHTML =
-    statBox("Ø Bewertung", fmtNum(avg(squad.map(p => p.strength))), null, true) +
-    statBox("Ø Alter", fmtNum(avg(squad.map(p => p.age))), `${veterans} über ${RETIREMENT_MIN_AGE - 1}`) +
-    statBox("Eigengewächse", youth, `von ${squad.length}`) +
-    statBox("Bester", Math.round(best.strength), best.name) +
-    statBox("Größtes Potenzial", sicht(talent).text, talent.name) +
-    ATTRIBUTES.map(a => {
-      const werte = squad.filter(p => p.attributes).map(p => p.attributes[a]);
-      return werte.length ? statBox(`Ø ${ATTRIBUTE_LABELS[a]}`, fmtNum(avg(werte))) : "";
-    }).join("") +
-    statBox("Ø Stimmung", Math.round(getSquadMoraleAverage(squad)),
-      `${squad.filter(p => getMorale(p) >= 85).length} begeistert`);
-}
-
-// Spielplan mit allen Terminen der Saison, Pokaltermine eingeordnet.
 
 function renderRecords(gameState){
   const el = document.getElementById("recordsPanel");
@@ -179,11 +127,7 @@ function renderRecords(gameState){
   el.innerHTML = html || `<p class="muted">Noch keine Bestmarken.</p>`;
 }
 
-// ============================================
-// Tabelle der anderen Liga
-// ============================================
-// Mehrsaison-Analyse
-// ============================================
+// ---------- Kurven ueber die Jahre ----------
 // Zeigt die Entwicklung des Vereins ueber alle Saisons hinweg. Die Daten
 // liegen in der Vereinsgeschichte und werden hier nur ausgewertet.
 

@@ -65,8 +65,8 @@ function closeDeal(){
   deal = null;
   // Forderungen und Gebote koennen sich am Tisch geaendert haben.
   renderMarket(gameState);
-  renderOfferPanel(gameState);
   renderDealsPanel(gameState);
+  renderPhone(gameState);
 }
 
 function getPlayerOffers(playerId){
@@ -168,7 +168,6 @@ function dealSubmit(letztes, annehmen){
 function finishDealRound(kind, r){
   const t = getDealTalk();
   if(kind === "verkauf"){
-    addLogEntry(gameState, r.message, r.status === "ja" ? "win" : null);
     if(r.status === "ja") showDealEnd("Verkauft", r.message, true);
     else {
       // Der Verein ist raus, vielleicht sitzt noch ein anderer am Tisch.
@@ -177,7 +176,6 @@ function finishDealRound(kind, r){
       if(rest.length){ selectOffer(rest[0].id); renderDeal(); }
       else showDealEnd("Geplatzt", `„${r.say}“`, false);
     }
-    renderOfferPanel(gameState);
   } else if(r.status === "aus"){
     showDealEnd("Geplatzt", `„${r.say}“`, false);
   } else if(kind === "kauf"){
@@ -200,7 +198,7 @@ function handleOfferAround(){
   selectOffer(getPlayerOffers(deal.id)[0].id);
   renderDeal();
   showToast(`${getDealPlayer().name}: „Ihr wollt mich loswerden?“`, "info");
-  renderOfferPanel(gameState);
+  renderDealsPanel(gameState);
   refreshSquadViews();
 }
 
@@ -354,7 +352,12 @@ function renderDealsPanel(gs){
   const el = document.getElementById("dealsPanel"), karte = document.getElementById("dealsCard");
   if(!el || !karte) return;
   const zeile = (links, rechts) => `<div class="contractRow"><span>${links}</span>${rechts}</div>`;
-  const teile = [];
+  // Gebote fuer unsere Spieler, das beste zuerst, dann unsere eigenen Gespraeche.
+  const teile = [...new Set(ensureOffers(gs).map(o => o.playerId))].map(id => {
+    const liste = getPlayerOffers(id), o = liste[0];
+    return zeile(`<b>${o.pos}</b> ${o.playerName} <span class="muted">· ${o.club} bietet ${fmtMoney(o.fee)}${liste.length > 1 ? ` · ${liste.length} Gebote` : ""} · bis Spieltag ${o.expires}</span>`,
+      `<button class="ghost" onclick="openSaleTable('${id}')">Verhandeln</button>`);
+  });
   if(gs.pool) Object.entries(ensureTalks(gs)).forEach(([key, t]) => {
     const p = getPoolPlayer(gs.pool, t.id), art = key.split(":")[0];
     if(!p || !isTalkActive(t)) return;

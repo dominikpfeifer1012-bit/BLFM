@@ -198,7 +198,7 @@ function returnBorrowedPlayers(gameState){
 function handleLoanOut(playerId){
   const r = loanOutPlayer(gameState, playerId);
   showToast(r.message, r.success ? "success" : "error");
-  if(r.success){ addLogEntry(gameState, r.message); closePlayerModal(); refreshSquadViews(); renderMarket(gameState); renderLoanPanel(gameState); }
+  if(r.success){ closePlayerModal(); refreshSquadViews(); renderMarket(gameState); renderLoanPanel(gameState); }
 }
 
 function renderLoanPanel(gameState){

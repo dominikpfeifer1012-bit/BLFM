@@ -123,7 +123,7 @@ function evaluateBoard(gameState){
   // Vereinsprofil: ein Grossklub verzeiht weniger als ein Kultklub.
   if(swing < 0) swing = Math.round(swing * getOwnProfile(gameState).patience);
   // Eine Spielweise, die zum Verein passt, kommt beim Vorstand an.
-  if(philosophyFitsClub(gameState, gameState.clubName)) swing += PHILOSOPHY_FIT_PATIENCE;
+  if(ideaFitsClub(gameState, gameState.clubName)) swing += IDEA_FIT_PATIENCE;
 
   // Der Bonus soll spuerbar bleiben, auch wenn der Ligaanteil am Anschlag ist.
   if(credit > 0 && swing <= ligaAnteil) swing = Math.min(BOARD_MAX_SWING, ligaAnteil + Math.round(credit / 2));
@@ -167,10 +167,10 @@ function evaluateBoard(gameState){
 function getBoardMood(board){
   if(!board) return { label: "—", tone: "info" };
   if(board.dismissed) return { label: "Entlassen", tone: "loss" };
-  if(board.patience >= 75) return { label: "Sehr zufrieden", tone: "win" };
-  if(board.patience >= 50) return { label: "Zufrieden", tone: "win" };
-  if(board.patience >= BOARD_WARN_THRESHOLD) return { label: "Skeptisch", tone: "draw" };
-  return { label: "Unzufrieden", tone: "loss" };
+  if(board.patience >= 75) return { label: "Er mag dich", tone: "win" };
+  if(board.patience >= 50) return { label: "Er lässt dich machen", tone: "win" };
+  if(board.patience >= BOARD_WARN_THRESHOLD) return { label: "Er wird nervös", tone: "draw" };
+  return { label: "Er telefoniert schon mit anderen", tone: "loss" };
 }
 
 function getNextBoardCheckpoint(matchday){

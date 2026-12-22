@@ -76,6 +76,7 @@ function updateSquadMorale(gameState, context){
   gameState.squad.forEach(player => {
     ensureMorale(player);
     let delta = ergebnis;
+    if(xiIds.has(player.id)) player.starts = (player.starts || 0) + 1;
 
     if(isUnavailable(player, day)){
       delta += MORALE_INJURED;
@@ -92,7 +93,6 @@ function updateSquadMorale(gameState, context){
     }
 
     if(isContractExpiring(player)) delta += MORALE_EXPIRING_CONTRACT;
-    delta += getActiveTraining().morale || 0;
 
     delta = getPromiseMoraleDelta(player, getTraitMoraleDelta(player, delta));
 

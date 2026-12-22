@@ -376,7 +376,8 @@ function setupOwnUefaCampaign(gameState){
   const stufe = rang <= 4 ? 2 : rang <= 10 ? 1 : rang <= 22 ? 0 : -1;
   uefa.goal = stufe >= 0 ? { stage: stufe, label: `${UEFA_KO_STAGES[stufe]} erreichen` } : null;
   gameState.budget = addToBudget(gameState.budget, cfg.prize.start);
-  addLogEntry(gameState, `${cfg.icon} ${cfg.name}: Startprämie ${fmtMoney(cfg.prize.start)}${uefa.goal ? ` · Vorstandsziel: ${uefa.goal.label}` : ""}`, "win", true);
+  ring(gameState, "praesident", "euroStart", { wettbewerb: cfg.name, geld: chatMoney(cfg.prize.start),
+    ziel: uefa.goal ? `Ich will ${uefa.goal.stage === 0 ? "die" : "das"} ${UEFA_KO_STAGES[uefa.goal.stage]} sehen.` : "Genieß es." }, { must: true });
 }
 
 // ---------- Spiele ----------
@@ -389,8 +390,8 @@ function uefaSides(gameState, name){
 
 function uefaLambdas(gameState, home, away, neutral){
   let h = uefaSides(gameState, home), a = uefaSides(gameState, away);
-  if(home === gameState.clubName) h = applyPhilosophy(gameState, h, a);
-  else if(away === gameState.clubName) a = applyPhilosophy(gameState, a, h);
+  if(home === gameState.clubName) h = applyIdea(gameState, h, a);
+  else if(away === gameState.clubName) a = applyIdea(gameState, a, h);
   const basis = getBaseLambdas(h, a, neutral);
   let lh = basis.home, la = basis.away;
   if(home === gameState.clubName){ const t = applyTactic(gameState, lh, la); lh = t.own; la = t.opp; }
@@ -447,14 +448,14 @@ function finishUefaLeaguePhase(gameState, comp){
     if(platz > UEFA_PLAYOFF_UNTIL){
       comp.ownOut = true;
       comp.ownExit = `Ligaphase (Platz ${platz})`;
-      addLogEntry(gameState, `${cfg.icon} ${cfg.name}: Aus in der Ligaphase als ${platz}.`, "loss", true);
+      ring(gameState, "kurve", "euroOutLeague", { platz }, { w: 70 });
       evaluateOwnUefaCampaign(gameState);
     } else {
       comp.ownBest = platz <= UEFA_DIRECT_R16 ? 1 : 0;
       const stufe = comp.ownBest;
       const praemie = cfg.prize.stages.slice(0, stufe + 1).reduce((s, x) => s + x, 0);
       gameState.budget = addToBudget(gameState.budget, praemie);
-      addLogEntry(gameState, `${cfg.icon} ${cfg.name}: Ligaphase auf Platz ${platz} · ${platz <= UEFA_DIRECT_R16 ? "Achtelfinale" : "K.o.-Play-offs"} · Prämie ${fmtMoney(praemie)}`, "win", true);
+      ring(gameState, "praesident", "euroStage", { runde: UEFA_KO_STAGES[stufe], geld: chatMoney(praemie) }, { w: 65 });
     }
   }
   drawUefaKnockout(gameState, comp, 0);
@@ -489,10 +490,6 @@ function drawUefaKnockout(gameState, comp, stufe){
   comp.ties = ties;
   const eigene = ties.find(t => t.a === gameState.clubName || t.b === gameState.clubName);
   if(eigene && gameState.uefa.own === comp.key && !comp.ownOut){
-    const gegner = eigene.a === gameState.clubName ? eigene.b : eigene.a;
-    const cfg = UEFA_COMPS[comp.key];
-    const text = stufe === 4 ? `Finale gegen ${gegner}` : `${UEFA_KO_STAGES[stufe]}: ${gegner} (${eigene.a === gameState.clubName ? "Hinspiel daheim" : "Hinspiel auswärts"})`;
-    addLogEntry(gameState, `🎲 ${cfg.name} — Auslosung: ${text}.`, null, true);
     queueUefaDrawModal(gameState, comp.key, stufe);
   }
 }
@@ -550,23 +547,22 @@ function resolveUefaStage(gameState, comp){
       if(stufe === 4){
         comp.ownBest = 5;
         gameState.budget = addToBudget(gameState.budget, cfg.prize.champion);
-        addLogEntry(gameState, `${cfg.icon}👑 ${cfg.name} gewonnen · Prämie ${fmtMoney(cfg.prize.champion)}`, "win", true);
+        ring(gameState, "kurve", "euroWin", { wettbewerb: cfg.name }, { must: true });
         changeReputation(gameState, cfg.reputation.title);
         unlockAchievement("europeChampion");
-        showToast(`${cfg.icon}👑 ${cfg.name} gewonnen`, "success");
         evaluateOwnUefaCampaign(gameState);
       } else {
         comp.ownBest = Math.max(comp.ownBest, stufe + 1);
         const praemie = cfg.prize.stages[stufe + 1] || 0;
         gameState.budget = addToBudget(gameState.budget, praemie);
-        addLogEntry(gameState, `${cfg.icon} ${cfg.name}: ${UEFA_KO_STAGES[stufe + 1]} erreicht · Prämie ${fmtMoney(praemie)}`, "win", true);
+        ring(gameState, "praesident", "euroStage", { runde: UEFA_KO_STAGES[stufe + 1], geld: chatMoney(praemie) }, { w: 65 });
         changeReputation(gameState, cfg.reputation.stage);
         addBoardCredit(gameState, BOARD_EUROPE_ROUND_CREDIT);
       }
     } else {
       comp.ownOut = true;
       comp.ownExit = stufe === 4 ? "Finale" : UEFA_KO_STAGES[stufe];
-      addLogEntry(gameState, `${cfg.icon} ${cfg.name}: Aus im ${comp.ownExit} gegen ${eigene.winner}.`, "loss", true);
+      ring(gameState, "kurve", "euroOut", { gegner: eigene.winner }, { w: 70 });
       evaluateOwnUefaCampaign(gameState);
     }
   }
@@ -575,7 +571,7 @@ function resolveUefaStage(gameState, comp){
     comp.winner = comp.ties[0].winner;
     comp.phase = "done";
     addHonour(gameState, comp.key, cfg.name, comp.winner);
-    addNews(gameState, `${comp.winner} gewinnt die ${cfg.name}.`, cfg.icon);
+    if(comp.winner !== gameState.clubName) tick(gameState, `${comp.winner} gewinnt die ${cfg.name}.`, 35);
   } else {
     drawUefaKnockout(gameState, comp, stufe + 1);
   }
@@ -592,10 +588,10 @@ function evaluateOwnUefaCampaign(gameState){
   const erreicht = comp.ownBest;
   if(erreicht >= ziel.stage){
     gameState.board.patience = Math.min(100, gameState.board.patience + BOARD_EUROPE_GOAL_BONUS);
-    addLogEntry(gameState, `👔 Europapokal-Ziel erfüllt: ${ziel.label}`, "win");
+    ring(gameState, "praesident", "euroGoalMet", null, { w: 40 });
   } else if(erreicht <= ziel.stage - 2 || erreicht < 0){
     gameState.board.patience = Math.max(0, gameState.board.patience - BOARD_EUROPE_GOAL_MISS);
-    addLogEntry(gameState, `👔 Europapokal-Ziel verfehlt: ${ziel.label}`, "loss");
+    ring(gameState, "praesident", "euroGoalMissed", null, { w: 60 });
   }
 }
 
@@ -772,8 +768,8 @@ function playSupercup(gameState, sc, spiel){
       gameState.budget = addToBudget(gameState.budget, praemie);
       changeReputation(gameState, sc.key === "uefa" ? 2 : 1);
     }
-    addLogEntry(gameState, `🏆 ${sc.name}: ${sc.a} ${sc.homeGoals}:${sc.awayGoals} ${sc.b}${sc.pens ? ` (i.E. ${sc.pens.home}:${sc.pens.away})` : ""} · ${sieg ? "Titel" : "verloren"}`, sieg ? "win" : "loss", true);
-  } else addNews(gameState, `${sc.winner} gewinnt den ${sc.name}.`, "🏆");
+    ring(gameState, "kurve", sieg ? "superWin" : "superLoss", { name: sc.name }, { w: 60 });
+  } else tick(gameState, `${sc.winner} gewinnt den ${sc.name}.`, 14);
   return sc;
 }
 

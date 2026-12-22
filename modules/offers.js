@@ -127,7 +127,7 @@ function offerPlayerAround(gameState, playerId){
   const sperre = getSellBlock(gameState, player);
   if(sperre) return { success: false, message: sperre };
   const fenster = getWindowKey(gameState);
-  if(player.askedWindow === fenster) return { success: false, message: "Mehr Vereine melden sich in diesem Fenster nicht." };
+  if(player.askedWindow === fenster) return { success: false, message: "Mehr Vereine rufen in diesem Fenster nicht an." };
 
   ensureOffers(gameState);
   const wurf = z => dealRoll(player.id, fenster, z);
@@ -150,6 +150,13 @@ function offerPlayerAround(gameState, playerId){
   return { success: true, offers: neu };
 }
 
+// Der Sportchef ruft an. Auch wer selbst angeboten wurde, laeuft hier durch.
+function announceOffer(gameState, o){
+  const name = lastName(o.playerName);
+  ring(gameState, "sportchef", o.poach ? "offerPoach" : "offer", { verein: o.club, name, geld: chatMoney(o.fee) + (o.rates > 1 ? ` in ${o.rates} Raten` : ""), bis: o.expires },
+    { ask: ["angebot", { id: o.id, p: o.playerId, name }], id: "angebot:" + o.id });
+}
+
 // ---------- Angebote beantworten ----------
 
 // Spieler eines Angebots: Profikader oder Jugendkader.
@@ -170,7 +177,7 @@ function getSellBlock(gameState, player){
   if(player.isOnLoan) return `${player.name} ist nur geliehen.`;
   const fenster = checkTransferWindow(gameState);
   if(!fenster.open) return fenster.message + ".";
-  if(gameState.squad.includes(player) && !canSellFromSquad(gameState.squad)) return `Mindestkader: ${MIN_SQUAD_SIZE} Spieler.`;
+  if(gameState.squad.includes(player) && !canSellFromSquad(gameState.squad)) return `Unter ${MIN_SQUAD_SIZE} Mann geht nichts.`;
   return null;
 }
 
@@ -186,7 +193,7 @@ function getOfferFee(gameState, o, paket){
 function haggleOffer(gameState, offerId, paket, letztes){
   const o = findOffer(gameState, offerId);
   const spieler = o && findOfferPlayer(gameState, o.playerId);
-  if(!spieler) return { success: false, message: "Das Angebot liegt nicht mehr vor." };
+  if(!spieler) return { success: false, message: "Das Angebot ist vom Tisch." };
   const sperre = getSellBlock(gameState, spieler);
   if(sperre) return { success: false, message: sperre };
   ensureOfferTerms(gameState, o);
@@ -202,7 +209,7 @@ function haggleOffer(gameState, offerId, paket, letztes){
     sayDeal(o, "offerOut");
     const abfuhr = rejectIncomingOffer(gameState, offerId);
     return { success: true, status: "aus", say: o.say, disappointed: abfuhr.disappointed,
-      message: abfuhr.disappointed ? abfuhr.message : `${o.club} steigt aus: kein Wechsel von ${o.playerName}.` };
+      message: abfuhr.disappointed ? abfuhr.message : `${o.club} steigt aus.` };
   }
   Object.assign(o, { rates: paket.rates, share: paket.share, fee: getDealFee(gameState, spieler, o.club, o.ask, paket, -1) });
   sayDeal(o, r.stur ? "offerSame" : r.fehlt > DEAL_FAR ? "offerInsult" : r.fehlt > DEAL_NEAR ? "offerLow" : "offerNear", { f: fmtMoney(o.fee) });
@@ -212,11 +219,11 @@ function haggleOffer(gameState, offerId, paket, letztes){
 // Zum aktuellen Gebot verkaufen.
 function acceptIncomingOffer(gameState, offerId){
   const o = findOffer(gameState, offerId);
-  if(!o) return { success: false, message: "Das Angebot liegt nicht mehr vor." };
+  if(!o) return { success: false, message: "Das Angebot ist vom Tisch." };
   const spieler = findOfferPlayer(gameState, o.playerId);
-  if(!spieler){ removeOffer(gameState, offerId); return { success: false, message: "Der Spieler ist nicht mehr im Kader." }; }
+  if(!spieler){ removeOffer(gameState, offerId); return { success: false, message: "Der ist nicht mehr da." }; }
   if(gameState.squad.includes(spieler) && !canSellFromSquad(gameState.squad)){
-    return { success: false, message: `Mindestkader: ${MIN_SQUAD_SIZE} Spieler.` };
+    return { success: false, message: `Unter ${MIN_SQUAD_SIZE} Mann geht nichts.` };
   }
   return transferOut(gameState, spieler, { name: o.club, tier: o.clubTier || "div1" }, { fee: o.fee, rates: o.rates || 1, share: o.share || 0 });
 }
@@ -225,6 +232,7 @@ function acceptIncomingOffer(gameState, offerId){
 // fuer Verkaeufe aller Art.
 function transferOut(gameState, spieler, club, paket){
   const idx = gameState.squad.indexOf(spieler);
+  if((spieler.clubApps || 0) >= HERO_MIN_APPS) ring(gameState, "kurve", "heroSold", { name: lastName(spieler.name) }, { w: 70 });
   if(idx !== -1){
     noteDeparture(gameState, spieler, "verkauft");
     gameState.squad.splice(idx, 1);
@@ -252,12 +260,12 @@ function transferOut(gameState, spieler, club, paket){
   gameState.incomingOffers = ensureOffers(gameState).filter(x => x.playerId !== spieler.id);
   const zusatz = [paket.rates > 1 ? `${paket.rates} Raten` : "", paket.share > 0 ? `${paket.share} % Beteiligung` : ""].filter(Boolean).join(", ");
   return { success: true, erloes: netto,
-    message: `💰 ${spieler.name} wechselt für ${fmtMoney(paket.fee)}${zusatz ? ` (${zusatz})` : ""} zu ${club ? club.name : "einem anderen Verein"}.${abzug}` };
+    message: `${spieler.name} geht für ${fmtMoney(paket.fee)}${zusatz ? ` (${zusatz})` : ""} zu ${club ? club.name : "einem anderen Verein"}.${abzug}` };
 }
 
 function rejectIncomingOffer(gameState, offerId){
   const o = findOffer(gameState, offerId);
-  if(!o) return { success: false, message: "Das Angebot liegt nicht mehr vor." };
+  if(!o) return { success: false, message: "Das Angebot ist vom Tisch." };
   removeOffer(gameState, offerId);
   const spieler = findOfferPlayer(gameState, o.playerId);
   if(spieler && o.poach) spieler.poachRejected = gameState.season;
@@ -265,55 +273,8 @@ function rejectIncomingOffer(gameState, offerId){
   const grosserVerein = o.clubStrength > getOwnClubStrength(gameState) + 3;
   if(spieler && grosserVerein && o.fee >= spieler.value * OFFER_DISAPPOINT_RATIO){
     setMorale(spieler, getMorale(spieler) - OFFER_REJECT_MORALE);
-    return { success: true, disappointed: true,
-      message: `${spieler.name} ist sauer: Er wäre gern zu ${o.club} gewechselt.` };
+    ring(gameState, "spieler", "moveDenied", { verein: o.club }, { w: 75, who: lastName(spieler.name) });
+    return { success: true, disappointed: true, message: `${lastName(spieler.name)} wäre gern zu ${o.club} gewechselt.` };
   }
-  return { success: true, message: `Angebot von ${o.club} für ${o.playerName} abgelehnt.` };
-}
-
-// ---------- Oberflaeche ----------
-
-function describeOffer(o){
-  return `${fmtMoney(o.fee)}${o.rates > 1 ? ` in ${o.rates} Raten` : ""}${o.share > 0 ? ` + ${o.share} % Weiterverkauf` : ""}`;
-}
-
-function renderOfferPanel(gameState){
-  const el = document.getElementById("offerPanel");
-  if(!el) return;
-  const offers = ensureOffers(gameState);
-  if(offers.length === 0){
-    el.innerHTML = `<p class="muted" style="margin:0;">Zurzeit nichts. Selbst anbieten: im <a class="textLink" onclick="switchTab('kader')">Kader</a> auf den Spieler tippen.</p>`;
-    return;
-  }
-  // Eine Zeile je Spieler, das beste Gebot zuerst.
-  el.innerHTML = [...new Set(offers.map(o => o.playerId))].map(id => {
-    const p = findOfferPlayer(gameState, id), liste = getPlayerOffers(id), o = liste[0];
-    return `<div class="offerRow">
-      <div class="offerText">${liste.some(x => x.poach) ? `<span class="badge loss">Abwerbeversuch</span> ` : ""}<b>${o.pos} ${o.playerName}</b>${p ? ` <span class="muted">(${Math.round(p.strength)}, ${p.age} J., MW ${fmtMoney(p.value)})</span>` : ""}
-        ${liste.map(x => `<span class="offerBid">${x.club} <b class="num">${describeOffer(x)}</b></span>`).join("")}</div>
-      <div class="offerButtons">
-        <button onclick="openSaleTable('${id}')">Verhandeln</button>
-        ${liste.length === 1 ? `<button class="ghost" onclick="handleOfferAccept('${o.id}')">Annehmen</button>` : ""}
-        <button class="ghost" onclick="handleOfferReject('${id}')">Ablehnen</button>
-      </div>
-    </div>`;
-  }).join("");
-}
-
-function afterOfferAction(result){
-  showToast(result.message, result.success && !result.disappointed ? "success" : "info");
-  if(result.success) addLogEntry(gameState, result.message);
-  renderOfferPanel(gameState);
-  renderDealsPanel(gameState);
-  renderMarket(gameState);
-  refreshSquadViews();
-}
-
-function handleOfferAccept(id){ afterOfferAction(acceptIncomingOffer(gameState, id)); }
-
-// Alle Gebote fuer diesen Spieler vom Tisch.
-function handleOfferReject(playerId){
-  const antworten = getPlayerOffers(playerId).map(o => rejectIncomingOffer(gameState, o.id));
-  if(!antworten.length) return;
-  afterOfferAction(antworten.find(r => r.disappointed) || antworten[0]);
+  return { success: true, message: `Abgesagt: ${o.club} bekommt ${lastName(o.playerName)} nicht.` };
 }

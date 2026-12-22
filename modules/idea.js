@@ -1,74 +1,95 @@
 // ============================================
-// PHILOSOPHY.JS - Spielphilosophie und Derbys
+// IDEA.JS - Spielidee und Derbys
 // ============================================
-// Die Philosophie des Trainers gibt der Mannschaft eine Handschrift mit
-// Staerken und Kosten. Sie passt mehr oder weniger zum Profil eines Vereins;
-// das merken Vorstand und Vereine, die einen Trainer suchen.
+// Eine Entscheidung: wie die Mannschaft spielt, was sie trainiert und was das
+// kostet. Sie passt mehr oder weniger zum Profil eines Vereins; das merken der
+// Vorstand und Vereine, die einen Trainer suchen. Im Sommer ist ein Wechsel
+// frei, waehrend der Saison sitzt eine neue Idee erst nach ein paar Spielen.
 // Derbys sind enger, emotionaler und wiegen fuer Fans und Vorstand mehr.
 
-// att/def: Staerkepunkte, je nach Kraefteverhaeltnis (ahead = mindestens so stark wie der Gegner).
-const PHILOSOPHIES = {
-  ballbesitz: { label: "Ballbesitz", icon: "🎼", text: "Dominant gegen Schwächere, anfällig als Außenseiter.",
-    ahead: { att: 0.6, def: 0.2 }, behind: { att: -0.4, def: -0.3 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0 },
-  pressing: { label: "Gegenpressing", icon: "⚡", text: "Mehr Tore und weniger Gegentore, aber höhere Belastung.",
-    ahead: { att: 0.6, def: 0.2 }, behind: { att: 0.6, def: 0.2 }, fatigue: 1.35, injury: 1.25, youthDev: 1, youthPotential: 0 },
-  konter: { label: "Konterfußball", icon: "🏹", text: "Stark als Außenseiter, gegen tiefe Gegner harmlos.",
-    ahead: { att: -0.4, def: 0.1 }, behind: { att: 0.6, def: 0.4 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0 },
-  defensive: { label: "Defensivkunst", icon: "🧱", text: "Wenig Gegentore, wenig Spektakel.",
-    ahead: { att: -0.6, def: 0.8 }, behind: { att: -0.6, def: 0.8 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0 },
-  jugend: { label: "Jugendförderung", icon: "🌱", text: "Junge Spieler entwickeln sich schneller, Talente sind besser.",
-    ahead: { att: 0, def: 0 }, behind: { att: 0, def: 0 }, fatigue: 1, injury: 1, youthDev: 1.15, youthPotential: 2 }
+// att/def: Staerkepunkte, je nachdem, ob wir mindestens so stark sind wie der
+// Gegner (ahead) oder nicht (behind). tactic: Grundausrichtung im Spiel.
+// attr: was im Training waechst. Alle Ideen bringen ueber eine Saison aehnlich
+// viele Punkte, aber jede bei anderen Vereinen: Ballbesitz oben, Konter und
+// Mauern unten, Pressing ueberall, dafuer mit schweren Beinen.
+const IDEAS = {
+  ballbesitz: { label: "Ballbesitz", text: "Der Ball muss laufen, nicht wir.", tactic: "balanced",
+    ahead: { att: 1.3, def: 0.7 }, behind: { att: -0.2, def: -0.4 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0,
+    possession: 5, attr: { def: 0.95, pas: 1.3, sho: 1, pac: 0.85 } },
+  pressing: { label: "Gegenpressing", text: "Jagen, bis die Lunge brennt.", tactic: "balanced",
+    ahead: { att: 0.8, def: 0.4 }, behind: { att: 0.8, def: 0.4 }, fatigue: 1.35, injury: 1.25, youthDev: 1, youthPotential: 0,
+    possession: 2, attr: { def: 1, pas: 0.9, sho: 1, pac: 1.25 } },
+  konter: { label: "Konter", text: "Hinten dicht, vorne Rakete.", tactic: "defensive",
+    ahead: { att: -0.8, def: -0.2 }, behind: { att: 1, def: 0.8 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0,
+    possession: -5, attr: { def: 1.05, pas: 0.85, sho: 1.1, pac: 1.15 } },
+  mauern: { label: "Mauern", text: "Null zu null ist auch ein Punkt.", tactic: "defensive",
+    ahead: { att: -1.4, def: 0.8 }, behind: { att: -1, def: 1.8 }, fatigue: 1, injury: 0.95, youthDev: 1, youthPotential: 0,
+    possession: -4, attr: { def: 1.4, pas: 0.95, sho: 0.75, pac: 0.95 } },
+  hurra: { label: "Hurra-Fußball", text: "Vier kassieren, fünf schießen.", tactic: "offensive",
+    ahead: { att: 2, def: -0.8 }, behind: { att: 2, def: -1.2 }, fatigue: 1.1, injury: 1, youthDev: 1, youthPotential: 0,
+    possession: 0, attr: { def: 0.7, pas: 1.1, sho: 1.35, pac: 1 } },
+  jugend: { label: "Jugend forscht", text: "Wer gut ist, ist alt genug.", tactic: "balanced",
+    ahead: { att: 0, def: 0 }, behind: { att: 0, def: 0 }, fatigue: 1, injury: 1, youthDev: 1.15, youthPotential: 2,
+    possession: 0, attr: { def: 1, pas: 1, sho: 1, pac: 1 } }
 };
-const PHILOSOPHY_ORDER = ["ballbesitz", "pressing", "konter", "defensive", "jugend"];
-// Aeltere Spielstaende haben noch keine Philosophie: ohne Wirkung, frei waehlbar.
-const PHILOSOPHY_NONE = { label: "Keine", icon: "–", text: "Noch keine Philosophie gewählt.",
-  ahead: { att: 0, def: 0 }, behind: { att: 0, def: 0 }, fatigue: 1, injury: 1, youthDev: 1, youthPotential: 0 };
+const DEFAULT_IDEA = "pressing";
 
-// Welche Philosophien zu welchem Vereinsprofil passen.
-const PHILOSOPHY_FIT = {
-  gross: ["ballbesitz"], investor: ["ballbesitz", "pressing"], ausbildung: ["jugend", "pressing"],
-  tradition: ["pressing", "konter"], kult: ["pressing", "jugend"], solide: ["defensive", "konter"]
+// Welche Ideen zu welchem Vereinsprofil passen.
+const IDEA_FIT = {
+  gross: ["ballbesitz", "hurra"], investor: ["ballbesitz", "pressing"], ausbildung: ["jugend", "pressing"],
+  tradition: ["pressing", "konter"], kult: ["pressing", "jugend"], solide: ["mauern", "konter"]
 };
 
-function getPhilosophy(gameState){
+function getIdea(gameState){
   const gs = gameState || window.gameState;
-  return (gs && PHILOSOPHIES[gs.philosophy]) || PHILOSOPHY_NONE;
+  return (gs && IDEAS[gs.idea]) || IDEAS[DEFAULT_IDEA];
 }
 
-function philosophyFitsClub(gameState, clubName, key){
-  const profil = getClubProfileKey(gameState, clubName);
-  return (PHILOSOPHY_FIT[profil] || []).includes(key || (gameState && gameState.philosophy));
+function ideaFitsClub(gameState, clubName){
+  return (IDEA_FIT[getClubProfileKey(gameState, clubName)] || []).includes(gameState.idea);
+}
+
+// So viele Spiele, bis eine neue Idee sitzt. 0: eingespielt.
+function getIdeaGamesLeft(gameState){
+  return gameState.ideaGames == null ? 0 : Math.max(0, IDEA_SETTLE_GAMES - gameState.ideaGames);
+}
+
+function setIdea(gameState, key){
+  if(!IDEAS[key] || key === gameState.idea) return false;
+  gameState.idea = key;
+  gameState.ideaGames = gameState.matchday === 0 || gameState.seasonEnded ? null : 0;
+  return true;
+}
+
+// Nach jedem eigenen Spiel.
+function practiceIdea(gameState){
+  if(gameState.ideaGames == null) return;
+  gameState.ideaGames++;
+  if(getIdeaGamesLeft(gameState) > 0) return;
+  gameState.ideaGames = null;
+  ring(gameState, "co", "ideaDone", { idee: getIdea(gameState).label }, { w: 35 });
 }
 
 // Wirkung im Spiel, abhaengig vom Kraefteverhaeltnis.
-function applyPhilosophy(gameState, own, opp){
-  const ph = getPhilosophy(gameState);
-  const wert = own.attack + own.defence >= opp.attack + opp.defence ? ph.ahead : ph.behind;
+function applyIdea(gameState, own, opp){
+  const idee = getIdea(gameState);
+  const wert = getIdeaGamesLeft(gameState) > 0 ? IDEA_UNSETTLED
+    : own.attack + own.defence >= opp.attack + opp.defence ? idee.ahead : idee.behind;
   return Object.assign({}, own, { attack: own.attack + wert.att, defence: own.defence + wert.def });
 }
 
-function canChangePhilosophy(gameState){
-  return gameState.matchday === 0 || gameState.seasonEnded || !PHILOSOPHIES[gameState.philosophy];
+// Aeltere Spielstaende hatten drei Regler: Philosophie, Ausrichtung, Training.
+function migrateIdea(gs){
+  if(!IDEAS[gs.idea]){
+    const alt = { ballbesitz: "ballbesitz", pressing: "pressing", konter: "konter", defensive: "mauern", jugend: "jugend" };
+    gs.idea = alt[gs.philosophy] || (gs.tactic === "offensive" ? "hurra" : gs.tactic === "defensive" ? "mauern" : DEFAULT_IDEA);
+  }
+  delete gs.philosophy; delete gs.tactic; delete gs.training;
 }
 
-function handlePhilosophyChange(key){
-  if(!PHILOSOPHIES[key] || !canChangePhilosophy(gameState)) return;
-  gameState.philosophy = key;
-  addLogEntry(gameState, `${PHILOSOPHIES[key].icon} Spielphilosophie: ${PHILOSOPHIES[key].label}.`);
-  showToast(`Philosophie: ${PHILOSOPHIES[key].label}`, "info");
-  renderBoardPanel(gameState);
-}
-
-function renderPhilosophyBlock(gameState){
-  const ph = getPhilosophy(gameState);
-  const passt = philosophyFitsClub(gameState, gameState.clubName);
-  const wahl = canChangePhilosophy(gameState)
-    ? `<select onchange="handlePhilosophyChange(this.value)">${PHILOSOPHIES[gameState.philosophy] ? "" : '<option value="" selected>Wählen …</option>'}${PHILOSOPHY_ORDER.map(k =>
-        `<option value="${k}"${k === gameState.philosophy ? " selected" : ""}>${PHILOSOPHIES[k].icon} ${PHILOSOPHIES[k].label}</option>`).join("")}</select>`
-    : `<b>${ph.icon} ${ph.label}</b>`;
-  return `<p class="eyebrow" style="margin-top:12px;">Spielphilosophie</p>
-    <p style="margin:2px 0 2px;">${wahl} ${PHILOSOPHIES[gameState.philosophy] ? `<span class="muted" style="font-size:var(--fs-s);">${passt ? "· passt zum Verein" : "· passt nicht zum Profil"}</span>` : ""}</p>
-    <p class="muted" style="margin:0 0 6px; font-size:var(--fs-s);">${ph.text}${canChangePhilosophy(gameState) ? "" : " · Wechsel nur zwischen den Saisons"}</p>`;
+function handleIdeaChange(key){
+  if(!setIdea(gameState, key)) return;
+  refreshSquadViews();
 }
 
 // ---------- Derbys ----------
@@ -140,8 +161,7 @@ function applyDerbyResult(gameState, evt){
   if(gameState.board && !gameState.board.dismissed && vorstand){
     gameState.board.patience = Math.max(1, Math.min(BOARD_MAX_PATIENCE, gameState.board.patience + vorstand));
   }
-  const text = evt.result === "win" ? `${derby.name} gewonnen: Die Fans feiern.` : evt.result === "loss" ? `${derby.name} verloren: Unruhe im Umfeld.` : `${derby.name}: Unentschieden.`;
-  addLogEntry(gameState, `🔥 ${text}${vorstand ? ` Vorstand ${vorstand > 0 ? "+" : ""}${vorstand}.` : ""}`, evt.result);
-  addNews(gameState, `${derby.name}: ${evt.home} ${evt.homeGoals}:${evt.awayGoals} ${evt.away}.`, "🔥");
+  ring(gameState, "kurve", evt.result === "win" ? "derbyWin" : evt.result === "loss" ? "derbyLoss" : "derbyDraw",
+    { derby: derby.name, gegner }, { w: evt.result === "draw" ? 35 : 80 });
   return derby;
 }
